@@ -1,0 +1,11 @@
+{
+  "name": "trade-quote-bot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@netlify/blobs": "^8",
+    "@netlify/functions": "^3",
+    "googleapis": "^144"
+  }
+}
