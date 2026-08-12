@@ -1,0 +1,38 @@
+import { getStore } from "@netlify/blobs";
+
+// What the bot is waiting for next, per Telegram chat.
+export type FlowKind = "job" | "receipt";
+
+export type ChatState = {
+  step:
+    | "idle"
+    | "awaiting_client_choice"
+    | "awaiting_new_client_name"
+    | "awaiting_job_label"
+    | "awaiting_receipt_job_choice"
+    | "collecting_job"
+    | "collecting_receipt";
+  flow?: FlowKind;
+  clientName?: string;
+  clientFolderId?: string;
+  targetFolderId?: string; // where incoming photos/voice notes get uploaded right now
+  jobFolderId?: string;
+  filesReceived?: number;
+};
+
+function store() {
+  return getStore("bot-state");
+}
+
+export async function getState(chatId: number | string): Promise<ChatState> {
+  const s = await store().get(String(chatId), { type: "json" });
+  return (s as ChatState) ?? { step: "idle" };
+}
+
+export async function setState(chatId: number | string, state: ChatState) {
+  await store().setJSON(String(chatId), state);
+}
+
+export async function clearState(chatId: number | string) {
+  await store().setJSON(String(chatId), { step: "idle" } as ChatState);
+}
