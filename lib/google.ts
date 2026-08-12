@@ -73,6 +73,10 @@ export async function uploadFile(
   return res.data.id!;
 }
 
+export async function uploadTextFile(parentId: string, filename: string, text: string) {
+  return uploadFile(parentId, filename, "text/plain", new TextEncoder().encode(text).buffer);
+}
+
 const CLIENTS_RANGE = "Clients!A2:B";
 
 export async function getClients(): Promise<{ name: string; folderId: string }[]> {
@@ -109,6 +113,149 @@ async function ensureClientsHeader() {
       requestBody: { values: [["Name", "FolderId", "CreatedAt"]] },
     });
   }
+}
+
+type SheetHeader = { title: string; headers: string[] };
+
+const RATE_CARD: SheetHeader = {
+  title: "RateCard",
+  headers: ["Item", "Unit", "RateExGst", "DefaultQty", "Notes", "Active"],
+};
+
+const QUOTE_DRAFTS: SheetHeader = {
+  title: "QuoteDrafts",
+  headers: [
+    "CreatedAt",
+    "Client",
+    "JobLabel",
+    "JobFolderId",
+    "Item",
+    "Unit",
+    "Quantity",
+    "RateExGst",
+    "LineTotalExGst",
+    "SubtotalExGst",
+    "GST",
+    "TotalIncGst",
+    "NeedsConfirmation",
+  ],
+};
+
+const RECEIPT_OCR: SheetHeader = {
+  title: "ReceiptOCR",
+  headers: [
+    "CreatedAt",
+    "Client",
+    "JobLabel",
+    "FolderId",
+    "FileId",
+    "Vendor",
+    "Date",
+    "TotalIncGst",
+    "GST",
+    "Category",
+    "Confidence",
+    "Notes",
+  ],
+};
+
+const STARTER_RATE_CARD = [
+  ["Labour - paving crew", "hour", 95, "", "Per worker hour; contractor confirms crew count", "TRUE"],
+  ["Supply and lay standard paving", "m2", 95, "", "Starter WA benchmark only; replace with approved workbook rate", "TRUE"],
+  ["Lift and relay existing pavers", "m2", 70, "", "Assumes reusable pavers and normal access", "TRUE"],
+  ["Road base supply and compact", "m2", 28, "", "Typical residential prep allowance", "TRUE"],
+  ["Bedding sand supply and screed", "m2", 18, "", "Typical residential bedding allowance", "TRUE"],
+  ["Cutting and edge detail", "lm", 16, "", "Boundary/cut allowance", "TRUE"],
+  ["Waste removal", "allowance", 180, 1, "Starter disposal allowance", "TRUE"],
+];
+
+async function ensureSheet({ title, headers }: SheetHeader) {
+  const spreadsheetId = env("GOOGLE_SHEET_ID");
+  const meta = await sheets().spreadsheets.get({ spreadsheetId, fields: "sheets.properties.title" });
+  const exists = (meta.data.sheets ?? []).some((s) => s.properties?.title === title);
+  if (!exists) {
+    await sheets().spreadsheets.batchUpdate({
+      spreadsheetId,
+      requestBody: { requests: [{ addSheet: { properties: { title } } }] },
+    });
+  }
+
+  const headerRange = `${title}!A1:${String.fromCharCode(64 + headers.length)}1`;
+  const current = await sheets().spreadsheets.values.get({ spreadsheetId, range: headerRange });
+  if (!current.data.values || current.data.values.length === 0) {
+    await sheets().spreadsheets.values.update({
+      spreadsheetId,
+      range: headerRange,
+      valueInputOption: "USER_ENTERED",
+      requestBody: { values: [headers] },
+    });
+  }
+}
+
+export type RateCardItem = {
+  item: string;
+  unit: string;
+  rateExGst: number;
+  defaultQty: number | null;
+  notes: string;
+};
+
+export async function getRateCard(): Promise<RateCardItem[]> {
+  await ensureSheet(RATE_CARD);
+  const spreadsheetId = env("GOOGLE_SHEET_ID");
+  const existing = await sheets().spreadsheets.values.get({
+    spreadsheetId,
+    range: "RateCard!A2:F",
+  });
+
+  if ((existing.data.values ?? []).length === 0) {
+    await sheets().spreadsheets.values.append({
+      spreadsheetId,
+      range: "RateCard!A:F",
+      valueInputOption: "USER_ENTERED",
+      requestBody: { values: STARTER_RATE_CARD },
+    });
+    return STARTER_RATE_CARD.map((r) => ({
+      item: String(r[0]),
+      unit: String(r[1]),
+      rateExGst: Number(r[2]),
+      defaultQty: r[3] === "" ? null : Number(r[3]),
+      notes: String(r[4]),
+    }));
+  }
+
+  return (existing.data.values ?? [])
+    .filter((r) => String(r[5] ?? "TRUE").toUpperCase() !== "FALSE")
+    .map((r) => ({
+      item: String(r[0] ?? ""),
+      unit: String(r[1] ?? ""),
+      rateExGst: Number(r[2] ?? 0),
+      defaultQty: r[3] === undefined || r[3] === "" ? null : Number(r[3]),
+      notes: String(r[4] ?? ""),
+    }))
+    .filter((r) => r.item && r.unit && Number.isFinite(r.rateExGst));
+}
+
+export async function appendQuoteDraftRows(rows: unknown[][]) {
+  await ensureSheet(QUOTE_DRAFTS);
+  if (rows.length === 0) return;
+  await sheets().spreadsheets.values.append({
+    spreadsheetId: env("GOOGLE_SHEET_ID"),
+    range: "QuoteDrafts!A:M",
+    valueInputOption: "USER_ENTERED",
+    requestBody: { values: rows },
+  });
+}
+
+export async function appendReceiptRows(rows: unknown[][]) {
+  await ensureSheet(RECEIPT_OCR);
+  if (rows.length === 0) return;
+  await sheets().spreadsheets.values.append({
+    spreadsheetId: env("GOOGLE_SHEET_ID"),
+    range: "ReceiptOCR!A:L",
+    valueInputOption: "USER_ENTERED",
+    requestBody: { values: rows },
+  });
 }
 
 export async function getOrCreateMonthlyExpenseFolder(): Promise<string> {

@@ -11,11 +11,24 @@ import {
   createFolder,
   listChildFolders,
   uploadFile,
+  uploadTextFile,
   getClients,
   addClientRow,
   getOrCreateMonthlyExpenseFolder,
   ensureReceiptsSubfolder,
+  getRateCard,
+  appendQuoteDraftRows,
+  appendReceiptRows,
+  type RateCardItem,
 } from "../../lib/google.ts";
+import {
+  draftQuote,
+  extractReceipt,
+  hasOpenAiKey,
+  observePavingPhoto,
+  transcribeVoice,
+  type PhotoObservation,
+} from "../../lib/ai.ts";
 
 function isAllowed(chatId: number): boolean {
   const allowed = Netlify.env.get("TELEGRAM_ALLOWED_CHAT_ID");
@@ -46,10 +59,11 @@ async function showClientPicker(chatId: number, flow: "job" | "receipt") {
   await sendMessage(chatId, "Which client is this for?", buttons);
 }
 
-async function startJobLabelStep(chatId: number, clientFolderId: string) {
+async function startJobLabelStep(chatId: number, clientFolderId: string, clientName?: string) {
   await setState(chatId, {
     step: "awaiting_job_label",
     flow: "job",
+    clientName,
     clientFolderId,
   });
   await sendMessage(chatId, "What's this job? (short label, e.g. 'Driveway repair')");
@@ -72,7 +86,15 @@ async function showJobFolderPicker(chatId: number, clientFolderId: string) {
 }
 
 async function beginCollectingReceipt(chatId: number, targetFolderId: string) {
-  await setState(chatId, { step: "collecting_receipt", flow: "receipt", targetFolderId, filesReceived: 0 });
+  const current = await getState(chatId);
+  await setState(chatId, {
+    ...current,
+    step: "collecting_receipt",
+    flow: "receipt",
+    targetFolderId,
+    filesReceived: 0,
+    files: [],
+  });
   await sendMessage(
     chatId,
     "Send the receipt photo now. Tap Done when finished.",
@@ -90,17 +112,281 @@ async function handleIncomingFile(chatId: number, state: ChatState, fileId: stri
   const mimeType = guessMimeType(filePath);
   const ext = filePath.split(".").pop() ?? (kind === "photo" ? "jpg" : "ogg");
   const filename = `${kind}-${Date.now()}.${ext}`;
-  await uploadFile(target, filename, mimeType, buffer);
+  const driveFileId = await uploadFile(target, filename, mimeType, buffer);
 
   const count = (state.filesReceived ?? 0) + 1;
-  await setState(chatId, { ...state, filesReceived: count });
+  await setState(chatId, {
+    ...state,
+    filesReceived: count,
+    files: [
+      ...(state.files ?? []),
+      { kind, telegramFileId: fileId, driveFileId, filename, mimeType },
+    ],
+  });
   await sendMessage(chatId, `Saved ✅ (${count} file${count === 1 ? "" : "s"} so far). Send more or tap Done.`, [
     [{ text: "✅ Done", callback_data: "done" }],
   ]);
 }
 
-export default async (req: Request, _context: Context) => {
-  const update = await req.json();
+function money(n: number): string {
+  return `$${n.toFixed(2)}`;
+}
+
+function firstNumber(patterns: RegExp[], text: string): number | null {
+  for (const pattern of patterns) {
+    const match = text.match(pattern);
+    if (match?.[1]) return Number(match[1]);
+  }
+  return null;
+}
+
+function quantityFromObservations(observations: PhotoObservation[], units: string[]): number | null {
+  for (const obs of observations) {
+    for (const hint of obs.quantityHints ?? []) {
+      if (hint.value !== null && units.some((u) => hint.unit.toLowerCase().includes(u))) {
+        return hint.value;
+      }
+    }
+  }
+  return null;
+}
+
+function buildPricedLines(rateCard: RateCardItem[], transcript: string, observations: PhotoObservation[]) {
+  const lower = transcript.toLowerCase();
+  const areaM2 =
+    firstNumber([/(\d+(?:\.\d+)?)\s*(?:m2|sqm|sq\s*m|square\s*met(?:re|er)s?)/i], lower) ??
+    quantityFromObservations(observations, ["m2", "sqm", "square"]);
+  const linealM =
+    firstNumber([/(\d+(?:\.\d+)?)\s*(?:lm|lineal\s*m|linear\s*m|met(?:re|er)s?)/i], lower) ??
+    quantityFromObservations(observations, ["lm", "linear", "lineal"]);
+  const hours =
+    firstNumber([/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?)/i], lower) ??
+    quantityFromObservations(observations, ["hour", "hr"]);
+
+  const needsConfirmation: string[] = [];
+  const lines = rateCard.map((rate) => {
+    let quantity: number | null = rate.defaultQty;
+    if (rate.unit.toLowerCase() === "m2") quantity = areaM2;
+    if (rate.unit.toLowerCase() === "lm") quantity = linealM;
+    if (rate.unit.toLowerCase().includes("hour")) quantity = hours;
+    if (quantity === null) needsConfirmation.push(`${rate.item} quantity (${rate.unit})`);
+
+    return {
+      item: rate.item,
+      unit: rate.unit,
+      quantity,
+      rateExGst: rate.rateExGst,
+      lineTotalExGst: quantity === null ? null : Number((quantity * rate.rateExGst).toFixed(2)),
+      notes: rate.notes,
+    };
+  });
+
+  const subtotalExGst = Number(
+    lines.reduce((sum, line) => sum + (line.lineTotalExGst ?? 0), 0).toFixed(2)
+  );
+  const gst = Number((subtotalExGst * 0.1).toFixed(2));
+  const totalIncGst = Number((subtotalExGst + gst).toFixed(2));
+  return { lines, subtotalExGst, gst, totalIncGst, needsConfirmation };
+}
+
+function quoteDraftText(params: {
+  clientName?: string;
+  jobLabel?: string;
+  transcript: string;
+  observations: PhotoObservation[];
+  customerMessage: string;
+  assumptions: string[];
+  internalNotes: string[];
+  needsConfirmation: string[];
+  subtotalExGst: number;
+  gst: number;
+  totalIncGst: number;
+}) {
+  return [
+    `Client: ${params.clientName ?? "Unknown"}`,
+    `Job: ${params.jobLabel ?? "Untitled"}`,
+    "",
+    "CUSTOMER DRAFT",
+    params.customerMessage,
+    "",
+    "TOTALS",
+    `Subtotal ex GST: ${money(params.subtotalExGst)}`,
+    `GST: ${money(params.gst)}`,
+    `Total inc GST: ${money(params.totalIncGst)}`,
+    "",
+    "VOICE TRANSCRIPT",
+    params.transcript || "No voice note supplied.",
+    "",
+    "PHOTO OBSERVATIONS",
+    params.observations.map((o, i) => `${i + 1}. ${o.summary}`).join("\n") || "No photos supplied.",
+    "",
+    "ASSUMPTIONS",
+    params.assumptions.join("\n") || "None.",
+    "",
+    "NEEDS CONFIRMATION",
+    params.needsConfirmation.join("\n") || "None.",
+    "",
+    "INTERNAL NOTES",
+    params.internalNotes.join("\n") || "None.",
+  ].join("\n");
+}
+
+async function processJob(chatId: number, state: ChatState) {
+  if (!state.jobFolderId) throw new Error("Missing job folder");
+  const files = state.files ?? [];
+  if (files.length === 0) {
+    await clearState(chatId);
+    await sendMessage(chatId, "No files were received, so I saved the empty job folder only.");
+    await showMainMenu(chatId);
+    return;
+  }
+
+  if (!hasOpenAiKey()) {
+    await clearState(chatId);
+    await sendMessage(chatId, "Files are saved, but OPENAI_API_KEY is not set yet so I couldn't draft the quote.");
+    await showMainMenu(chatId);
+    return;
+  }
+
+  await sendMessage(chatId, "Processing the job files now. I’ll transcribe voice, observe photos, then draft a contractor-review quote.");
+
+  const transcripts: string[] = [];
+  const observations: PhotoObservation[] = [];
+
+  for (const file of files) {
+    const { buffer } = await downloadTelegramFile(file.telegramFileId);
+    if (file.kind === "voice") transcripts.push(await transcribeVoice(buffer, file.filename, file.mimeType));
+    if (file.kind === "photo") observations.push(await observePavingPhoto(buffer, file.mimeType));
+  }
+
+  const transcript = transcripts.join("\n\n");
+  const rateCard = await getRateCard();
+  const priced = buildPricedLines(rateCard, transcript, observations);
+  const observationQuestions = observations.flatMap((o) => o.needsConfirmation ?? []);
+  const allNeedsConfirmation = [...new Set([...priced.needsConfirmation, ...observationQuestions])];
+  const quote = await draftQuote({
+    clientName: state.clientName,
+    jobLabel: state.jobLabel,
+    transcript,
+    observations,
+    pricedLines: priced.lines,
+    subtotalExGst: priced.subtotalExGst,
+    gst: priced.gst,
+    totalIncGst: priced.totalIncGst,
+    needsConfirmation: allNeedsConfirmation,
+  });
+
+  const rows = priced.lines.map((line) => [
+    new Date().toISOString(),
+    state.clientName ?? "",
+    state.jobLabel ?? "",
+    state.jobFolderId ?? "",
+    line.item,
+    line.unit,
+    line.quantity ?? "",
+    line.rateExGst,
+    line.lineTotalExGst ?? "",
+    priced.subtotalExGst,
+    priced.gst,
+    priced.totalIncGst,
+    allNeedsConfirmation.join("; "),
+  ]);
+  await appendQuoteDraftRows(rows);
+
+  const text = quoteDraftText({
+    clientName: state.clientName,
+    jobLabel: state.jobLabel,
+    transcript,
+    observations,
+    customerMessage: quote.customerMessage,
+    assumptions: quote.assumptions,
+    internalNotes: quote.internalNotes,
+    needsConfirmation: [...new Set([...allNeedsConfirmation, ...quote.needsConfirmation])],
+    subtotalExGst: priced.subtotalExGst,
+    gst: priced.gst,
+    totalIncGst: priced.totalIncGst,
+  });
+  await uploadTextFile(state.jobFolderId, `quote-draft-${Date.now()}.txt`, text);
+  await clearState(chatId);
+
+  await sendMessage(
+    chatId,
+    [
+      "<b>Draft quote ready for review</b>",
+      `Subtotal ex GST: ${money(priced.subtotalExGst)}`,
+      `GST: ${money(priced.gst)}`,
+      `Total inc GST: ${money(priced.totalIncGst)}`,
+      "",
+      quote.customerMessage.slice(0, 2500),
+      "",
+      allNeedsConfirmation.length
+        ? `<b>Confirm before sending:</b>\n${allNeedsConfirmation.slice(0, 8).join("\n")}`
+        : "No missing quantities detected, but contractor approval is still required.",
+    ].join("\n")
+  );
+  await showMainMenu(chatId);
+}
+
+async function processReceipt(chatId: number, state: ChatState) {
+  const files = (state.files ?? []).filter((f) => f.kind === "photo");
+  if (files.length === 0) {
+    await clearState(chatId);
+    await sendMessage(chatId, "No receipt photo was received.");
+    await showMainMenu(chatId);
+    return;
+  }
+
+  if (!hasOpenAiKey()) {
+    await clearState(chatId);
+    await sendMessage(chatId, "Receipt photo saved, but OPENAI_API_KEY is not set yet so I couldn't run OCR.");
+    await showMainMenu(chatId);
+    return;
+  }
+
+  await sendMessage(chatId, "Reading the receipt photo now and adding a bookkeeping row.");
+  const rows: unknown[][] = [];
+  const summaries: string[] = [];
+  for (const file of files) {
+    const { buffer } = await downloadTelegramFile(file.telegramFileId);
+    const ocr = await extractReceipt(buffer, file.mimeType);
+    rows.push([
+      new Date().toISOString(),
+      state.clientName ?? "",
+      state.jobLabel ?? "",
+      state.targetFolderId ?? "",
+      file.driveFileId,
+      ocr.vendor ?? "",
+      ocr.date ?? "",
+      ocr.totalIncGst ?? "",
+      ocr.gst ?? "",
+      ocr.category ?? "",
+      ocr.confidence,
+      (ocr.notes ?? []).join("; "),
+    ]);
+    summaries.push(
+      `${ocr.vendor ?? "Unknown vendor"} | ${ocr.date ?? "No date"} | ${
+        ocr.totalIncGst === null ? "No total" : money(ocr.totalIncGst)
+      } | ${ocr.confidence}`
+    );
+  }
+  await appendReceiptRows(rows);
+  await clearState(chatId);
+  await sendMessage(chatId, `<b>Receipt OCR complete</b>\n${summaries.join("\n")}`);
+  await showMainMenu(chatId);
+}
+
+async function finishCollection(chatId: number) {
+  const state = await getState(chatId);
+  if (state.step === "collecting_job") return processJob(chatId, state);
+  if (state.step === "collecting_receipt") return processReceipt(chatId, state);
+
+  const count = state.filesReceived ?? 0;
+  await clearState(chatId);
+  await sendMessage(chatId, `All set — ${count} file${count === 1 ? "" : "s"} saved to Drive.`);
+  await showMainMenu(chatId);
+}
+
+async function handleUpdate(update: any) {
 
   // --- Callback button presses ---
   if (update.callback_query) {
@@ -122,23 +408,24 @@ export default async (req: Request, _context: Context) => {
     } else if (data.startsWith("c:")) {
       const [, folderId, flow] = data.split(":");
       if (flow === "job") {
-        await startJobLabelStep(chatId, folderId);
+        const client = (await getClients()).find((c) => c.folderId === folderId);
+        await startJobLabelStep(chatId, folderId, client?.name);
       } else {
+        const client = (await getClients()).find((c) => c.folderId === folderId);
+        await setState(chatId, { ...(await getState(chatId)), clientName: client?.name, clientFolderId: folderId });
         await showJobFolderPicker(chatId, folderId);
       }
     } else if (data.startsWith("jf:")) {
       const jobFolderId = data.split(":")[1];
       const receiptsFolderId = await ensureReceiptsSubfolder(jobFolderId);
+      const current = await getState(chatId);
+      await setState(chatId, { ...current, jobFolderId, targetFolderId: receiptsFolderId });
       await beginCollectingReceipt(chatId, receiptsFolderId);
     } else if (data === "general:receipt") {
       const folderId = await getOrCreateMonthlyExpenseFolder();
       await beginCollectingReceipt(chatId, folderId);
     } else if (data === "done") {
-      const state = await getState(chatId);
-      const count = state.filesReceived ?? 0;
-      await clearState(chatId);
-      await sendMessage(chatId, `All set — ${count} file${count === 1 ? "" : "s"} saved to Drive.`);
-      await showMainMenu(chatId);
+      await finishCollection(chatId);
     }
     return new Response("ok");
   }
@@ -163,7 +450,7 @@ export default async (req: Request, _context: Context) => {
     const folderId = await createFolder(name, clientsRoot);
     await addClientRow(name, folderId);
     if (state.flow === "job") {
-      await startJobLabelStep(chatId, folderId);
+      await startJobLabelStep(chatId, folderId, name);
     } else {
       await clearState(chatId);
       await sendMessage(
@@ -183,10 +470,13 @@ export default async (req: Request, _context: Context) => {
     await setState(chatId, {
       step: "collecting_job",
       flow: "job",
+      clientName: state.clientName,
       clientFolderId: state.clientFolderId,
+      jobLabel: label,
       jobFolderId,
       targetFolderId: jobFolderId,
       filesReceived: 0,
+      files: [],
     });
     await sendMessage(
       chatId,
@@ -209,6 +499,16 @@ export default async (req: Request, _context: Context) => {
   // Fallback
   await showMainMenu(chatId);
   return new Response("ok");
+}
+
+export default async (req: Request, _context: Context) => {
+  try {
+    const update = await req.json();
+    return await handleUpdate(update);
+  } catch (error) {
+    console.error("telegram-webhook failed", error);
+    return new Response("ok");
+  }
 };
 
 export const config: Config = {

@@ -1,6 +1,6 @@
 # Trade Quote Bot
 
-Telegram intake bot for trade quote jobs. The Day 1 build handles:
+Telegram intake bot for paving quote jobs. The current build handles:
 
 - Telegram `/start` and quote intake flow
 - client picker using a Google Sheet `Clients` tab
@@ -8,9 +8,14 @@ Telegram intake bot for trade quote jobs. The Day 1 build handles:
 - dated job folders under each client
 - `Receipts` subfolder creation per job
 - photo and voice-note uploads to the active job folder
+- voice transcription for job notes
+- paving photo observation for estimator review
+- deterministic quote draft rows using the Sheet `RateCard` tab
+- contractor-review quote draft text saved back to the job folder
+- receipt photo OCR rows in the Sheet `ReceiptOCR` tab
 
-Quote generation and receipt OCR are planned follow-up modules that can plug into
-this same intake and folder-routing skeleton.
+AI assists with transcription, observation, extraction, and draft wording. Pricing
+is calculated from Sheet rates and parsed/confirmed quantities, not decided by AI.
 
 ## Required Services
 
@@ -19,6 +24,7 @@ this same intake and folder-routing skeleton.
 - Google Cloud service account with Drive API and Sheets API enabled
 - Google Drive folder structure for clients and business expenses
 - Google Sheet with a `Clients` tab containing `Name`, `FolderId`, and `CreatedAt`
+- OpenAI API key for voice transcription, photo observation, quote drafting, and receipt OCR
 
 ## Environment Variables
 
@@ -32,6 +38,7 @@ Set these in Netlify before deploying:
 | `GOOGLE_DRIVE_CLIENTS_ROOT_ID` | Google Drive folder ID for client folders |
 | `GOOGLE_DRIVE_EXPENSES_ROOT_ID` | Google Drive folder ID for business expense receipts |
 | `GOOGLE_SHEET_ID` | Google Sheet ID containing the `Clients` tab |
+| `OPENAI_API_KEY` | OpenAI API key used for transcription, vision, quote drafting, and OCR |
 | `TELEGRAM_ALLOWED_CHAT_ID` | Optional Telegram chat ID allowlist after first `/start` test |
 
 After changing environment variables, trigger a fresh Netlify deploy.
@@ -47,6 +54,20 @@ https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://<your-site>.netlify.a
 Replace `<TOKEN>` with the Telegram bot token. Telegram should return an `ok`
 response.
 
+## Google Sheet Tabs
+
+The bot creates these tabs automatically if they do not already exist:
+
+| Tab | Purpose |
+|---|---|
+| `Clients` | Client names and Drive folder IDs |
+| `RateCard` | Paving line items, units, rates ex GST, optional default quantities |
+| `QuoteDrafts` | Audit log of deterministic quote lines and totals |
+| `ReceiptOCR` | Receipt extraction results for bookkeeping review |
+
+Replace the starter `RateCard` rows with approved paving rates before using the
+bot for real customer quotes.
+
 ## Test Flow
 
 1. Send `/start` to the bot.
@@ -55,5 +76,9 @@ response.
 4. Type a job label.
 5. Send one or more photos or voice notes.
 6. Tap `Done`.
-7. Confirm the dated job folder, uploaded files, and `Receipts` subfolder appear
-   in Google Drive.
+7. Confirm the dated job folder, uploaded files, `Receipts` subfolder, and
+   `quote-draft-*.txt` file appear in Google Drive.
+8. Confirm the Sheet has `QuoteDrafts` rows for the draft.
+
+For receipts, choose `Add Receipt`, send the receipt photo, tap `Done`, and
+confirm the `ReceiptOCR` tab receives a review row.

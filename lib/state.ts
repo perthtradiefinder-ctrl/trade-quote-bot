@@ -3,6 +3,14 @@ import { getStore } from "@netlify/blobs";
 // What the bot is waiting for next, per Telegram chat.
 export type FlowKind = "job" | "receipt";
 
+export type UploadedFile = {
+  kind: "photo" | "voice";
+  telegramFileId: string;
+  driveFileId: string;
+  filename: string;
+  mimeType: string;
+};
+
 export type ChatState = {
   step:
     | "idle"
@@ -15,9 +23,11 @@ export type ChatState = {
   flow?: FlowKind;
   clientName?: string;
   clientFolderId?: string;
+  jobLabel?: string;
   targetFolderId?: string; // where incoming photos/voice notes get uploaded right now
   jobFolderId?: string;
   filesReceived?: number;
+  files?: UploadedFile[];
 };
 
 function store() {
