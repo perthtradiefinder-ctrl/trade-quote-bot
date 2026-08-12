@@ -434,14 +434,32 @@ async function handleUpdate(update: any) {
   const message = update.message;
   if (!message) return new Response("ok");
   const chatId = message.chat.id;
-  if (!isAllowed(chatId)) return new Response("ok");
+  if (!isAllowed(chatId)) {
+    if (message.text?.startsWith("/start")) {
+      await sendMessage(
+        chatId,
+        `This bot is locked to another Telegram chat. Your chat ID is ${chatId}. Update TELEGRAM_ALLOWED_CHAT_ID in Netlify if this is the correct account.`
+      );
+    }
+    return new Response("ok");
+  }
 
-  const state = await getState(chatId);
-
-  if (message.text === "/start") {
-    await clearState(chatId);
+  if (message.text?.startsWith("/start")) {
+    try {
+      await clearState(chatId);
+    } catch (error) {
+      console.error("Failed to clear state during /start", error);
+    }
     await showMainMenu(chatId);
     return new Response("ok");
+  }
+
+  let state: ChatState;
+  try {
+    state = await getState(chatId);
+  } catch (error) {
+    console.error("Failed to read chat state", error);
+    state = { step: "idle" };
   }
 
   if (state.step === "awaiting_new_client_name" && message.text) {
@@ -502,11 +520,20 @@ async function handleUpdate(update: any) {
 }
 
 export default async (req: Request, _context: Context) => {
+  let update: any;
   try {
-    const update = await req.json();
+    update = await req.json();
     return await handleUpdate(update);
   } catch (error) {
     console.error("telegram-webhook failed", error);
+    const chatId = update?.message?.chat?.id ?? update?.callback_query?.message?.chat?.id;
+    if (chatId) {
+      try {
+        await sendMessage(chatId, "The bot received your message, but the live setup hit an error. Check Netlify function logs for the exact cause.");
+      } catch (sendError) {
+        console.error("Failed to send fallback error message", sendError);
+      }
+    }
     return new Response("ok");
   }
 };
