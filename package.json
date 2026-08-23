@@ -6,7 +6,9 @@
   "scripts": {
     "test": "npm run test:foundation && npm run test:database",
     "test:foundation": "node scripts/verify-foundation.mjs",
-    "test:database": "node scripts/verify-stage2-database.mjs"
+    "test:database": "npm run test:database:stage2 && npm run test:database:stage3",
+    "test:database:stage2": "node scripts/verify-stage2-database.mjs",
+    "test:database:stage3": "node scripts/verify-stage3-security.mjs"
   },
   "dependencies": {
     "@netlify/blobs": "^8",
