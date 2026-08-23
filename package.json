@@ -4,8 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "npm run test:foundation",
-    "test:foundation": "node scripts/verify-foundation.mjs"
+    "test": "npm run test:foundation && npm run test:database",
+    "test:foundation": "node scripts/verify-foundation.mjs",
+    "test:database": "node scripts/verify-stage2-database.mjs"
   },
   "dependencies": {
     "@netlify/blobs": "^8",
