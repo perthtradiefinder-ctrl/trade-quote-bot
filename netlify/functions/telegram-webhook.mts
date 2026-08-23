@@ -36,7 +36,14 @@ import {
   centsToAudNumber,
   formatAudCents,
   type PricingLineInput,
+  type PricingResult,
 } from "../../lib/pricing.ts";
+import {
+  loadQuotePricingContext,
+  persistQuoteDraft,
+  quoteStoreConfigFromEnv,
+  type QuotePricingContext,
+} from "../../lib/quote-repository.ts";
 
 function isAllowed(chatId: number): boolean {
   const allowed = Netlify.env.get("TELEGRAM_ALLOWED_CHAT_ID");
@@ -148,28 +155,11 @@ function firstNumber(patterns: RegExp[], text: string): number | null {
   return null;
 }
 
-function quantityFromObservations(observations: PhotoObservation[], units: string[]): number | null {
-  for (const obs of observations) {
-    for (const hint of obs.quantityHints ?? []) {
-      if (hint.value !== null && units.some((u) => hint.unit.toLowerCase().includes(u))) {
-        return hint.value;
-      }
-    }
-  }
-  return null;
-}
-
 function buildPricedLines(rateCard: RateCardItem[], transcript: string, observations: PhotoObservation[]) {
   const lower = transcript.toLowerCase();
-  const areaM2 =
-    firstNumber([/(\d+(?:\.\d+)?)\s*(?:m2|sqm|sq\s*m|square\s*met(?:re|er)s?)/i], lower) ??
-    quantityFromObservations(observations, ["m2", "sqm", "square"]);
-  const linealM =
-    firstNumber([/(\d+(?:\.\d+)?)\s*(?:lm|lineal\s*m|linear\s*m|met(?:re|er)s?)/i], lower) ??
-    quantityFromObservations(observations, ["lm", "linear", "lineal"]);
-  const hours =
-    firstNumber([/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?)/i], lower) ??
-    quantityFromObservations(observations, ["hour", "hr"]);
+  const areaM2 = firstNumber([/(\d+(?:\.\d+)?)\s*(?:m2|sqm|sq\s*m|square\s*met(?:re|er)s?)/i], lower);
+  const linealM = firstNumber([/(\d+(?:\.\d+)?)\s*(?:lm|lineal\s*m|linear\s*m|met(?:re|er)s?)/i], lower);
+  const hours = firstNumber([/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?)/i], lower);
 
   const needsConfirmation: string[] = [];
   const lines = rateCard.map((rate, index) => {
@@ -224,6 +214,7 @@ function buildPricedLines(rateCard: RateCardItem[], transcript: string, observat
       totalIncGstCents: 0,
       calculationVersion: PRICING_ENGINE_VERSION,
       inputHash: "not-calculated",
+      calculation: null as PricingResult | null,
       needsConfirmation,
     };
   }
@@ -254,8 +245,112 @@ function buildPricedLines(rateCard: RateCardItem[], transcript: string, observat
     totalIncGstCents: calculation.totalCentsIncGst,
     calculationVersion: calculation.calculationVersion,
     inputHash: calculation.inputHash,
+    calculation,
     needsConfirmation,
   };
+}
+
+function buildSupabasePricedLines(
+  context: QuotePricingContext,
+  quantitiesByPriceBookItemId: Record<string, string>
+) {
+  const selectedItems = context.items.filter((item) => quantitiesByPriceBookItemId[item.itemId]);
+  const lines = selectedItems.map((item, index) => {
+    const quantity = quantitiesByPriceBookItemId[item.itemId];
+    return {
+      lineId: `price-book-${index + 1}`,
+      item: item.itemName,
+      unit: item.unitCode,
+      quantity,
+      rateExGst: centsToAudNumber(item.unitSellCentsExGst ?? item.unitCostCentsExGst),
+      lineTotalExGst: null as number | null,
+      notes: item.unitSellCentsExGst === null
+        ? "Cost-plus from approved price-book cost"
+        : item.description ?? "Approved price-book sell rate",
+    };
+  });
+
+  const confirmedInputs: PricingLineInput[] = selectedItems.map((item, index) => ({
+      lineId: lines[index].lineId,
+      itemCode: item.itemCode,
+      itemName: item.itemName,
+      itemType: item.itemType,
+      unitCode: item.unitCode,
+      quantity: String(quantity),
+      pricingMode: item.unitSellCentsExGst === null ? "cost_plus" as const : "fixed_sell" as const,
+      unitCostCentsExGst: item.unitCostCentsExGst,
+      unitSellCentsExGst: item.unitSellCentsExGst,
+      wasteBasisPoints: item.wasteBasisPoints,
+      markupBasisPoints: item.unitSellCentsExGst === null ? context.defaultMarkupBasisPoints : null,
+      gstApplicable: item.gstApplicable,
+      source: { kind: "price_book_item_version" as const, itemId: item.itemId, version: item.version },
+  }));
+
+  if (confirmedInputs.length === 0) {
+    return {
+      lines,
+      subtotalExGst: 0,
+      gst: 0,
+      totalIncGst: 0,
+      subtotalExGstCents: 0,
+      gstCents: 0,
+      totalIncGstCents: 0,
+      calculationVersion: PRICING_ENGINE_VERSION,
+      inputHash: "not-calculated",
+      calculation: null as PricingResult | null,
+      needsConfirmation: [],
+    };
+  }
+
+  const calculation = calculateQuote({
+    businessId: context.businessId,
+    currencyCode: context.currencyCode,
+    gstRegistered: context.gstRegistered,
+    gstRateBasisPoints: context.gstRateBasisPoints,
+    defaultMarkupBasisPoints: context.defaultMarkupBasisPoints,
+    depositBasisPoints: context.depositBasisPoints,
+    depositItemTypes: context.depositItemTypes,
+    lines: confirmedInputs,
+  });
+  const resultByLineId = new Map(calculation.lines.map((line) => [line.lineId, line]));
+  for (const line of lines) {
+    const result = resultByLineId.get(line.lineId);
+    line.lineTotalExGst = result ? centsToAudNumber(result.lineSellCentsExGst) : null;
+  }
+
+  return {
+    lines,
+    subtotalExGst: centsToAudNumber(calculation.subtotalCentsExGst),
+    gst: centsToAudNumber(calculation.gstCents),
+    totalIncGst: centsToAudNumber(calculation.totalCentsIncGst),
+    subtotalExGstCents: calculation.subtotalCentsExGst,
+    gstCents: calculation.gstCents,
+    totalIncGstCents: calculation.totalCentsIncGst,
+    calculationVersion: calculation.calculationVersion,
+    inputHash: calculation.inputHash,
+    calculation,
+    needsConfirmation: [],
+  };
+}
+
+function proposeSupabaseQuantities(context: QuotePricingContext, transcript: string): Record<string, string> {
+  const lower = transcript.toLowerCase();
+  const quantitiesByUnit: Record<string, number | null> = {
+    m2: firstNumber([/(\d+(?:\.\d+)?)\s*(?:m2|sqm|sq\s*m|square\s*met(?:re|er)s?)/i], lower),
+    m: firstNumber([/(\d+(?:\.\d+)?)\s*(?:lm|lineal\s*m|linear\s*m|met(?:re|er)s?)/i], lower),
+    hour: firstNumber([/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?)/i], lower),
+    fixed: 1,
+  };
+  const proposed: Record<string, string> = {};
+  for (const item of context.items) {
+    const quantity = quantitiesByUnit[item.unitCode];
+    if (quantity !== null && quantity !== undefined) proposed[item.itemId] = String(quantity);
+  }
+  return proposed;
+}
+
+function escapeHtml(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
 function quoteDraftText(params: {
@@ -275,6 +370,7 @@ function quoteDraftText(params: {
   totalIncGstCents: number;
   calculationVersion: string;
   inputHash: string;
+  quoteReference?: string;
 }) {
   return [
     `Client: ${params.clientName ?? "Unknown"}`,
@@ -289,6 +385,7 @@ function quoteDraftText(params: {
     `Total inc GST: ${formatAudCents(params.totalIncGstCents)}`,
     `Calculation version: ${params.calculationVersion}`,
     `Input hash: ${params.inputHash}`,
+    ...(params.quoteReference ? [`Quote record: ${params.quoteReference}`] : []),
     "",
     "VOICE TRANSCRIPT",
     params.transcript || "No voice note supplied.",
@@ -326,18 +423,65 @@ async function processJob(chatId: number, state: ChatState) {
 
   await sendMessage(chatId, "Processing the job files now. I’ll transcribe voice, observe photos, then draft a contractor-review quote.");
 
-  const transcripts: string[] = [];
-  const observations: PhotoObservation[] = [];
+  const quoteStore = quoteStoreConfigFromEnv((name) => Netlify.env.get(name));
+  const pricingContext = quoteStore ? await loadQuotePricingContext(quoteStore) : null;
+  let transcript = state.pendingQuote?.transcript ?? "";
+  let observations = state.pendingQuote?.observations ?? [];
 
-  for (const file of files) {
-    const { buffer } = await downloadTelegramFile(file.telegramFileId);
-    if (file.kind === "voice") transcripts.push(await transcribeVoice(buffer, file.filename, file.mimeType));
-    if (file.kind === "photo") observations.push(await observePavingPhoto(buffer, file.mimeType));
+  if (!state.pendingQuote) {
+    const transcripts: string[] = [];
+    observations = [];
+    for (const file of files) {
+      const { buffer } = await downloadTelegramFile(file.telegramFileId);
+      if (file.kind === "voice") transcripts.push(await transcribeVoice(buffer, file.filename, file.mimeType));
+      if (file.kind === "photo") observations.push(await observePavingPhoto(buffer, file.mimeType));
+    }
+    transcript = transcripts.join("\n\n");
   }
 
-  const transcript = transcripts.join("\n\n");
-  const rateCard = await getRateCard();
-  const priced = buildPricedLines(rateCard, transcript, observations);
+  if (pricingContext && !state.pendingQuote) {
+    const proposed = proposeSupabaseQuantities(pricingContext, transcript);
+    const proposedLines = pricingContext.items.filter((item) => proposed[item.itemId]);
+    if (proposedLines.length === 0) {
+      await clearState(chatId);
+      await sendMessage(
+        chatId,
+        "I couldn't find a contractor-stated quantity that matches an approved price-book unit. No pricing was calculated or stored."
+      );
+      await showMainMenu(chatId);
+      return;
+    }
+
+    await setState(chatId, {
+      ...state,
+      step: "awaiting_pricing_confirmation",
+      pendingQuote: {
+        transcript,
+        observations,
+        quantitiesByPriceBookItemId: proposed,
+      },
+    });
+    await sendMessage(
+      chatId,
+      [
+        "<b>Confirm pricing inputs</b>",
+        ...proposedLines.map((item) =>
+          `${escapeHtml(item.itemName)}: ${escapeHtml(proposed[item.itemId])} ${escapeHtml(item.unitCode)}`
+        ),
+        "",
+        "Use these quantities with the approved price book and business pricing settings?",
+      ].join("\n"),
+      [[
+        { text: "Confirm & Calculate", callback_data: "quote:confirm" },
+        { text: "Cancel", callback_data: "quote:cancel" },
+      ]]
+    );
+    return;
+  }
+
+  const priced = pricingContext
+    ? buildSupabasePricedLines(pricingContext, state.pendingQuote?.quantitiesByPriceBookItemId ?? {})
+    : buildPricedLines(await getRateCard(), transcript, observations);
   const observationQuestions = observations.flatMap((o) => o.needsConfirmation ?? []);
   const allNeedsConfirmation = [...new Set([...priced.needsConfirmation, ...observationQuestions])];
   const quote = await draftQuote({
@@ -351,6 +495,37 @@ async function processJob(chatId: number, state: ChatState) {
     totalIncGst: priced.totalIncGst,
     needsConfirmation: allNeedsConfirmation,
   });
+  const finalConfirmationItems = [...new Set([...allNeedsConfirmation, ...quote.needsConfirmation])];
+
+  let quoteReference: string | undefined;
+  if (quoteStore && pricingContext && priced.calculation) {
+    if (!state.clientFolderId) throw new Error("Missing client folder");
+    const validUntil = new Date();
+    validUntil.setUTCDate(validUntil.getUTCDate() + pricingContext.defaultQuoteValidDays);
+    const persisted = await persistQuoteDraft(quoteStore, {
+      customer: {
+        displayName: state.clientName ?? "Unknown customer",
+        externalSource: "telegram_google_drive",
+        externalId: state.clientFolderId,
+      },
+      job: {
+        label: state.jobLabel ?? "Untitled job",
+        description: transcript || null,
+        externalSource: "telegram_google_drive",
+        externalId: state.jobFolderId,
+      },
+      calculation: priced.calculation,
+      document: {
+        customerMessage: quote.customerMessage,
+        assumptions: quote.assumptions,
+        internalNotes: quote.internalNotes,
+        confirmationItems: finalConfirmationItems,
+        paymentTerms: pricingContext.paymentTerms,
+        validUntil: validUntil.toISOString().slice(0, 10),
+      },
+    });
+    quoteReference = `${pricingContext.quoteNumberPrefix}${persisted.quoteNumber} v${persisted.versionNumber}`;
+  }
 
   const rows = priced.lines.map((line) => [
     new Date().toISOString(),
@@ -377,7 +552,7 @@ async function processJob(chatId: number, state: ChatState) {
     customerMessage: quote.customerMessage,
     assumptions: quote.assumptions,
     internalNotes: quote.internalNotes,
-    needsConfirmation: [...new Set([...allNeedsConfirmation, ...quote.needsConfirmation])],
+    needsConfirmation: finalConfirmationItems,
     subtotalExGst: priced.subtotalExGst,
     gst: priced.gst,
     totalIncGst: priced.totalIncGst,
@@ -386,6 +561,7 @@ async function processJob(chatId: number, state: ChatState) {
     totalIncGstCents: priced.totalIncGstCents,
     calculationVersion: priced.calculationVersion,
     inputHash: priced.inputHash,
+    quoteReference,
   });
   await uploadTextFile(state.jobFolderId, `quote-draft-${Date.now()}.txt`, text);
   await clearState(chatId);
@@ -397,6 +573,7 @@ async function processJob(chatId: number, state: ChatState) {
       `Subtotal ex GST: ${formatAudCents(priced.subtotalExGstCents)}`,
       `GST: ${formatAudCents(priced.gstCents)}`,
       `Total inc GST: ${formatAudCents(priced.totalIncGstCents)}`,
+      ...(quoteReference ? [`Stored as ${quoteReference}`] : []),
       "",
       quote.customerMessage.slice(0, 2500),
       "",
@@ -507,6 +684,17 @@ async function handleUpdate(update: any) {
       await beginCollectingReceipt(chatId, folderId);
     } else if (data === "done") {
       await finishCollection(chatId);
+    } else if (data === "quote:confirm") {
+      const current = await getState(chatId);
+      if (current.step !== "awaiting_pricing_confirmation" || !current.pendingQuote) {
+        await sendMessage(chatId, "That quote confirmation has expired. Start the quote again.");
+      } else {
+        await processJob(chatId, current);
+      }
+    } else if (data === "quote:cancel") {
+      await clearState(chatId);
+      await sendMessage(chatId, "Quote calculation cancelled. Nothing was priced or stored.");
+      await showMainMenu(chatId);
     }
     return new Response("ok");
   }
