@@ -8,7 +8,7 @@ alter default privileges for role postgres in schema public
   revoke all on sequences from anon, authenticated;
 
 alter default privileges for role postgres in schema public, private
-  revoke execute on functions from public;
+  revoke execute on functions from public, anon, authenticated;
 
 -- Policies pass a fixed role array. The function rejects unknown roles so a typo
 -- fails closed, and an inactive business blocks access even for active members.
@@ -71,6 +71,7 @@ $$;
 revoke all on function private.has_business_role(uuid, text[]) from public;
 revoke all on function private.is_active_business_member(uuid) from public;
 revoke all on function private.can_manage_business(uuid) from public;
+revoke all on function public.create_business(text) from anon;
 
 grant execute on function private.has_business_role(uuid, text[]) to authenticated;
 grant execute on function private.is_active_business_member(uuid) to authenticated;
