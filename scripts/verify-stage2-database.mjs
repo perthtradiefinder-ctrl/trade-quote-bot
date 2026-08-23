@@ -1,9 +1,13 @@
 import { readFile } from 'node:fs/promises';
 
 const migrationPath = 'supabase/migrations/202608240001_stage2_multi_business_security.sql';
+const grantsMigrationPath = 'supabase/migrations/202608240002_stage2_private_rls_helper_grants.sql';
+const authenticatedGrantsMigrationPath = 'supabase/migrations/202608240003_stage2_restrict_authenticated_table_grants.sql';
 const testPath = 'supabase/tests/202608240001_stage2_multi_business_security.test.sql';
 
 const migration = await readFile(migrationPath, 'utf8');
+const grantsMigration = await readFile(grantsMigrationPath, 'utf8');
+const authenticatedGrantsMigration = await readFile(authenticatedGrantsMigrationPath, 'utf8');
 const databaseTest = await readFile(testPath, 'utf8');
 
 const checks = [
@@ -29,6 +33,7 @@ const checks = [
   ['policies target authenticated role', /for select to authenticated/i],
   ['update policy has using and with check', /for update to authenticated\s+using[\s\S]+with check/i],
   ['anon grants are revoked', /revoke all on table public\.businesses from anon;/i],
+  ['authenticated table grants are reset', /revoke all on table public\.businesses from authenticated;/i],
   ['create_business is granted to authenticated', /grant execute on function public\.create_business\(text\) to authenticated;/i],
   ['business status is not broadly client-editable', /grant update\s*\(\s*display_name\s*\) on table public\.businesses to authenticated;/i],
 ];
@@ -36,6 +41,31 @@ const checks = [
 for (const [description, pattern] of checks) {
   if (!pattern.test(migration)) {
     throw new Error(`Stage 2 migration check failed: ${description}`);
+  }
+}
+
+const grantsChecks = [
+  ['private schema usage is granted to authenticated for RLS helper evaluation', /grant usage on schema private to authenticated;/i],
+  ['active membership helper is executable by authenticated', /grant execute on function private\.is_active_business_member\(uuid\) to authenticated;/i],
+  ['business manager helper is executable by authenticated', /grant execute on function private\.can_manage_business\(uuid\) to authenticated;/i],
+];
+
+for (const [description, pattern] of grantsChecks) {
+  if (!pattern.test(grantsMigration)) {
+    throw new Error(`Stage 2 helper grant check failed: ${description}`);
+  }
+}
+
+const authenticatedGrantsChecks = [
+  ['authenticated businesses grants are reset', /revoke all on table public\.businesses from authenticated;/i],
+  ['authenticated membership grants are reset', /revoke all on table public\.business_members from authenticated;/i],
+  ['authenticated audit grants are reset', /revoke all on table public\.business_audit_events from authenticated;/i],
+  ['authenticated can update display name only', /grant update\s*\(\s*display_name\s*\) on table public\.businesses to authenticated;/i],
+];
+
+for (const [description, pattern] of authenticatedGrantsChecks) {
+  if (!pattern.test(authenticatedGrantsMigration)) {
+    throw new Error(`Stage 2 authenticated grant check failed: ${description}`);
   }
 }
 
