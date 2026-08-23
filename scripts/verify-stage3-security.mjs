@@ -1,11 +1,13 @@
 import { readFile } from 'node:fs/promises';
 
 const migrationPath = 'supabase/migrations/202608240004_stage3_tenant_security_contract.sql';
+const extensionMigrationPath = 'supabase/migrations/202608240005_stage3_move_pgtap_extension.sql';
 const testPath = 'supabase/tests/202608240004_stage3_tenant_security_contract.test.sql';
 const standardPath = 'docs/quote-agent/04-stage-3-tenant-security-standard.md';
 
-const [migration, databaseTest, standard] = await Promise.all([
+const [migration, extensionMigration, databaseTest, standard] = await Promise.all([
   readFile(migrationPath, 'utf8'),
+  readFile(extensionMigrationPath, 'utf8'),
   readFile(testPath, 'utf8'),
   readFile(standardPath, 'utf8'),
 ]);
@@ -32,6 +34,10 @@ for (const [description, pattern] of migrationChecks) {
   if (!pattern.test(migration)) {
     throw new Error(`Stage 3 migration check failed: ${description}`);
   }
+}
+
+if (!/alter extension pgtap set schema extensions;/i.test(extensionMigration)) {
+  throw new Error('Stage 3 extension check failed: pgTAP must be outside public.');
 }
 
 const testChecks = [
