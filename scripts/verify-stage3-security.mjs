@@ -13,7 +13,7 @@ const [migration, databaseTest, standard] = await Promise.all([
 const migrationChecks = [
   ['future authenticated table grants default to denied', /alter default privileges[\s\S]+revoke all on tables from anon, authenticated;/i],
   ['future authenticated sequence grants default to denied', /alter default privileges[\s\S]+revoke all on sequences from anon, authenticated;/i],
-  ['future public and private function execution defaults to denied', /alter default privileges for role postgres in schema public, private\s+revoke execute on functions from public;/i],
+  ['future public and private function execution defaults to denied', /alter default privileges for role postgres in schema public, private\s+revoke execute on functions from public, anon, authenticated;/i],
   ['generic role helper exists', /create or replace function private\.has_business_role\s*\([\s\S]+allowed_roles text\[\]/i],
   ['role helper is stable', /returns boolean[\s\S]+stable[\s\S]+security definer/i],
   ['role helper pins its search path', /security definer\s+set search_path = ''/i],
@@ -24,6 +24,7 @@ const migrationChecks = [
   ['member wrapper delegates to role helper', /function private\.is_active_business_member[\s\S]+private\.has_business_role/i],
   ['manager wrapper delegates to owner and admin roles', /function private\.can_manage_business[\s\S]+array\['owner', 'admin'\]::text\[\]/i],
   ['generic helper public execution is revoked', /revoke all on function private\.has_business_role\(uuid, text\[\]\) from public;/i],
+  ['anonymous create_business execution is revoked', /revoke all on function public\.create_business\(text\) from anon;/i],
   ['generic helper is executable by authenticated policies', /grant execute on function private\.has_business_role\(uuid, text\[\]\) to authenticated;/i],
 ];
 
@@ -34,7 +35,7 @@ for (const [description, pattern] of migrationChecks) {
 }
 
 const testChecks = [
-  ['pgTAP has twenty-eight planned checks', /select plan\(28\);/i],
+  ['pgTAP has twenty-nine planned checks', /select plan\(29\);/i],
   ['fixture has tenant foreign key', /business_id uuid not null references public\.businesses\(id\)/i],
   ['fixture has business-led index', /stage3_tenant_security_fixture_business_id_idx[\s\S]+\(business_id, id\)/i],
   ['fixture enables RLS', /alter table public\.stage3_tenant_security_fixture enable row level security;/i],
@@ -48,6 +49,7 @@ const testChecks = [
   ['disabled membership denial is tested', /Disabled membership is denied/i],
   ['suspended business denial is tested', /Suspended business is denied/i],
   ['anonymous denial is tested', /Anonymous table access is denied/i],
+  ['anonymous business RPC denial is tested', /Anonymous business creation RPC access is denied/i],
 ];
 
 for (const [description, pattern] of testChecks) {
