@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "npm run test:foundation && npm run test:database && npm run test:pricing && npm run test:quote-domain",
+    "test": "npm run test:foundation && npm run test:database && npm run test:pricing && npm run test:quote-domain && npm run test:product-workflow",
     "test:foundation": "node scripts/verify-foundation.mjs",
     "test:database": "npm run test:database:stage2 && npm run test:database:stage3 && npm run test:database:stage4 && npm run test:database:stage5 && npm run test:database:stage6 && npm run test:database:stage7",
     "test:database:stage2": "node scripts/verify-stage2-database.mjs",
@@ -14,7 +14,8 @@
     "test:database:stage6": "node scripts/verify-stage6-pricing.mjs",
     "test:database:stage7": "node scripts/verify-stage7-quote-domain.mjs",
     "test:pricing": "node --test test/pricing.test.ts",
-    "test:quote-domain": "node --test test/quote-repository.test.ts"
+    "test:quote-domain": "node --test test/quote-repository.test.ts",
+    "test:product-workflow": "node scripts/verify-stage8-product-workflow.mjs"
   },
   "dependencies": {
     "@netlify/blobs": "^8",

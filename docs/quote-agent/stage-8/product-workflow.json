@@ -1,0 +1,306 @@
+{
+  "schemaVersion": 1,
+  "stage": 8,
+  "status": "awaiting_norm_approval",
+  "release": {
+    "channel": "mobile_web",
+    "minimumSupportedWidthCssPx": 375,
+    "nativeApp": false,
+    "telegramDependency": false,
+    "happyPathCanCompleteWithoutOptionalIntegrations": true,
+    "coreLaunchCapabilities": [
+      "authentication",
+      "customer_records",
+      "job_records",
+      "approved_price_book",
+      "deterministic_pricing",
+      "immutable_quote_versions",
+      "quote_preview",
+      "transactional_email",
+      "secure_acceptance",
+      "audit_history"
+    ],
+    "optionalNonBlockingIntegrations": [
+      "ai_intake",
+      "voice_intake",
+      "photo_interpretation",
+      "supplier_updates",
+      "xero"
+    ],
+    "excluded": [
+      "telegram",
+      "native_ios_app",
+      "native_android_app",
+      "payroll",
+      "full_accounting",
+      "fleet_tracking",
+      "advanced_scheduling",
+      "warehouse_inventory",
+      "full_crm"
+    ]
+  },
+  "brand": {
+    "productName": "Trade Quote Agent",
+    "shortName": "Trade Quote",
+    "logoType": "temporary_text_logo",
+    "logoText": "TRADE QUOTE AGENT",
+    "descriptor": "Paving & Landscaping",
+    "tone": [
+      "plain",
+      "trustworthy",
+      "trade_focused",
+      "not_fintech"
+    ],
+    "decisionStatus": "provisional_pending_norm_approval"
+  },
+  "decisionGate": [
+    {
+      "id": "product_name",
+      "owner": "Norm",
+      "recommendation": "Trade Quote Agent",
+      "reason": "Keeps continuity with the repository and clearly states the product's job.",
+      "status": "pending_approval"
+    },
+    {
+      "id": "logo",
+      "owner": "Norm",
+      "recommendation": "Use the temporary TRADE QUOTE AGENT text logo until final visual design in Stage 17.",
+      "reason": "Avoids spending launch time on final styling before the full quote workflow works.",
+      "status": "pending_approval"
+    },
+    {
+      "id": "online_customer_acceptance",
+      "owner": "Norm",
+      "recommendation": "enabled",
+      "reason": "It completes the promised send-to-accept workflow and produces immutable acceptance evidence.",
+      "status": "pending_approval"
+    }
+  ],
+  "statusModel": {
+    "persistedQuoteStatuses": [
+      "draft",
+      "sent",
+      "accepted",
+      "declined",
+      "void"
+    ],
+    "activityEventsNotQuoteStatuses": [
+      "viewed",
+      "question_received",
+      "email_delivery_failed",
+      "follow_up_sent"
+    ],
+    "derivedDisplayStates": [
+      "expired"
+    ]
+  },
+  "screens": [
+    {
+      "id": "owner-login",
+      "actor": "owner",
+      "title": "Sign in",
+      "purpose": "Start a secure business session.",
+      "actionIds": ["request-login-link"],
+      "requiredCapabilities": ["authentication"],
+      "widthCssPx": 375
+    },
+    {
+      "id": "owner-dashboard",
+      "actor": "owner",
+      "title": "Dashboard",
+      "purpose": "See quote work and begin a new quote.",
+      "actionIds": ["start-quote", "open-follow-up"],
+      "requiredCapabilities": ["customer_records", "job_records", "immutable_quote_versions"],
+      "widthCssPx": 375
+    },
+    {
+      "id": "customer-list",
+      "actor": "owner",
+      "title": "Choose customer",
+      "purpose": "Search for an existing customer or add one.",
+      "actionIds": ["add-customer"],
+      "requiredCapabilities": ["customer_records"],
+      "widthCssPx": 375
+    },
+    {
+      "id": "customer-form",
+      "actor": "owner",
+      "title": "Customer details",
+      "purpose": "Save the customer identity and delivery details.",
+      "actionIds": ["save-customer"],
+      "requiredCapabilities": ["customer_records", "audit_history"],
+      "widthCssPx": 375
+    },
+    {
+      "id": "job-form",
+      "actor": "owner",
+      "title": "Job details",
+      "purpose": "Save the work address, service and site notes.",
+      "actionIds": ["save-job"],
+      "requiredCapabilities": ["job_records", "audit_history"],
+      "widthCssPx": 375
+    },
+    {
+      "id": "quote-scope",
+      "actor": "owner",
+      "title": "Scope",
+      "purpose": "Choose a service template and explicitly confirm measured scope.",
+      "actionIds": ["confirm-scope"],
+      "requiredCapabilities": ["job_records"],
+      "widthCssPx": 375
+    },
+    {
+      "id": "quote-items",
+      "actor": "owner",
+      "title": "Items & quantities",
+      "purpose": "Select approved price-book versions and enter explicit quantities.",
+      "actionIds": ["review-items"],
+      "requiredCapabilities": ["approved_price_book"],
+      "widthCssPx": 375
+    },
+    {
+      "id": "quote-confirm",
+      "actor": "owner",
+      "title": "Confirm inputs",
+      "purpose": "Confirm every price-critical input before deterministic calculation.",
+      "actionIds": ["confirm-and-calculate"],
+      "requiredCapabilities": ["approved_price_book", "deterministic_pricing"],
+      "widthCssPx": 375
+    },
+    {
+      "id": "quote-internal-review",
+      "actor": "owner",
+      "title": "Internal review",
+      "purpose": "Review cost, markup, GST, profit and the immutable calculation result.",
+      "actionIds": ["preview-customer-quote"],
+      "requiredCapabilities": ["deterministic_pricing", "immutable_quote_versions"],
+      "widthCssPx": 375
+    },
+    {
+      "id": "quote-customer-preview",
+      "actor": "owner",
+      "title": "Customer preview",
+      "purpose": "Check the exact customer-facing version without internal costs.",
+      "actionIds": ["continue-to-send"],
+      "requiredCapabilities": ["quote_preview", "immutable_quote_versions"],
+      "widthCssPx": 375
+    },
+    {
+      "id": "quote-send",
+      "actor": "owner",
+      "title": "Send quote",
+      "purpose": "Confirm the recipient and send the exact saved quote version.",
+      "actionIds": ["send-saved-version"],
+      "requiredCapabilities": ["transactional_email", "immutable_quote_versions", "audit_history"],
+      "widthCssPx": 375
+    },
+    {
+      "id": "quote-follow-up",
+      "actor": "owner",
+      "title": "Quote activity",
+      "purpose": "See sent, viewed, question, declined or accepted activity and follow up.",
+      "actionIds": ["send-follow-up"],
+      "requiredCapabilities": ["transactional_email", "secure_acceptance", "audit_history"],
+      "widthCssPx": 375
+    },
+    {
+      "id": "customer-quote",
+      "actor": "customer",
+      "title": "Your quote",
+      "purpose": "Review the exact quote version before choosing a response.",
+      "actionIds": ["choose-response"],
+      "requiredCapabilities": ["quote_preview", "secure_acceptance"],
+      "widthCssPx": 375
+    },
+    {
+      "id": "customer-response",
+      "actor": "customer",
+      "title": "Respond",
+      "purpose": "Choose Accept, Decline or Ask a question.",
+      "actionIds": ["accept-quote", "decline-quote", "ask-question"],
+      "requiredCapabilities": ["secure_acceptance"],
+      "widthCssPx": 375
+    },
+    {
+      "id": "customer-accept",
+      "actor": "customer",
+      "title": "Confirm acceptance",
+      "purpose": "Record the accepting person's details against the displayed version.",
+      "actionIds": ["confirm-acceptance"],
+      "requiredCapabilities": ["secure_acceptance", "immutable_quote_versions", "audit_history"],
+      "widthCssPx": 375
+    },
+    {
+      "id": "customer-message",
+      "actor": "customer",
+      "title": "Send response",
+      "purpose": "Submit a decline reason or a question without altering the quote version.",
+      "actionIds": ["submit-customer-message"],
+      "requiredCapabilities": ["secure_acceptance", "audit_history"],
+      "widthCssPx": 375
+    },
+    {
+      "id": "customer-receipt",
+      "actor": "customer",
+      "title": "Response received",
+      "purpose": "Confirm the response and offer the exact quote document for download.",
+      "actionIds": ["download-exact-version"],
+      "requiredCapabilities": ["quote_preview", "immutable_quote_versions"],
+      "widthCssPx": 375
+    }
+  ],
+  "actions": [
+    {"id": "request-login-link", "screenId": "owner-login", "label": "Email me a sign-in link", "outcome": "A verified owner session is established.", "nextScreenId": "owner-dashboard"},
+    {"id": "start-quote", "screenId": "owner-dashboard", "label": "New quote", "outcome": "The customer selection flow begins.", "nextScreenId": "customer-list"},
+    {"id": "open-follow-up", "screenId": "owner-dashboard", "label": "Open quote activity", "outcome": "The selected quote's audit activity opens.", "nextScreenId": "quote-follow-up"},
+    {"id": "add-customer", "screenId": "customer-list", "label": "Add customer", "outcome": "A blank customer record opens.", "nextScreenId": "customer-form"},
+    {"id": "save-customer", "screenId": "customer-form", "label": "Save & add job", "outcome": "The customer is saved inside the active business.", "nextScreenId": "job-form"},
+    {"id": "save-job", "screenId": "job-form", "label": "Save & build quote", "outcome": "The job is saved and linked to the customer.", "nextScreenId": "quote-scope"},
+    {"id": "confirm-scope", "screenId": "quote-scope", "label": "Confirm scope", "outcome": "Measured scope is explicitly confirmed by the contractor.", "nextScreenId": "quote-items"},
+    {"id": "review-items", "screenId": "quote-items", "label": "Review inputs", "outcome": "Approved price-book versions and quantities move to confirmation.", "nextScreenId": "quote-confirm"},
+    {"id": "confirm-and-calculate", "screenId": "quote-confirm", "label": "Confirm & Calculate", "outcome": "pricing-v1 calculates integer-cent totals and saves an immutable draft version.", "nextScreenId": "quote-internal-review"},
+    {"id": "preview-customer-quote", "screenId": "quote-internal-review", "label": "Preview customer quote", "outcome": "The saved version opens without internal cost and profit data.", "nextScreenId": "quote-customer-preview"},
+    {"id": "continue-to-send", "screenId": "quote-customer-preview", "label": "Continue to send", "outcome": "Recipient and delivery settings open for the same saved version.", "nextScreenId": "quote-send"},
+    {"id": "send-saved-version", "screenId": "quote-send", "label": "Send exact version", "outcome": "The saved version is emailed without recalculation and the quote becomes sent.", "nextScreenId": "quote-follow-up"},
+    {"id": "send-follow-up", "screenId": "quote-follow-up", "label": "Send follow-up", "outcome": "A follow-up references the same current sent version and creates an audit event.", "nextScreenId": "quote-follow-up"},
+    {"id": "choose-response", "screenId": "customer-quote", "label": "Respond to quote", "outcome": "The customer sees the three permitted response choices.", "nextScreenId": "customer-response"},
+    {"id": "accept-quote", "screenId": "customer-response", "label": "Accept quote", "outcome": "Acceptance details are requested for the displayed version.", "nextScreenId": "customer-accept"},
+    {"id": "decline-quote", "screenId": "customer-response", "label": "Decline quote", "outcome": "An optional decline reason form opens.", "nextScreenId": "customer-message"},
+    {"id": "ask-question", "screenId": "customer-response", "label": "Ask a question", "outcome": "A question form opens without modifying the quote.", "nextScreenId": "customer-message"},
+    {"id": "confirm-acceptance", "screenId": "customer-accept", "label": "Confirm acceptance", "outcome": "The displayed version is locked and immutable acceptance evidence is recorded.", "nextScreenId": "customer-receipt"},
+    {"id": "submit-customer-message", "screenId": "customer-message", "label": "Send response", "outcome": "The decline or question is recorded and the business is notified.", "nextScreenId": "customer-receipt"},
+    {"id": "download-exact-version", "screenId": "customer-receipt", "label": "Download quote", "outcome": "The customer downloads the exact version they reviewed.", "nextScreenId": null}
+  ],
+  "happyPaths": {
+    "ownerCreateAndSend": [
+      "owner-login",
+      "owner-dashboard",
+      "customer-list",
+      "customer-form",
+      "job-form",
+      "quote-scope",
+      "quote-items",
+      "quote-confirm",
+      "quote-internal-review",
+      "quote-customer-preview",
+      "quote-send",
+      "quote-follow-up"
+    ],
+    "customerAccept": [
+      "customer-quote",
+      "customer-response",
+      "customer-accept",
+      "customer-receipt"
+    ],
+    "customerQuestionOrDecline": [
+      "customer-quote",
+      "customer-response",
+      "customer-message",
+      "customer-receipt"
+    ],
+    "ownerFollowUp": [
+      "owner-dashboard",
+      "quote-follow-up"
+    ]
+  }
+}

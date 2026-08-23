@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="72" viewBox="0 0 360 72" role="img" aria-labelledby="logo-title logo-description">
+  <title id="logo-title">Trade Quote Agent temporary text logo</title>
+  <desc id="logo-description">A grayscale TQ monogram beside the words Trade Quote Agent and Paving and Landscaping.</desc>
+  <rect x="1" y="1" width="70" height="70" rx="8" fill="#ffffff" stroke="#202020" stroke-width="2"/>
+  <text x="36" y="45" text-anchor="middle" fill="#202020" font-family="Arial, Helvetica, sans-serif" font-size="27" font-weight="700">TQ</text>
+  <text x="88" y="31" fill="#202020" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="700" letter-spacing="0.6">TRADE QUOTE AGENT</text>
+  <text x="88" y="51" fill="#565656" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="400" letter-spacing="0.9">PAVING &amp; LANDSCAPING</text>
+</svg>

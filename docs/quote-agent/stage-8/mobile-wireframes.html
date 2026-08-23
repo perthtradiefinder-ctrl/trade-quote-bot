@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Trade Quote Agent — Stage 8 mobile wireframes</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Arial, Helvetica, sans-serif;
+      background: #dedede;
+      color: #171717;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-width: 0;
+      overflow-x: hidden;
+    }
+
+    body {
+      display: grid;
+      min-height: 100vh;
+      place-items: start center;
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+      min-height: 44px;
+      max-width: 100%;
+      border: 2px solid #454545;
+      border-radius: 4px;
+      background: #fff;
+      color: #171717;
+      font: 700 16px/1.2 Arial, Helvetica, sans-serif;
+    }
+
+    input,
+    select,
+    textarea {
+      width: 100%;
+      padding: 10px;
+      font-weight: 400;
+    }
+
+    textarea {
+      min-height: 92px;
+      resize: vertical;
+    }
+
+    button {
+      width: 100%;
+      padding: 10px 12px;
+      cursor: pointer;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible {
+      outline: 4px solid #8c8c8c;
+      outline-offset: 2px;
+    }
+
+    .phone-shell {
+      inline-size: min(100%, 375px);
+      max-inline-size: 375px;
+      min-inline-size: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+      background: #fff;
+      border-inline: 1px solid #777;
+    }
+
+    .prototype-controls {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      padding: 8px 12px;
+      border-bottom: 2px dashed #666;
+      background: #efefef;
+    }
+
+    .prototype-controls label,
+    .field label,
+    .check-row span {
+      display: block;
+      margin-bottom: 5px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .prototype-controls select {
+      min-height: 36px;
+      padding: 5px 8px;
+      font-size: 13px;
+    }
+
+    .prototype-note {
+      margin: 6px 0 0;
+      font-size: 11px;
+      line-height: 1.35;
+      color: #4c4c4c;
+    }
+
+    .screen {
+      display: none;
+      min-width: 0;
+      padding: 16px 16px 28px;
+    }
+
+    .screen.is-active {
+      display: block;
+    }
+
+    .screen-header {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr) 44px;
+      align-items: center;
+      margin: -4px 0 18px;
+    }
+
+    .screen-header button {
+      min-height: 44px;
+      padding: 0;
+      border-color: #777;
+      font-size: 20px;
+    }
+
+    .screen-header h1 {
+      margin: 0;
+      padding-inline: 8px;
+      font-size: 21px;
+      line-height: 1.15;
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+
+    .header-spacer {
+      width: 44px;
+      height: 44px;
+    }
+
+    .logo {
+      display: block;
+      width: 100%;
+      max-width: 330px;
+      height: auto;
+      margin: 18px auto 30px;
+    }
+
+    h2 {
+      margin: 22px 0 8px;
+      font-size: 17px;
+    }
+
+    p,
+    li {
+      font-size: 15px;
+      line-height: 1.42;
+    }
+
+    .lede {
+      margin: 0 0 18px;
+      color: #3d3d3d;
+    }
+
+    .field {
+      margin: 0 0 15px;
+    }
+
+    .field small,
+    .muted {
+      display: block;
+      margin-top: 5px;
+      color: #555;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .stack {
+      display: grid;
+      gap: 10px;
+    }
+
+    .primary {
+      border-color: #171717;
+      background: #262626;
+      color: #fff;
+    }
+
+    .secondary {
+      background: #fff;
+      color: #171717;
+    }
+
+    .danger {
+      border-style: dashed;
+    }
+
+    .panel,
+    .row,
+    .total-box,
+    .notice {
+      min-width: 0;
+      margin-bottom: 12px;
+      padding: 12px;
+      border: 2px solid #777;
+      border-radius: 5px;
+      background: #fafafa;
+    }
+
+    .panel h2,
+    .row h2 {
+      margin-top: 0;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .row strong,
+    .row span {
+      overflow-wrap: anywhere;
+    }
+
+    .status {
+      display: inline-block;
+      padding: 4px 7px;
+      border: 1px solid #333;
+      border-radius: 3px;
+      background: #fff;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .summary-list,
+    .activity-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .summary-list li,
+    .activity-list li {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid #aaa;
+    }
+
+    .summary-list li:last-child,
+    .activity-list li:last-child {
+      border-bottom: 0;
+    }
+
+    .check-row {
+      display: grid;
+      grid-template-columns: 28px minmax(0, 1fr);
+      gap: 8px;
+      align-items: start;
+      margin: 12px 0;
+    }
+
+    .check-row input {
+      width: 24px;
+      min-height: 24px;
+      margin: 0;
+    }
+
+    .total-box {
+      border: 3px solid #222;
+      text-align: center;
+    }
+
+    .total-box span {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .total-box strong {
+      font-size: 24px;
+    }
+
+    .screen-id {
+      margin-top: 24px;
+      padding-top: 9px;
+      border-top: 1px dashed #888;
+      color: #666;
+      font-size: 11px;
+    }
+
+    .customer-view {
+      border-top: 8px solid #333;
+    }
+
+    @media (max-width: 374px) {
+      .screen {
+        padding-inline: 12px;
+      }
+
+      .screen-header h1 {
+        font-size: 19px;
+      }
+    }
+  </style>
+</head>
+<body data-prototype-width="375">
+  <main class="phone-shell" aria-label="Stage 8 mobile workflow wireframes">
+    <div class="prototype-controls">
+      <label for="screen-picker">Wireframe screen</label>
+      <select id="screen-picker">
+        <option value="owner-login">1 · Owner · Sign in</option>
+        <option value="owner-dashboard">2 · Owner · Dashboard</option>
+        <option value="customer-list">3 · Owner · Choose customer</option>
+        <option value="customer-form">4 · Owner · Customer details</option>
+        <option value="job-form">5 · Owner · Job details</option>
+        <option value="quote-scope">6 · Owner · Scope</option>
+        <option value="quote-items">7 · Owner · Items &amp; quantities</option>
+        <option value="quote-confirm">8 · Owner · Confirm inputs</option>
+        <option value="quote-internal-review">9 · Owner · Internal review</option>
+        <option value="quote-customer-preview">10 · Owner · Customer preview</option>
+        <option value="quote-send">11 · Owner · Send quote</option>
+        <option value="quote-follow-up">12 · Owner · Quote activity</option>
+        <option value="customer-quote">13 · Customer · Your quote</option>
+        <option value="customer-response">14 · Customer · Respond</option>
+        <option value="customer-accept">15 · Customer · Confirm acceptance</option>
+        <option value="customer-message">16 · Customer · Send response</option>
+        <option value="customer-receipt">17 · Customer · Receipt</option>
+      </select>
+      <p class="prototype-note">Low fidelity only · no data is saved and no price is calculated here.</p>
+    </div>
+
+    <section class="screen" data-screen-id="owner-login" aria-labelledby="owner-login-title">
+      <img class="logo" src="trade-quote-agent-text-logo.svg" alt="Trade Quote Agent, Paving and Landscaping">
+      <h1 id="owner-login-title">Sign in to your business</h1>
+      <p class="lede">Use a secure email link. No password or Telegram account is required.</p>
+      <div class="field">
+        <label for="owner-email">Work email</label>
+        <input id="owner-email" type="email" autocomplete="email" placeholder="owner@example.com">
+      </div>
+      <button class="primary" type="button" data-action-id="request-login-link" data-go="owner-dashboard">Email me a sign-in link</button>
+      <p class="screen-id">Screen: owner-login · Action: secure session</p>
+    </section>
+
+    <section class="screen" data-screen-id="owner-dashboard" aria-labelledby="owner-dashboard-title">
+      <header class="screen-header">
+        <span class="header-spacer" aria-hidden="true"></span>
+        <h1 id="owner-dashboard-title">Perth Paving &amp; Landscapes</h1>
+        <span class="header-spacer" aria-hidden="true"></span>
+      </header>
+      <button class="primary" type="button" data-action-id="start-quote" data-go="customer-list">New quote</button>
+      <h2>Needs attention</h2>
+      <div class="row">
+        <div><strong>Quote Q-0007</strong><span class="muted">Sent · follow-up due</span></div>
+        <button class="secondary" type="button" data-action-id="open-follow-up" data-go="quote-follow-up">Open</button>
+      </div>
+      <h2>Recent work</h2>
+      <div class="panel">
+        <ul class="summary-list">
+          <li><span>Draft quotes</span><strong>2</strong></li>
+          <li><span>Sent quotes</span><strong>4</strong></li>
+          <li><span>Accepted</span><strong>1</strong></li>
+        </ul>
+      </div>
+      <p class="screen-id">Screen: owner-dashboard · Actions: new quote or follow-up</p>
+    </section>
+
+    <section class="screen" data-screen-id="customer-list" aria-labelledby="customer-list-title">
+      <header class="screen-header">
+        <button type="button" data-back aria-label="Back">‹</button>
+        <h1 id="customer-list-title">Choose customer</h1>
+        <span class="header-spacer" aria-hidden="true"></span>
+      </header>
+      <div class="field">
+        <label for="customer-search">Search customers</label>
+        <input id="customer-search" type="search" placeholder="Name, email or phone">
+      </div>
+      <button class="primary" type="button" data-action-id="add-customer" data-go="customer-form">Add customer</button>
+      <h2>Recent</h2>
+      <div class="panel"><strong>Demo Customer</strong><span class="muted">12 Sample Street, Perth WA</span></div>
+      <div class="panel"><strong>Example Strata</strong><span class="muted">Joondalup WA</span></div>
+      <p class="screen-id">Screen: customer-list · Action: select or add customer</p>
+    </section>
+
+    <section class="screen" data-screen-id="customer-form" aria-labelledby="customer-form-title">
+      <header class="screen-header">
+        <button type="button" data-back aria-label="Back">‹</button>
+        <h1 id="customer-form-title">Customer details</h1>
+        <span class="header-spacer" aria-hidden="true"></span>
+      </header>
+      <div class="field"><label for="customer-name">Name</label><input id="customer-name" value="Demo Customer"></div>
+      <div class="field"><label for="customer-email">Email</label><input id="customer-email" type="email" value="customer@example.com"></div>
+      <div class="field"><label for="customer-phone">Phone</label><input id="customer-phone" type="tel" placeholder="04xx xxx xxx"></div>
+      <div class="notice">Duplicate matches warn the owner but do not block a legitimate record.</div>
+      <button class="primary" type="button" data-action-id="save-customer" data-go="job-form">Save &amp; add job</button>
+      <p class="screen-id">Screen: customer-form · Action: save tenant-scoped customer</p>
+    </section>
+
+    <section class="screen" data-screen-id="job-form" aria-labelledby="job-form-title">
+      <header class="screen-header">
+        <button type="button" data-back aria-label="Back">‹</button>
+        <h1 id="job-form-title">Job details</h1>
+        <span class="header-spacer" aria-hidden="true"></span>
+      </header>
+      <div class="field"><label for="job-address">Job address</label><input id="job-address" value="12 Sample Street, Perth WA"></div>
+      <div class="field"><label for="job-service">Service</label><select id="job-service"><option>Driveway paving</option><option>New paving installation</option><option>Landscaping</option></select></div>
+      <div class="field"><label for="job-notes">Site notes</label><textarea id="job-notes">Easy access. Existing paving to be removed.</textarea></div>
+      <button class="primary" type="button" data-action-id="save-job" data-go="quote-scope">Save &amp; build quote</button>
+      <p class="screen-id">Screen: job-form · Action: save customer-linked job</p>
+    </section>
+
+    <section class="screen" data-screen-id="quote-scope" aria-labelledby="quote-scope-title">
+      <header class="screen-header">
+        <button type="button" data-back aria-label="Back">‹</button>
+        <h1 id="quote-scope-title">Scope</h1>
+        <span class="header-spacer" aria-hidden="true"></span>
+      </header>
+      <div class="panel"><strong>Driveway paving</strong><span class="muted">Demo Customer · 12 Sample Street</span></div>
+      <div class="field"><label for="measured-area">Measured area (m²)</label><input id="measured-area" type="number" inputmode="decimal" value="65"><small>Measured or confirmed by the contractor. Never inferred from a photo.</small></div>
+      <div class="field"><label for="edge-length">Edging (linear m)</label><input id="edge-length" type="number" inputmode="decimal" value="14"></div>
+      <div class="field"><label for="access">Access</label><select id="access"><option>Easy access</option><option>Restricted access</option><option>Manual access only</option></select></div>
+      <div class="check-row"><input id="scope-confirmed" type="checkbox" checked><span><label for="scope-confirmed">I confirmed these measurements on site</label></span></div>
+      <button class="primary" type="button" data-action-id="confirm-scope" data-go="quote-items">Confirm scope</button>
+      <p class="screen-id">Screen: quote-scope · Action: contractor confirms measured scope</p>
+    </section>
+
+    <section class="screen" data-screen-id="quote-items" aria-labelledby="quote-items-title">
+      <header class="screen-header">
+        <button type="button" data-back aria-label="Back">‹</button>
+        <h1 id="quote-items-title">Items &amp; quantities</h1>
+        <span class="header-spacer" aria-hidden="true"></span>
+      </header>
+      <p class="lede">Only active, approved price-book versions can be selected.</p>
+      <div class="panel">
+        <strong>Paver product · approved v3</strong>
+        <div class="field"><label for="paver-quantity">Quantity (m²)</label><input id="paver-quantity" inputmode="decimal" value="65"></div>
+        <span class="muted">Waste rule shown before calculation</span>
+      </div>
+      <div class="panel">
+        <strong>Base preparation · approved v2</strong>
+        <div class="field"><label for="base-quantity">Quantity (m²)</label><input id="base-quantity" inputmode="decimal" value="65"></div>
+      </div>
+      <div class="panel">
+        <strong>Edging · approved v1</strong>
+        <div class="field"><label for="edging-quantity">Quantity (linear m)</label><input id="edging-quantity" inputmode="decimal" value="14"></div>
+      </div>
+      <button class="primary" type="button" data-action-id="review-items" data-go="quote-confirm">Review inputs</button>
+      <p class="screen-id">Screen: quote-items · Action: submit approved versions and explicit quantities for review</p>
+    </section>
+
+    <section class="screen" data-screen-id="quote-confirm" aria-labelledby="quote-confirm-title">
+      <header class="screen-header">
+        <button type="button" data-back aria-label="Back">‹</button>
+        <h1 id="quote-confirm-title">Confirm inputs</h1>
+        <span class="header-spacer" aria-hidden="true"></span>
+      </header>
+      <div class="notice"><strong>No price yet.</strong><p>Confirm the commercial inputs. The trusted `pricing-v1` engine performs the calculation after this action.</p></div>
+      <ul class="summary-list panel">
+        <li><span>Driveway area</span><strong>65 m²</strong></li>
+        <li><span>Edging</span><strong>14 m</strong></li>
+        <li><span>Access</span><strong>Easy</strong></li>
+        <li><span>Approved item versions</span><strong>3</strong></li>
+        <li><span>Assumptions to review</span><strong>2</strong></li>
+      </ul>
+      <div class="check-row"><input id="inputs-confirmed" type="checkbox" checked><span><label for="inputs-confirmed">I confirm every quantity and selected item</label></span></div>
+      <button class="primary" type="button" data-action-id="confirm-and-calculate" data-go="quote-internal-review">Confirm &amp; Calculate</button>
+      <p class="screen-id">Screen: quote-confirm · Action: authorize deterministic calculation</p>
+    </section>
+
+    <section class="screen" data-screen-id="quote-internal-review" aria-labelledby="quote-internal-review-title">
+      <header class="screen-header">
+        <button type="button" data-back aria-label="Back">‹</button>
+        <h1 id="quote-internal-review-title">Internal review</h1>
+        <span class="header-spacer" aria-hidden="true"></span>
+      </header>
+      <div class="panel"><span class="status">DRAFT · VERSION 1</span><span class="muted">Immutable `pricing-v1` snapshot saved</span></div>
+      <ul class="summary-list panel">
+        <li><span>Materials cost</span><strong>A$ [saved]</strong></li>
+        <li><span>Labour &amp; equipment cost</span><strong>A$ [saved]</strong></li>
+        <li><span>Markup</span><strong>[setting]%</strong></li>
+        <li><span>GST</span><strong>A$ [saved]</strong></li>
+        <li><span>Customer total</span><strong>A$ [saved]</strong></li>
+        <li><span>Gross profit</span><strong>A$ [saved]</strong></li>
+      </ul>
+      <p class="muted">Internal cost and profit never enter the customer document.</p>
+      <button class="primary" type="button" data-action-id="preview-customer-quote" data-go="quote-customer-preview">Preview customer quote</button>
+      <p class="screen-id">Screen: quote-internal-review · Action: approve exact saved result for preview</p>
+    </section>
+
+    <section class="screen" data-screen-id="quote-customer-preview" aria-labelledby="quote-customer-preview-title">
+      <header class="screen-header">
+        <button type="button" data-back aria-label="Back">‹</button>
+        <h1 id="quote-customer-preview-title">Customer preview</h1>
+        <span class="header-spacer" aria-hidden="true"></span>
+      </header>
+      <div class="panel"><strong>Perth Paving &amp; Landscapes</strong><span class="muted">Quote Q-0008 · Version 1</span></div>
+      <h2>Driveway paving</h2>
+      <p>Prepare and install the confirmed driveway scope using the selected approved materials.</p>
+      <div class="panel"><strong>Included</strong><ul><li>Confirmed paving area</li><li>Base preparation</li><li>Confirmed edging</li></ul></div>
+      <div class="panel"><strong>Assumptions &amp; exclusions</strong><p>Owner-entered wording appears here.</p></div>
+      <div class="total-box"><span>Total including GST</span><strong>A$ [saved snapshot]</strong></div>
+      <div class="panel"><strong>Terms</strong><span class="muted">Validity and payment terms from the saved quote version.</span></div>
+      <button class="primary" type="button" data-action-id="continue-to-send" data-go="quote-send">Continue to send</button>
+      <p class="screen-id">Screen: quote-customer-preview · Action: approve exact customer-facing version</p>
+    </section>
+
+    <section class="screen" data-screen-id="quote-send" aria-labelledby="quote-send-title">
+      <header class="screen-header">
+        <button type="button" data-back aria-label="Back">‹</button>
+        <h1 id="quote-send-title">Send quote</h1>
+        <span class="header-spacer" aria-hidden="true"></span>
+      </header>
+      <div class="panel"><strong>Quote Q-0008 · Version 1</strong><span class="muted">The saved version will not be recalculated.</span></div>
+      <div class="field"><label for="send-email">Customer email</label><input id="send-email" type="email" value="customer@example.com"></div>
+      <div class="field"><label for="send-subject">Subject</label><input id="send-subject" value="Your paving quote Q-0008"></div>
+      <div class="check-row"><input id="send-copy" type="checkbox" checked><span><label for="send-copy">Send a copy to the business</label></span></div>
+      <div class="notice">Email retry uses the same quote version and idempotency key.</div>
+      <button class="primary" type="button" data-action-id="send-saved-version" data-go="quote-follow-up">Send exact version</button>
+      <p class="screen-id">Screen: quote-send · Action: send immutable version without recalculation</p>
+    </section>
+
+    <section class="screen" data-screen-id="quote-follow-up" aria-labelledby="quote-follow-up-title">
+      <header class="screen-header">
+        <button type="button" data-back aria-label="Back">‹</button>
+        <h1 id="quote-follow-up-title">Quote activity</h1>
+        <span class="header-spacer" aria-hidden="true"></span>
+      </header>
+      <div class="panel"><strong>Q-0008 · Demo Customer</strong><span class="muted"><span class="status">SENT</span> · Version 1</span></div>
+      <ul class="activity-list panel">
+        <li><span>Quote sent</span><strong>Today</strong></li>
+        <li><span>Customer viewed</span><strong>Activity</strong></li>
+        <li><span>Customer response</span><strong>Waiting</strong></li>
+      </ul>
+      <div class="notice">Viewed and question are audit events. The stored quote remains `sent` until accepted or declined.</div>
+      <button class="primary" type="button" data-action-id="send-follow-up" data-go="quote-follow-up">Send follow-up</button>
+      <p class="screen-id">Screen: quote-follow-up · Action: follow up against the same sent version</p>
+    </section>
+
+    <section class="screen customer-view" data-screen-id="customer-quote" aria-labelledby="customer-quote-title">
+      <img class="logo" src="trade-quote-agent-text-logo.svg" alt="Trade Quote Agent, Paving and Landscaping">
+      <h1 id="customer-quote-title">Your quote from Perth Paving &amp; Landscapes</h1>
+      <p class="lede">Quote Q-0008 · Version 1 · Demo Customer</p>
+      <div class="panel"><strong>Driveway paving</strong><p>The exact saved scope, assumptions and exclusions appear here.</p></div>
+      <div class="total-box"><span>Total including GST</span><strong>A$ [saved snapshot]</strong></div>
+      <div class="panel"><strong>Validity &amp; payment terms</strong><span class="muted">Shown before the customer responds.</span></div>
+      <button class="primary" type="button" data-action-id="choose-response" data-go="customer-response">Respond to quote</button>
+      <p class="screen-id">Screen: customer-quote · Action: review exact version before responding</p>
+    </section>
+
+    <section class="screen customer-view" data-screen-id="customer-response" aria-labelledby="customer-response-title">
+      <header class="screen-header">
+        <button type="button" data-back aria-label="Back">‹</button>
+        <h1 id="customer-response-title">Respond</h1>
+        <span class="header-spacer" aria-hidden="true"></span>
+      </header>
+      <div class="panel"><strong>Quote Q-0008 · Version 1</strong><span class="muted">Total including GST: A$ [saved snapshot]</span></div>
+      <div class="stack">
+        <button class="primary" type="button" data-action-id="accept-quote" data-go="customer-accept">Accept quote</button>
+        <button class="secondary" type="button" data-action-id="ask-question" data-go="customer-message">Ask a question</button>
+        <button class="secondary danger" type="button" data-action-id="decline-quote" data-go="customer-message">Decline quote</button>
+      </div>
+      <p class="screen-id">Screen: customer-response · Actions: accept, question or decline</p>
+    </section>
+
+    <section class="screen customer-view" data-screen-id="customer-accept" aria-labelledby="customer-accept-title">
+      <header class="screen-header">
+        <button type="button" data-back aria-label="Back">‹</button>
+        <h1 id="customer-accept-title">Confirm acceptance</h1>
+        <span class="header-spacer" aria-hidden="true"></span>
+      </header>
+      <div class="panel"><strong>Quote Q-0008 · Version 1</strong><span class="muted">You are accepting this exact displayed version.</span></div>
+      <div class="field"><label for="accept-name">Your full name</label><input id="accept-name" autocomplete="name" value="Demo Customer"></div>
+      <div class="field"><label for="accept-email">Your email</label><input id="accept-email" type="email" autocomplete="email" value="customer@example.com"></div>
+      <div class="check-row"><input id="accept-confirmation" type="checkbox"><span><label for="accept-confirmation">I accept this quote, its scope, total and terms</label></span></div>
+      <button class="primary" type="button" data-action-id="confirm-acceptance" data-go="customer-receipt">Confirm acceptance</button>
+      <p class="screen-id">Screen: customer-accept · Action: record immutable acceptance evidence</p>
+    </section>
+
+    <section class="screen customer-view" data-screen-id="customer-message" aria-labelledby="customer-message-title">
+      <header class="screen-header">
+        <button type="button" data-back aria-label="Back">‹</button>
+        <h1 id="customer-message-title">Send response</h1>
+        <span class="header-spacer" aria-hidden="true"></span>
+      </header>
+      <div class="panel"><strong>Quote Q-0008 · Version 1</strong><span class="muted">A question leaves the quote sent. A decline preserves every version.</span></div>
+      <div class="field"><label for="response-type">Response type</label><select id="response-type"><option>Ask a question</option><option>Decline quote</option></select></div>
+      <div class="field"><label for="response-message">Message</label><textarea id="response-message" placeholder="Type your question or optional reason"></textarea></div>
+      <button class="primary" type="button" data-action-id="submit-customer-message" data-go="customer-receipt">Send response</button>
+      <p class="screen-id">Screen: customer-message · Action: record question or decline without altering version</p>
+    </section>
+
+    <section class="screen customer-view" data-screen-id="customer-receipt" aria-labelledby="customer-receipt-title">
+      <img class="logo" src="trade-quote-agent-text-logo.svg" alt="Trade Quote Agent, Paving and Landscaping">
+      <h1 id="customer-receipt-title">Response received</h1>
+      <p class="lede">Perth Paving &amp; Landscapes has been notified. Your response is linked to quote Q-0008, version 1.</p>
+      <div class="panel"><strong>Evidence recorded</strong><ul><li>Exact quote version</li><li>Name and email when accepted</li><li>Timestamp and response method</li></ul></div>
+      <button class="primary" type="button" data-action-id="download-exact-version">Download quote</button>
+      <p class="screen-id">Screen: customer-receipt · Action: download the exact reviewed document</p>
+    </section>
+  </main>
+
+  <script>
+    const screenPicker = document.querySelector('#screen-picker');
+    const screens = [...document.querySelectorAll('[data-screen-id]')];
+    const screenIds = new Set(screens.map((screen) => screen.dataset.screenId));
+    const historyStack = [];
+
+    function showScreen(requestedId, addToHistory = true) {
+      const screenId = screenIds.has(requestedId) ? requestedId : 'owner-login';
+      const current = document.querySelector('[data-screen-id].is-active')?.dataset.screenId;
+      if (addToHistory && current && current !== screenId) historyStack.push(current);
+      screens.forEach((screen) => screen.classList.toggle('is-active', screen.dataset.screenId === screenId));
+      screenPicker.value = screenId;
+      history.replaceState(null, '', `#${screenId}`);
+      document.querySelector('.phone-shell').scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    screenPicker.addEventListener('change', () => showScreen(screenPicker.value));
+
+    document.addEventListener('click', (event) => {
+      const routeButton = event.target.closest('[data-go]');
+      if (routeButton) showScreen(routeButton.dataset.go);
+
+      const backButton = event.target.closest('[data-back]');
+      if (backButton) showScreen(historyStack.pop() || 'owner-dashboard', false);
+
+      const downloadButton = event.target.closest('[data-action-id="download-exact-version"]');
+      if (downloadButton) window.alert('Prototype only: Stage 15 will download the exact saved quote document.');
+    });
+
+    showScreen(location.hash.slice(1) || 'owner-login', false);
+  </script>
+</body>
+</html>
