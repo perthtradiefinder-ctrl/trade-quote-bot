@@ -1,10 +1,12 @@
 import { readFile } from 'node:fs/promises';
 
-const [engine, tests, migration, databaseTest, webhook, specification] = await Promise.all([
+const [engine, tests, migration, databaseTest, settingsMigration, settingsTest, webhook, specification] = await Promise.all([
   readFile('lib/pricing.ts', 'utf8'),
   readFile('test/pricing.test.ts', 'utf8'),
   readFile('supabase/migrations/202608240009_stage6_pricing_calculation_snapshots.sql', 'utf8'),
   readFile('supabase/tests/202608240009_stage6_pricing_calculation_snapshots.test.sql', 'utf8'),
+  readFile('supabase/migrations/202608240010_stage6_business_pricing_settings.sql', 'utf8'),
+  readFile('supabase/tests/202608240010_stage6_business_pricing_settings.test.sql', 'utf8'),
   readFile('netlify/functions/telegram-webhook.mts', 'utf8'),
   readFile('docs/quote-agent/07-stage-6-pricing-engine.md', 'utf8'),
 ]);
@@ -69,6 +71,23 @@ for (const [description, pattern] of databaseChecks) {
 
 if (!/select plan\(19\);/i.test(databaseTest)) {
   throw new Error('Stage 6 snapshot pgTAP plan must contain nineteen checks.');
+}
+
+const settingsChecks = [
+  ['business pricing settings table exists', /create table public\.business_pricing_settings/i],
+  ['30 percent markup default is explicit', /default_markup_basis_points integer not null default 3000/i],
+  ['deposit defaults to zero until configured', /material_deposit_basis_points integer not null default 0/i],
+  ['settings use forced RLS', /business_pricing_settings force row level security/i],
+  ['settings writes use manager RPC', /function public\.upsert_business_pricing_settings/i],
+  ['settings writes are audited', /business_pricing_settings\.updated[\s\S]+business_pricing_settings/i],
+];
+
+for (const [description, pattern] of settingsChecks) {
+  if (!pattern.test(settingsMigration)) throw new Error(`Stage 6 settings check failed: ${description}`);
+}
+
+if (!/select plan\(16\);/i.test(settingsTest)) {
+  throw new Error('Stage 6 pricing settings pgTAP plan must contain sixteen checks.');
 }
 
 if (!/calculateQuote\(/.test(webhook) || !/formatAudCents/.test(webhook)) {
