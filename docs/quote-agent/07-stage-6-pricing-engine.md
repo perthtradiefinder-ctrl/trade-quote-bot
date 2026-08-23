@@ -34,6 +34,8 @@ Waste affects known cost quantity. It does not silently increase the customer qu
 - `gross margin basis points = gross profit / subtotal ex GST x 10,000`
 - Negative profit and margin remain visible.
 
+Approved defaults live in `business_pricing_settings`. Markup defaults to 30% (`3000` basis points). The material deposit defaults to 0% until an owner/admin explicitly configures it; the engine never invents a deposit percentage.
+
 ## Versioning and snapshots
 
 Every result includes `pricing-v1`, a normalized input snapshot and a SHA-256 input hash. The trusted server may append it to `pricing_calculation_snapshots`. That table permits inserts but blocks updates and deletes, including accidental privileged updates through an immutability trigger.
