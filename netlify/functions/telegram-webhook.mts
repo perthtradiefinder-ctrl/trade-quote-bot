@@ -29,6 +29,14 @@ import {
   transcribeVoice,
   type PhotoObservation,
 } from "../../lib/ai.ts";
+import {
+  PRICING_ENGINE_VERSION,
+  audDollarsToCents,
+  calculateQuote,
+  centsToAudNumber,
+  formatAudCents,
+  type PricingLineInput,
+} from "../../lib/pricing.ts";
 
 function isAllowed(chatId: number): boolean {
   const allowed = Netlify.env.get("TELEGRAM_ALLOWED_CHAT_ID");
@@ -164,7 +172,7 @@ function buildPricedLines(rateCard: RateCardItem[], transcript: string, observat
     quantityFromObservations(observations, ["hour", "hr"]);
 
   const needsConfirmation: string[] = [];
-  const lines = rateCard.map((rate) => {
+  const lines = rateCard.map((rate, index) => {
     let quantity: number | null = rate.defaultQty;
     if (rate.unit.toLowerCase() === "m2") quantity = areaM2;
     if (rate.unit.toLowerCase() === "lm") quantity = linealM;
@@ -172,21 +180,82 @@ function buildPricedLines(rateCard: RateCardItem[], transcript: string, observat
     if (quantity === null) needsConfirmation.push(`${rate.item} quantity (${rate.unit})`);
 
     return {
+      lineId: `legacy-rate-${index + 1}`,
       item: rate.item,
       unit: rate.unit,
       quantity,
       rateExGst: rate.rateExGst,
-      lineTotalExGst: quantity === null ? null : Number((quantity * rate.rateExGst).toFixed(2)),
+      lineTotalExGst: null as number | null,
       notes: rate.notes,
     };
   });
 
-  const subtotalExGst = Number(
-    lines.reduce((sum, line) => sum + (line.lineTotalExGst ?? 0), 0).toFixed(2)
-  );
-  const gst = Number((subtotalExGst * 0.1).toFixed(2));
-  const totalIncGst = Number((subtotalExGst + gst).toFixed(2));
-  return { lines, subtotalExGst, gst, totalIncGst, needsConfirmation };
+  const confirmedInputs: PricingLineInput[] = lines
+    .filter((line) => line.quantity !== null)
+    .map((line) => {
+      const unit = line.unit.toLowerCase();
+      const unitCode = unit === "lm" ? "m" : unit === "allowance" ? "fixed" : unit.includes("hour") ? "hour" : unit;
+      const itemType = unitCode === "hour" ? "labour" : unitCode === "fixed" ? "fee" : "material";
+      return {
+        lineId: line.lineId,
+        itemCode: line.lineId.toUpperCase(),
+        itemName: line.item,
+        itemType,
+        unitCode,
+        quantity: String(line.quantity),
+        pricingMode: "fixed_sell",
+        unitCostCentsExGst: null,
+        unitSellCentsExGst: audDollarsToCents(String(line.rateExGst)),
+        wasteBasisPoints: 0,
+        markupBasisPoints: null,
+        gstApplicable: true,
+        source: { kind: "legacy_rate_card", itemCode: line.item },
+      };
+    });
+
+  if (confirmedInputs.length === 0) {
+    return {
+      lines,
+      subtotalExGst: 0,
+      gst: 0,
+      totalIncGst: 0,
+      subtotalExGstCents: 0,
+      gstCents: 0,
+      totalIncGstCents: 0,
+      calculationVersion: PRICING_ENGINE_VERSION,
+      inputHash: "not-calculated",
+      needsConfirmation,
+    };
+  }
+
+  const calculation = calculateQuote({
+    businessId: "legacy-telegram-rate-card",
+    currencyCode: "AUD",
+    gstRegistered: true,
+    gstRateBasisPoints: 1000,
+    defaultMarkupBasisPoints: 3000,
+    depositBasisPoints: 0,
+    depositItemTypes: ["material"],
+    lines: confirmedInputs,
+  });
+  const resultByLineId = new Map(calculation.lines.map((line) => [line.lineId, line]));
+  for (const line of lines) {
+    const result = resultByLineId.get(line.lineId);
+    line.lineTotalExGst = result ? centsToAudNumber(result.lineSellCentsExGst) : null;
+  }
+
+  return {
+    lines,
+    subtotalExGst: centsToAudNumber(calculation.subtotalCentsExGst),
+    gst: centsToAudNumber(calculation.gstCents),
+    totalIncGst: centsToAudNumber(calculation.totalCentsIncGst),
+    subtotalExGstCents: calculation.subtotalCentsExGst,
+    gstCents: calculation.gstCents,
+    totalIncGstCents: calculation.totalCentsIncGst,
+    calculationVersion: calculation.calculationVersion,
+    inputHash: calculation.inputHash,
+    needsConfirmation,
+  };
 }
 
 function quoteDraftText(params: {
@@ -201,6 +270,11 @@ function quoteDraftText(params: {
   subtotalExGst: number;
   gst: number;
   totalIncGst: number;
+  subtotalExGstCents: number;
+  gstCents: number;
+  totalIncGstCents: number;
+  calculationVersion: string;
+  inputHash: string;
 }) {
   return [
     `Client: ${params.clientName ?? "Unknown"}`,
@@ -210,9 +284,11 @@ function quoteDraftText(params: {
     params.customerMessage,
     "",
     "TOTALS",
-    `Subtotal ex GST: ${money(params.subtotalExGst)}`,
-    `GST: ${money(params.gst)}`,
-    `Total inc GST: ${money(params.totalIncGst)}`,
+    `Subtotal ex GST: ${formatAudCents(params.subtotalExGstCents)}`,
+    `GST: ${formatAudCents(params.gstCents)}`,
+    `Total inc GST: ${formatAudCents(params.totalIncGstCents)}`,
+    `Calculation version: ${params.calculationVersion}`,
+    `Input hash: ${params.inputHash}`,
     "",
     "VOICE TRANSCRIPT",
     params.transcript || "No voice note supplied.",
@@ -305,6 +381,11 @@ async function processJob(chatId: number, state: ChatState) {
     subtotalExGst: priced.subtotalExGst,
     gst: priced.gst,
     totalIncGst: priced.totalIncGst,
+    subtotalExGstCents: priced.subtotalExGstCents,
+    gstCents: priced.gstCents,
+    totalIncGstCents: priced.totalIncGstCents,
+    calculationVersion: priced.calculationVersion,
+    inputHash: priced.inputHash,
   });
   await uploadTextFile(state.jobFolderId, `quote-draft-${Date.now()}.txt`, text);
   await clearState(chatId);
@@ -313,9 +394,9 @@ async function processJob(chatId: number, state: ChatState) {
     chatId,
     [
       "<b>Draft quote ready for review</b>",
-      `Subtotal ex GST: ${money(priced.subtotalExGst)}`,
-      `GST: ${money(priced.gst)}`,
-      `Total inc GST: ${money(priced.totalIncGst)}`,
+      `Subtotal ex GST: ${formatAudCents(priced.subtotalExGstCents)}`,
+      `GST: ${formatAudCents(priced.gstCents)}`,
+      `Total inc GST: ${formatAudCents(priced.totalIncGstCents)}`,
       "",
       quote.customerMessage.slice(0, 2500),
       "",
