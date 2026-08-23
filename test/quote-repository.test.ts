@@ -66,7 +66,7 @@ test("rejects pricing context for another business", async () => {
   await assert.rejects(() => loadQuotePricingContext(config, fetcher as typeof fetch), /unexpected business/);
 });
 
-test("persists the exact deterministic result through one transactional RPC", async () => {
+test("persists a channel-neutral manual draft through one transactional RPC", async () => {
   const calculation = calculateQuote({
     businessId,
     currencyCode: "AUD",
@@ -107,13 +107,13 @@ test("persists the exact deterministic result through one transactional RPC", as
   const persisted = await persistQuoteDraft(config, {
     customer: {
       displayName: "Test Customer",
-      externalSource: "telegram_google_drive",
-      externalId: "drive-customer-1",
+      externalSource: "manual",
+      externalId: "manual-customer-1",
     },
     job: {
       label: "Driveway",
-      externalSource: "telegram_google_drive",
-      externalId: "drive-job-1",
+      externalSource: "manual",
+      externalId: "manual-job-1",
     },
     calculation,
     document: {
@@ -125,6 +125,14 @@ test("persists the exact deterministic result through one transactional RPC", as
   }, fetcher as typeof fetch);
 
   assert.equal(persisted.quoteNumber, 1);
+  assert.equal(
+    (requestBody?.p_customer as Record<string, unknown>).externalSource,
+    "manual"
+  );
+  assert.equal(
+    (requestBody?.p_job as Record<string, unknown>).externalSource,
+    "manual"
+  );
   assert.equal((requestBody?.p_calculation as Record<string, unknown>).inputHash, calculation.inputHash);
   assert.deepEqual(
     ((requestBody?.p_calculation as Record<string, unknown>).lines as Array<Record<string, unknown>>)[0].source,
