@@ -34,18 +34,20 @@ export type QuotePricingContext = {
   items: QuotePricingCatalogItem[];
 };
 
+export type QuoteExternalSource = "manual" | "import" | "telegram_google_drive";
+
 export type PersistQuoteDraftInput = {
   customer: {
     displayName: string;
     email?: string | null;
     phone?: string | null;
-    externalSource: "telegram_google_drive";
+    externalSource: QuoteExternalSource;
     externalId: string;
   };
   job: {
     label: string;
     description?: string | null;
-    externalSource: "telegram_google_drive";
+    externalSource: QuoteExternalSource;
     externalId: string;
   };
   calculation: PricingResult;
