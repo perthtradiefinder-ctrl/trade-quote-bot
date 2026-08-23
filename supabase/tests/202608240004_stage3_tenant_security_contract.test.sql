@@ -1,6 +1,6 @@
 begin;
 
-select plan(28);
+select plan(29);
 
 insert into public.businesses (id, display_name, status)
 values
@@ -269,6 +269,12 @@ select throws_ok(
   '42501',
   null,
   'Anonymous table access is denied'
+);
+select throws_ok(
+  $$select public.create_business('Anonymous Business')$$,
+  '42501',
+  null,
+  'Anonymous business creation RPC access is denied'
 );
 
 select * from finish();
