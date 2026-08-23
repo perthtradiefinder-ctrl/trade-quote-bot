@@ -138,6 +138,7 @@ begin
 end;
 $$;
 
+revoke all on function private.set_updated_at() from public;
 revoke all on function private.is_active_business_member(uuid) from public;
 revoke all on function private.can_manage_business(uuid) from public;
 revoke all on function public.create_business(text) from public;
@@ -175,6 +176,7 @@ revoke all on table public.businesses from anon;
 revoke all on table public.business_members from anon;
 revoke all on table public.business_audit_events from anon;
 
-grant select, update on table public.businesses to authenticated;
+grant select on table public.businesses to authenticated;
+grant update (display_name) on table public.businesses to authenticated;
 grant select on table public.business_members to authenticated;
 grant select on table public.business_audit_events to authenticated;
