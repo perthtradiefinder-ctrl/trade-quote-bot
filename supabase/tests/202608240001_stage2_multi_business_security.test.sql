@@ -1,6 +1,6 @@
 begin;
 
-select plan(8);
+select plan(10);
 
 -- These UUIDs are test identities. The test transaction rolls back all seed data.
 insert into public.businesses (id, display_name)
@@ -36,6 +36,22 @@ select is(
   (select count(*) from public.business_audit_events)::integer,
   1,
   'A member can read only their own audit events'
+);
+
+select lives_ok(
+  $$update public.businesses
+    set display_name = 'Alpha Paving Updated'
+    where id = '11111111-1111-4111-8111-111111111111'$$,
+  'A manager can update their own business display name'
+);
+
+select throws_ok(
+  $$update public.businesses
+    set status = 'suspended'
+    where id = '11111111-1111-4111-8111-111111111111'$$,
+  '42501',
+  null,
+  'Business status cannot be client-edited'
 );
 
 select throws_ok(
