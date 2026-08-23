@@ -4,15 +4,17 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "npm run test:foundation && npm run test:database && npm run test:pricing",
+    "test": "npm run test:foundation && npm run test:database && npm run test:pricing && npm run test:quote-domain",
     "test:foundation": "node scripts/verify-foundation.mjs",
-    "test:database": "npm run test:database:stage2 && npm run test:database:stage3 && npm run test:database:stage4 && npm run test:database:stage5 && npm run test:database:stage6",
+    "test:database": "npm run test:database:stage2 && npm run test:database:stage3 && npm run test:database:stage4 && npm run test:database:stage5 && npm run test:database:stage6 && npm run test:database:stage7",
     "test:database:stage2": "node scripts/verify-stage2-database.mjs",
     "test:database:stage3": "node scripts/verify-stage3-security.mjs",
     "test:database:stage4": "node scripts/verify-stage4-business-profiles.mjs",
     "test:database:stage5": "node scripts/verify-stage5-price-book.mjs",
     "test:database:stage6": "node scripts/verify-stage6-pricing.mjs",
-    "test:pricing": "node --test test/pricing.test.ts"
+    "test:database:stage7": "node scripts/verify-stage7-quote-domain.mjs",
+    "test:pricing": "node --test test/pricing.test.ts",
+    "test:quote-domain": "node --test test/quote-repository.test.ts"
   },
   "dependencies": {
     "@netlify/blobs": "^8",
