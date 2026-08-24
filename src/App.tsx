@@ -2,13 +2,16 @@ import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { LoadingBlock } from "./components/ui";
 import { useAuth } from "./features/auth/AuthProvider";
 import { AppShell } from "./layouts/AppShell";
+import { CustomerDetailPage } from "./pages/CustomerDetailPage";
 import { CustomerFormPage } from "./pages/CustomerFormPage";
 import { CustomersPage } from "./pages/CustomersPage";
 import { DashboardPage } from "./pages/DashboardPage";
+import { JobDetailPage } from "./pages/JobDetailPage";
+import { JobFormPage } from "./pages/JobFormPage";
 import { LoginPage } from "./pages/LoginPage";
+import { NewQuotePage } from "./pages/NewQuotePage";
 import { PriceBookPage } from "./pages/PriceBookPage";
 import { QuoteDetailPage } from "./pages/QuoteDetailPage";
-import { QuoteWizardPage } from "./pages/QuoteWizardPage";
 import { SettingsPage } from "./pages/SettingsPage";
 
 function ProtectedRoute() {
@@ -27,8 +30,12 @@ export function App() {
           <Route index element={<DashboardPage />} />
           <Route path="customers" element={<CustomersPage />} />
           <Route path="customers/new" element={<CustomerFormPage />} />
-          <Route path="customers/:customerId" element={<CustomerFormPage />} />
-          <Route path="quotes/new" element={<QuoteWizardPage />} />
+          <Route path="customers/:customerId" element={<CustomerDetailPage />} />
+          <Route path="customers/:customerId/edit" element={<CustomerFormPage />} />
+          <Route path="customers/:customerId/jobs/new" element={<JobFormPage />} />
+          <Route path="jobs/:jobId" element={<JobDetailPage />} />
+          <Route path="jobs/:jobId/edit" element={<JobFormPage />} />
+          <Route path="quotes/new" element={<NewQuotePage />} />
           <Route path="quotes/:quoteId" element={<QuoteDetailPage />} />
           <Route path="price-book" element={<PriceBookPage />} />
           <Route path="settings" element={<SettingsPage />} />
