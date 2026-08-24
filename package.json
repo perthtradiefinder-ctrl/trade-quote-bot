@@ -4,7 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "npm run test:foundation && npm run test:database && npm run test:pricing && npm run test:quantities && npm run test:quote-domain",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "npm run test:foundation && npm run test:database && npm run test:pricing && npm run test:quantities && npm run test:quote-domain && npm run test:frontend",
     "test:foundation": "node scripts/verify-foundation.mjs",
     "test:database": "npm run test:database:stage2 && npm run test:database:stage3 && npm run test:database:stage4 && npm run test:database:stage5 && npm run test:database:stage6 && npm run test:database:stage7",
     "test:database:stage2": "node scripts/verify-stage2-database.mjs",
@@ -15,11 +18,26 @@
     "test:database:stage7": "node scripts/verify-stage7-quote-domain.mjs",
     "test:pricing": "node --test test/pricing.test.ts",
     "test:quantities": "node --test test/paving-quantities.test.ts",
-    "test:quote-domain": "node --test test/quote-repository.test.ts"
+    "test:quote-domain": "node --test test/quote-repository.test.ts",
+    "test:frontend": "node scripts/verify-frontend-v1.mjs"
   },
   "dependencies": {
     "@netlify/blobs": "^8",
     "@netlify/functions": "^3",
-    "googleapis": "^144"
+    "@supabase/supabase-js": "^2.112.4",
+    "googleapis": "^144",
+    "lucide-react": "^1.33.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "react-router-dom": "^7.18.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^6.1.0",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^7.0.2",
+    "vite": "^8.2.2"
   }
 }
