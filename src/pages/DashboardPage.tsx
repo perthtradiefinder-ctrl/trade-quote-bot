@@ -54,10 +54,10 @@ export function DashboardPage() {
         </Link>
 
         <div className="mt-4 grid grid-cols-2 gap-3">
-          <Link to="/quotes/new?mode=voice" className="flex min-h-28 flex-col items-center justify-center rounded-[18px] bg-white px-3 text-center text-[#0b1016] shadow-[0_8px_24px_rgba(0,0,0,0.18)]">
+          <Link to="/quotes/describe" className="flex min-h-28 flex-col items-center justify-center rounded-[18px] bg-white px-3 text-center text-[#0b1016] shadow-[0_8px_24px_rgba(0,0,0,0.18)]">
             <Mic size={24} strokeWidth={2.2} />
             <span className="mt-2 text-sm font-black">Describe Job (AI)</span>
-            <span className="mt-1 text-[11px] font-medium text-slate-500">Tap to speak</span>
+            <span className="mt-1 text-[11px] font-medium text-slate-500">Voice, text + photos</span>
           </Link>
           <Link to="/quotes/new" className="flex min-h-28 flex-col items-center justify-center rounded-[18px] bg-white px-3 text-center text-[#0b1016] shadow-[0_8px_24px_rgba(0,0,0,0.18)]">
             <PenLine size={24} strokeWidth={2.2} />
