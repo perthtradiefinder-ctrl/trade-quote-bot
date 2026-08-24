@@ -1,0 +1,308 @@
+import { Calculator, Check, ChevronLeft, ChevronRight, LockKeyhole } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { calculatePavingQuantities, type PavingQuantityResult } from "../../lib/quantities/paving";
+import { Button, Card, EmptyState, ErrorBanner, Field, Input, LoadingBlock, Page, PageHeader, Select, Textarea } from "../components/ui";
+import { useBusiness } from "../features/business/BusinessProvider";
+import { addDaysIso, buildPricingInput, priceBookLine } from "../features/quotes/builder";
+import { calculateQuote, createQuoteVersion, formatBasisPoints, formatCents, listCustomers, listJobs, listPriceBookItems, loadBusinessPricingContext } from "../lib/data";
+import type { BusinessProfile, Customer, Job, PriceBookItem, PricingCalculation, PricingLineInput, PricingSettings } from "../lib/types";
+
+const STEPS = ["Job", "Measurements", "Materials", "Labour & equipment", "Review"] as const;
+const SERVICE_TYPES = ["New paving installation", "Driveway paving", "Remove and replace paving", "Pool paving", "Paving repairs"];
+
+type Measurements = {
+  areaM2: string;
+  excavationDepthMm: string;
+  baseDepthMm: string;
+  beddingDepthMm: string;
+  edgingM: string;
+  roadbaseOrderFactor: string;
+  roadbaseDensity: string;
+  beddingOrderFactor: string;
+};
+
+const EMPTY_MEASUREMENTS: Measurements = {
+  areaM2: "",
+  excavationDepthMm: "0",
+  baseDepthMm: "0",
+  beddingDepthMm: "0",
+  edgingM: "0",
+  roadbaseOrderFactor: "",
+  roadbaseDensity: "",
+  beddingOrderFactor: "",
+};
+
+function isPositive(value: string): boolean {
+  return /^(0|[1-9][0-9]*)(?:\.[0-9]{1,5})?$/.test(value.trim()) && Number(value) > 0;
+}
+
+function factorToBasisPoints(value: string, name: string): number {
+  const match = /^(1|2|3|4|5)(?:\.([0-9]{1,4}))?$/.exec(value.trim());
+  if (!match) throw new Error(`${name} must be a multiplier from 1.0000 to 5.0000`);
+  return Number(match[1]) * 10_000 + Number((match[2] ?? "").padEnd(4, "0") || "0");
+}
+
+function splitLines(value: string): string[] {
+  return value.split("\n").map((item) => item.trim()).filter(Boolean);
+}
+
+function ItemSelect({ label, value, onChange, items, required = false }: { label: string; value: string; onChange: (value: string) => void; items: PriceBookItem[]; required?: boolean }) {
+  return (
+    <Field label={label}>
+      <Select value={value} onChange={(event) => onChange(event.target.value)} required={required}>
+        <option value="">{required ? "Select approved item" : "Not required"}</option>
+        {items.map((item) => <option key={item.id} value={item.id}>{item.item_name} · {item.unit_code}</option>)}
+      </Select>
+    </Field>
+  );
+}
+
+function ResourceRow({ label, itemId, setItemId, quantity, setQuantity, items }: { label: string; itemId: string; setItemId: (value: string) => void; quantity: string; setQuantity: (value: string) => void; items: PriceBookItem[] }) {
+  return (
+    <div className="grid grid-cols-[1fr_100px] gap-2">
+      <ItemSelect label={label} value={itemId} onChange={setItemId} items={items} />
+      <Field label="Qty"><Input inputMode="decimal" value={quantity} onChange={(event) => setQuantity(event.target.value)} disabled={!itemId} /></Field>
+    </div>
+  );
+}
+
+export function NewQuotePage() {
+  const { business } = useBusiness();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const [step, setStep] = useState(0);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [items, setItems] = useState<PriceBookItem[]>([]);
+  const [profile, setProfile] = useState<BusinessProfile | null>(null);
+  const [settings, setSettings] = useState<PricingSettings | null>(null);
+  const [customerId, setCustomerId] = useState("");
+  const [jobId, setJobId] = useState(searchParams.get("job") ?? "");
+  const [serviceType, setServiceType] = useState(SERVICE_TYPES[0]);
+  const [measurements, setMeasurements] = useState<Measurements>(EMPTY_MEASUREMENTS);
+  const [quantities, setQuantities] = useState<PavingQuantityResult | null>(null);
+  const [quantitiesConfirmed, setQuantitiesConfirmed] = useState(false);
+  const [paverItemId, setPaverItemId] = useState("");
+  const [roadbaseItemId, setRoadbaseItemId] = useState("");
+  const [beddingItemId, setBeddingItemId] = useState("");
+  const [edgingItemId, setEdgingItemId] = useState("");
+  const [labourItemId, setLabourItemId] = useState("");
+  const [labourQty, setLabourQty] = useState("");
+  const [equipmentItemId, setEquipmentItemId] = useState("");
+  const [equipmentQty, setEquipmentQty] = useState("");
+  const [disposalItemId, setDisposalItemId] = useState("");
+  const [disposalQty, setDisposalQty] = useState("");
+  const [calculation, setCalculation] = useState<PricingCalculation | null>(null);
+  const [customerMessage, setCustomerMessage] = useState("");
+  const [assumptions, setAssumptions] = useState("");
+  const [exclusions, setExclusions] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!business) return;
+    setLoading(true);
+    setError(null);
+    void Promise.all([
+      listCustomers(business.businessId),
+      listJobs(business.businessId),
+      listPriceBookItems(business.businessId),
+      loadBusinessPricingContext(business.businessId),
+    ]).then(([nextCustomers, nextJobs, nextItems, context]) => {
+      setCustomers(nextCustomers.filter((customer) => customer.status === "active"));
+      setJobs(nextJobs);
+      setItems(nextItems);
+      setProfile(context.profile);
+      setSettings(context.settings);
+      const requestedJob = nextJobs.find((job) => job.id === (searchParams.get("job") ?? ""));
+      if (requestedJob) {
+        setJobId(requestedJob.id);
+        setCustomerId(requestedJob.customer_id);
+      }
+    }).catch((cause) => setError(cause instanceof Error ? cause.message : "Quote setup failed to load"))
+      .finally(() => setLoading(false));
+  }, [business?.businessId]);
+
+  useEffect(() => {
+    setQuantities(null);
+    setQuantitiesConfirmed(false);
+    setCalculation(null);
+  }, [measurements]);
+
+  useEffect(() => {
+    const job = jobs.find((item) => item.id === jobId);
+    if (job) setCustomerId(job.customer_id);
+  }, [jobId, jobs]);
+
+  useEffect(() => {
+    const job = jobs.find((item) => item.id === jobId);
+    if (job && !customerMessage) setCustomerMessage(`${serviceType} quote for ${job.label}.`);
+  }, [jobId, serviceType, jobs, customerMessage]);
+
+  const selectedJob = jobs.find((job) => job.id === jobId);
+  const filteredJobs = customerId ? jobs.filter((job) => job.customer_id === customerId) : jobs;
+  const itemById = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
+  const pavers = items.filter((item) => item.item_type === "material" && item.unit_code === "m2");
+  const roadbase = items.filter((item) => item.item_type === "material" && item.unit_code === "tonne");
+  const bedding = items.filter((item) => item.item_type === "material" && item.unit_code === "m3");
+  const edging = items.filter((item) => item.item_type === "material" && item.unit_code === "m");
+  const labour = items.filter((item) => item.item_type === "labour");
+  const equipment = items.filter((item) => item.item_type === "equipment");
+  const disposal = items.filter((item) => item.item_type === "disposal");
+
+  function updateMeasurement(key: keyof Measurements, value: string) {
+    setMeasurements((current) => ({ ...current, [key]: value }));
+  }
+
+  function deriveQuantities() {
+    setError(null);
+    try {
+      const hasBase = isPositive(measurements.baseDepthMm);
+      const hasBedding = isPositive(measurements.beddingDepthMm);
+      if (hasBase && !measurements.roadbaseOrderFactor.trim()) throw new Error("Enter the business-approved roadbase order factor");
+      if (hasBase && !measurements.roadbaseDensity.trim()) throw new Error("Enter the business-approved roadbase loose density");
+      if (hasBedding && !measurements.beddingOrderFactor.trim()) throw new Error("Enter the business-approved bedding order factor");
+
+      const next = calculatePavingQuantities({
+        areaM2: measurements.areaM2,
+        excavationDepthMm: measurements.excavationDepthMm || "0",
+        baseDepthMm: measurements.baseDepthMm || "0",
+        beddingDepthMm: measurements.beddingDepthMm || "0",
+        edgingM: measurements.edgingM || "0",
+        factors: {
+          // Neutral values are used only when the corresponding physical quantity is exactly zero.
+          roadbaseCompactionFactorBasisPoints: hasBase ? factorToBasisPoints(measurements.roadbaseOrderFactor, "Roadbase order factor") : 10_000,
+          roadbaseLooseDensityTonnesPerM3: hasBase ? measurements.roadbaseDensity : "1",
+          beddingCompactionFactorBasisPoints: hasBedding ? factorToBasisPoints(measurements.beddingOrderFactor, "Bedding order factor") : 10_000,
+        },
+      });
+      setQuantities(next);
+    } catch (cause) {
+      setQuantities(null);
+      setQuantitiesConfirmed(false);
+      setError(cause instanceof Error ? cause.message : "Measurements are invalid");
+    }
+  }
+
+  function makeLine(itemId: string, quantity: string, lineId: string, defaultMarkupBasisPoints: number): PricingLineInput {
+    const item = itemById.get(itemId);
+    if (!item) throw new Error(`Select an approved ${lineId} price-book item`);
+    return priceBookLine(item, quantity, lineId, defaultMarkupBasisPoints);
+  }
+
+  function buildLines(): PricingLineInput[] {
+    if (!settings || !quantities || !quantitiesConfirmed) throw new Error("Confirmed quantities are required before pricing");
+    const lines = [makeLine(paverItemId, quantities.pavingAreaM2, "pavers", settings.default_markup_basis_points)];
+    if (isPositive(quantities.roadbaseTonnes)) lines.push(makeLine(roadbaseItemId, quantities.roadbaseTonnes, "roadbase", settings.default_markup_basis_points));
+    if (isPositive(quantities.beddingSandOrderVolumeM3)) lines.push(makeLine(beddingItemId, quantities.beddingSandOrderVolumeM3, "bedding", settings.default_markup_basis_points));
+    if (isPositive(quantities.edgingM)) lines.push(makeLine(edgingItemId, quantities.edgingM, "edging", settings.default_markup_basis_points));
+
+    for (const [itemId, quantity, lineId] of [
+      [labourItemId, labourQty, "labour"],
+      [equipmentItemId, equipmentQty, "equipment"],
+      [disposalItemId, disposalQty, "disposal"],
+    ] as const) {
+      if (!itemId && !quantity) continue;
+      if (!itemId || !isPositive(quantity)) throw new Error(`Select an approved ${lineId} item and enter a quantity greater than zero`);
+      lines.push(makeLine(itemId, quantity, lineId, settings.default_markup_basis_points));
+    }
+    return lines;
+  }
+
+  async function priceQuote() {
+    if (!business || !profile || !settings) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const input = buildPricingInput({
+        businessId: business.businessId,
+        gstRegistered: profile.gst_registered,
+        gstRateBasisPoints: profile.gst_rate_basis_points,
+        defaultMarkupBasisPoints: settings.default_markup_basis_points,
+        depositBasisPoints: settings.material_deposit_basis_points,
+        lines: buildLines(),
+      });
+      const result = await calculateQuote(input);
+      if (result.calculationVersion !== "pricing-v2") throw new Error("Pricing engine version mismatch. Quote creation stopped");
+      setCalculation(result);
+      setStep(4);
+    } catch (cause) {
+      setCalculation(null);
+      setError(cause instanceof Error ? cause.message : "Pricing failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveQuote() {
+    if (!business || !calculation || !selectedJob || !customerId || !profile) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await createQuoteVersion({
+        businessId: business.businessId,
+        customerId,
+        jobId: selectedJob.id,
+        calculation,
+        customerMessage: customerMessage.trim() || `${serviceType} quote for ${selectedJob.label}.`,
+        assumptions: splitLines(assumptions),
+        exclusions: splitLines(exclusions),
+        internalNotes: [`Service template: ${serviceType}`],
+        confirmationItems: ["Site quantities confirmed by estimator"],
+        paymentTerms: profile.payment_terms,
+        validUntil: addDaysIso(profile.default_quote_valid_days),
+      });
+      navigate(`/quotes/${result.quoteId}`, { replace: true });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Quote could not be saved");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (loading) return <Page><LoadingBlock label="Loading quote workspace…" /></Page>;
+
+  const needsRoadbase = Boolean(quantities && isPositive(quantities.roadbaseTonnes));
+  const needsBedding = Boolean(quantities && isPositive(quantities.beddingSandOrderVolumeM3));
+  const needsEdging = Boolean(quantities && isPositive(quantities.edgingM));
+  const materialsReady = Boolean(paverItemId && (!needsRoadbase || roadbaseItemId) && (!needsBedding || beddingItemId) && (!needsEdging || edgingItemId));
+
+  return (
+    <Page>
+      <PageHeader title="New Quote" description="Paving quantities first. Deterministic pricing second." />
+      {error ? <ErrorBanner message={error} /> : null}
+      <div className="mb-5 grid grid-cols-5 gap-1">{STEPS.map((label, index) => <button key={label} type="button" onClick={() => index <= step && setStep(index)} className={`rounded-lg px-1 py-2 text-[10px] font-semibold sm:text-xs ${index === step ? "bg-slate-950 text-white" : index < step ? "bg-slate-200 text-slate-800" : "bg-white text-slate-400"}`}>{index + 1}. {label}</button>)}</div>
+
+      {step === 0 ? <div className="space-y-4">
+        {customers.length === 0 ? <EmptyState title="Create a customer first" body="A quote must belong to a business customer and job." /> : <Card className="space-y-4">
+          <Field label="Customer"><Select value={customerId} onChange={(event) => { setCustomerId(event.target.value); setJobId(""); }}><option value="">Select customer</option>{customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.display_name}</option>)}</Select></Field>
+          <Field label="Job"><Select value={jobId} onChange={(event) => setJobId(event.target.value)} disabled={!customerId}><option value="">Select job</option>{filteredJobs.map((job) => <option key={job.id} value={job.id}>{job.label}</option>)}</Select></Field>
+          <Field label="Paving template"><Select value={serviceType} onChange={(event) => setServiceType(event.target.value)}>{SERVICE_TYPES.map((value) => <option key={value}>{value}</option>)}</Select></Field>
+        </Card>}
+        <div className="flex items-center justify-between"><Link to="/customers/new" className="text-sm font-semibold text-slate-600 underline">Add customer</Link>{customerId ? <Link to={`/customers/${customerId}/jobs/new`} className="text-sm font-semibold text-slate-600 underline">Add job</Link> : null}</div>
+        <Button className="w-full" disabled={!customerId || !jobId} onClick={() => setStep(1)}>Measurements <ChevronRight size={17} className="ml-1 inline" /></Button>
+      </div> : null}
+
+      {step === 1 ? <div className="space-y-4">
+        <Card className="space-y-4">
+          <div><h2 className="font-semibold text-slate-950">Measured site quantities</h2><p className="mt-1 text-sm leading-6 text-slate-500">Enter observed dimensions. QuickQuote asks for physical order factors only when they affect the calculated quantity.</p></div>
+          <div className="grid grid-cols-2 gap-3"><Field label="Area m²"><Input inputMode="decimal" value={measurements.areaM2} onChange={(event) => updateMeasurement("areaM2", event.target.value)} /></Field><Field label="Edging m"><Input inputMode="decimal" value={measurements.edgingM} onChange={(event) => updateMeasurement("edgingM", event.target.value)} /></Field></div>
+          <div className="grid grid-cols-3 gap-2"><Field label="Excav. mm"><Input inputMode="decimal" value={measurements.excavationDepthMm} onChange={(event) => updateMeasurement("excavationDepthMm", event.target.value)} /></Field><Field label="Base mm"><Input inputMode="decimal" value={measurements.baseDepthMm} onChange={(event) => updateMeasurement("baseDepthMm", event.target.value)} /></Field><Field label="Bedding mm"><Input inputMode="decimal" value={measurements.beddingDepthMm} onChange={(event) => updateMeasurement("beddingDepthMm", event.target.value)} /></Field></div>
+          {isPositive(measurements.baseDepthMm) ? <><Field label="Roadbase order factor" hint="Example: 1.2000 means order 1.2× compacted volume"><Input inputMode="decimal" value={measurements.roadbaseOrderFactor} onChange={(event) => updateMeasurement("roadbaseOrderFactor", event.target.value)} /></Field><Field label="Roadbase loose density t/m³"><Input inputMode="decimal" value={measurements.roadbaseDensity} onChange={(event) => updateMeasurement("roadbaseDensity", event.target.value)} /></Field></> : null}
+          {isPositive(measurements.beddingDepthMm) ? <Field label="Bedding order factor" hint="Example: 1.1000 means order 1.1× compacted volume"><Input inputMode="decimal" value={measurements.beddingOrderFactor} onChange={(event) => updateMeasurement("beddingOrderFactor", event.target.value)} /></Field> : null}
+          <Button type="button" variant="secondary" className="w-full" onClick={deriveQuantities}><Calculator size={17} className="mr-2 inline" /> Calculate physical quantities</Button>
+        </Card>
+        {quantities ? <Card><h3 className="font-semibold text-slate-950">Calculated quantities</h3><dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">{[["Paving", `${quantities.pavingAreaM2} m²`],["Excavation", `${quantities.excavationVolumeM3} m³`],["Roadbase", `${quantities.roadbaseTonnes} t`],["Bedding sand", `${quantities.beddingSandOrderVolumeM3} m³`],["Edging", `${quantities.edgingM} m`]].map(([name, value]) => <div key={name}><dt className="text-xs text-slate-500">{name}</dt><dd className="mt-0.5 font-semibold text-slate-900">{value}</dd></div>)}</dl><label className="mt-5 flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm"><input className="mt-1 h-4 w-4" type="checkbox" checked={quantitiesConfirmed} onChange={(event) => setQuantitiesConfirmed(event.target.checked)} /><span><strong className="block text-slate-900">I confirm these site quantities</strong><span className="mt-1 block text-xs leading-5 text-slate-500">Price-book waste is applied later by pricing and has not been added here.</span></span></label></Card> : null}
+        <div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setStep(0)}><ChevronLeft size={17} className="mr-1 inline" /> Back</Button><Button className="flex-1" disabled={!quantities || !quantitiesConfirmed} onClick={() => setStep(2)}>Materials <ChevronRight size={17} className="ml-1 inline" /></Button></div>
+      </div> : null}
+
+      {step === 2 && quantities ? <div className="space-y-4"><Card className="space-y-4"><div><h2 className="font-semibold text-slate-950">Approved materials</h2><p className="mt-1 text-sm text-slate-500">Waste comes from the selected approved price-book version and is not applied twice.</p></div><ItemSelect label={`Pavers · ${quantities.pavingAreaM2} m²`} value={paverItemId} onChange={setPaverItemId} items={pavers} required />{needsRoadbase ? <ItemSelect label={`Roadbase · ${quantities.roadbaseTonnes} t`} value={roadbaseItemId} onChange={setRoadbaseItemId} items={roadbase} required /> : null}{needsBedding ? <ItemSelect label={`Bedding · ${quantities.beddingSandOrderVolumeM3} m³`} value={beddingItemId} onChange={setBeddingItemId} items={bedding} required /> : null}{needsEdging ? <ItemSelect label={`Edging · ${quantities.edgingM} m`} value={edgingItemId} onChange={setEdgingItemId} items={edging} required /> : null}</Card><div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setStep(1)}>Back</Button><Button className="flex-1" disabled={!materialsReady} onClick={() => setStep(3)}>Labour &amp; equipment</Button></div></div> : null}
+
+      {step === 3 ? <div className="space-y-4"><Card className="space-y-5"><div><h2 className="font-semibold text-slate-950">Labour, machinery &amp; disposal</h2><p className="mt-1 text-sm text-slate-500">Optional. If selected, a positive quantity is required and the rate comes from the price book.</p></div><ResourceRow label="Labour" itemId={labourItemId} setItemId={setLabourItemId} quantity={labourQty} setQuantity={setLabourQty} items={labour} /><ResourceRow label="Equipment" itemId={equipmentItemId} setItemId={setEquipmentItemId} quantity={equipmentQty} setQuantity={setEquipmentQty} items={equipment} /><ResourceRow label="Disposal" itemId={disposalItemId} setItemId={setDisposalItemId} quantity={disposalQty} setQuantity={setDisposalQty} items={disposal} /></Card><div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setStep(2)}>Back</Button><Button className="flex-1" disabled={busy} onClick={() => void priceQuote()}>{busy ? "Calculating…" : "Calculate price"}</Button></div></div> : null}
+
+      {step === 4 && calculation ? <div className="space-y-4"><Card><div className="flex items-center gap-2"><LockKeyhole size={18} className="text-slate-500" /><h2 className="font-semibold text-slate-950">Internal profitability</h2></div><div className="mt-4 space-y-2 text-sm">{calculation.lines.map((line) => <div key={line.lineId} className="flex items-start justify-between gap-4 border-b border-slate-100 pb-2"><div><div className="font-medium text-slate-900">{line.itemName}</div><div className="text-xs text-slate-500">{line.quantity} {line.unitCode} · waste {(line.wasteBasisPoints / 100).toFixed(0)}%</div></div><div className="text-right"><div className="font-semibold">{formatCents(line.lineSellCentsExGst)}</div><div className="text-xs text-slate-500">cost {formatCents(line.lineCostCentsExGst)}</div></div></div>)}<div className="pt-2"><div className="flex justify-between"><span>Total cost ex GST</span><strong>{formatCents(calculation.totalCostCentsExGst)}</strong></div><div className="mt-2 flex justify-between"><span>Sell ex GST</span><strong>{formatCents(calculation.subtotalCentsExGst)}</strong></div><div className="mt-2 flex justify-between"><span>GST</span><strong>{formatCents(calculation.gstCents)}</strong></div><div className="mt-2 flex justify-between text-base"><span>Customer total</span><strong>{formatCents(calculation.totalCentsIncGst)}</strong></div><div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3"><div><div className="text-xs text-slate-500">Gross profit ex GST</div><div className="mt-1 font-bold">{formatCents(calculation.grossProfitCentsExGst)}</div></div><div><div className="text-xs text-slate-500">Gross margin</div><div className="mt-1 font-bold">{formatBasisPoints(calculation.grossMarginBasisPoints)}</div></div></div>{settings ? <div className="mt-3 text-xs leading-5 text-slate-500">Default markup: {formatBasisPoints(settings.default_markup_basis_points)}. Markup and margin are different measures.</div> : null}</div></div></Card><Card className="space-y-4"><Field label="Customer quote message"><Textarea value={customerMessage} onChange={(event) => setCustomerMessage(event.target.value)} maxLength={12000} required /></Field><Field label="Assumptions" hint="One per line"><Textarea value={assumptions} onChange={(event) => setAssumptions(event.target.value)} /></Field><Field label="Exclusions" hint="One per line"><Textarea value={exclusions} onChange={(event) => setExclusions(event.target.value)} /></Field><div className="flex items-start gap-2 rounded-xl bg-emerald-50 p-3 text-xs leading-5 text-emerald-800"><Check size={16} className="mt-0.5 shrink-0" /> Supabase independently rebuilds every price-book line, waste amount, markup, GST, deposit, profit and margin before saving.</div></Card><div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => { setCalculation(null); setStep(3); }}>Back</Button><Button className="flex-1" disabled={busy || !customerMessage.trim()} onClick={() => void saveQuote()}>{busy ? "Saving…" : "Create quote"}</Button></div></div> : null}
+    </Page>
+  );
+}

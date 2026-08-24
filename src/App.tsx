@@ -1,0 +1,50 @@
+import { Navigate, Outlet, Route, Routes } from "react-router-dom";
+import { LoadingBlock } from "./components/ui";
+import { useAuth } from "./features/auth/AuthProvider";
+import { AppShell } from "./layouts/AppShell";
+import { CustomerDetailPage } from "./pages/CustomerDetailPage";
+import { CustomerFormPage } from "./pages/CustomerFormPage";
+import { CustomersPage } from "./pages/CustomersPage";
+import { DashboardPage } from "./pages/DashboardPage";
+import { JobDetailPage } from "./pages/JobDetailPage";
+import { JobFormPage } from "./pages/JobFormPage";
+import { LoginPage } from "./pages/LoginPage";
+import { NewQuotePage } from "./pages/NewQuotePage";
+import { PriceBookItemFormPage } from "./pages/PriceBookItemFormPage";
+import { PriceBookPage } from "./pages/PriceBookPage";
+import { QuoteDetailPage } from "./pages/QuoteDetailPage";
+import { SettingsPage } from "./pages/SettingsPage";
+
+function ProtectedRoute() {
+  const { user, loading } = useAuth();
+  if (loading) return <LoadingBlock label="Restoring session…" />;
+  if (!user) return <Navigate to="/login" replace />;
+  return <Outlet />;
+}
+
+export function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route element={<ProtectedRoute />}>
+        <Route element={<AppShell />}>
+          <Route index element={<DashboardPage />} />
+          <Route path="customers" element={<CustomersPage />} />
+          <Route path="customers/new" element={<CustomerFormPage />} />
+          <Route path="customers/:customerId" element={<CustomerDetailPage />} />
+          <Route path="customers/:customerId/edit" element={<CustomerFormPage />} />
+          <Route path="customers/:customerId/jobs/new" element={<JobFormPage />} />
+          <Route path="jobs/:jobId" element={<JobDetailPage />} />
+          <Route path="jobs/:jobId/edit" element={<JobFormPage />} />
+          <Route path="quotes/new" element={<NewQuotePage />} />
+          <Route path="quotes/:quoteId" element={<QuoteDetailPage />} />
+          <Route path="price-book" element={<PriceBookPage />} />
+          <Route path="price-book/new" element={<PriceBookItemFormPage />} />
+          <Route path="price-book/:itemId/edit" element={<PriceBookItemFormPage />} />
+          <Route path="settings" element={<SettingsPage />} />
+        </Route>
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
