@@ -20,6 +20,7 @@ function percentToBasisPoints(value: string): number {
 
 export function SettingsPage() {
   const { business } = useBusiness();
+  const canManage = business?.role === "owner" || business?.role === "admin";
   const [profile, setProfile] = useState<BusinessProfile | null>(null);
   const [markup, setMarkup] = useState("30");
   const [deposit, setDeposit] = useState("0");
@@ -42,7 +43,7 @@ export function SettingsPage() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!business) return;
+    if (!business || !canManage) return;
     setSaving(true);
     setSaved(false);
     setError(null);
@@ -82,9 +83,9 @@ export function SettingsPage() {
                 <h2 className="text-sm font-semibold text-slate-950">Pricing defaults</h2>
                 <p className="mt-1 text-xs leading-5 text-slate-500">These settings are stored as integer basis points. Markup and margin are not interchangeable.</p>
               </div>
-              <Field label="Default markup %"><Input inputMode="decimal" value={markup} onChange={(event) => setMarkup(event.target.value)} required /></Field>
-              <Field label="Material deposit %"><Input inputMode="decimal" value={deposit} onChange={(event) => setDeposit(event.target.value)} required /></Field>
-              <Button type="submit" className="w-full" disabled={saving}>{saving ? "Saving…" : "Save pricing settings"}</Button>
+              <Field label="Default markup %"><Input inputMode="decimal" value={markup} onChange={(event) => setMarkup(event.target.value)} required disabled={!canManage} /></Field>
+              <Field label="Material deposit %"><Input inputMode="decimal" value={deposit} onChange={(event) => setDeposit(event.target.value)} required disabled={!canManage} /></Field>
+              {canManage ? <Button type="submit" className="w-full" disabled={saving}>{saving ? "Saving…" : "Save pricing settings"}</Button> : <p className="rounded-xl bg-slate-100 p-3 text-sm text-slate-600">Owner or admin access is required to change pricing settings.</p>}
               {saved ? <p className="text-center text-sm font-medium text-emerald-700">Pricing settings saved.</p> : null}
             </Card>
           </form>
