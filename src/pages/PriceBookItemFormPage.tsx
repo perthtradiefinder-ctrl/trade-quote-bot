@@ -2,8 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Button, Card, ErrorBanner, Field, Input, LoadingBlock, Page, PageHeader, Select, Textarea } from "../components/ui";
 import { useBusiness } from "../features/business/BusinessProvider";
-import { listPriceBookItems } from "../lib/data";
-import { audStringToCents, basisPointsToPercentInput, centsToAudInput, percentStringToBasisPoints, upsertPriceBookItem } from "../lib/price-book";
+import { audStringToCents, basisPointsToPercentInput, centsToAudInput, getPriceBookItemForEdit, percentStringToBasisPoints, upsertPriceBookItem } from "../lib/price-book";
 
 const ITEM_TYPES = ["material", "labour", "equipment", "subcontractor", "disposal", "fee"] as const;
 const UNITS = ["each", "m", "m2", "m3", "kg", "tonne", "hour", "day", "fixed"] as const;
@@ -32,19 +31,18 @@ export function PriceBookItemFormPage() {
     if (!business || !itemId) return;
     setLoading(true);
     setError(null);
-    void listPriceBookItems(business.businessId).then((items) => {
-      const item = items.find((value) => value.id === itemId);
-      if (!item) throw new Error("Price-book item is unavailable");
+    void getPriceBookItemForEdit(business.businessId, itemId).then((item) => {
       setItemCode(item.item_code);
       setItemName(item.item_name);
       setDescription(item.description ?? "");
-      setItemType(item.item_type as (typeof ITEM_TYPES)[number]);
-      setUnitCode(item.unit_code as (typeof UNITS)[number]);
+      setItemType(item.item_type);
+      setUnitCode(item.unit_code);
       setCost(centsToAudInput(item.unit_cost_cents_ex_gst));
       setSell(centsToAudInput(item.unit_sell_cents_ex_gst));
       setWaste(basisPointsToPercentInput(item.default_waste_basis_points));
       setGstApplicable(item.gst_applicable);
       setSupplierName(item.supplier_name ?? "");
+      setSupplierSku(item.supplier_sku ?? "");
       setIsActive(item.is_active);
     }).catch((cause) => setError(cause instanceof Error ? cause.message : "Item failed to load"))
       .finally(() => setLoading(false));
