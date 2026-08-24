@@ -6,6 +6,7 @@ import {
 } from "./auth-access.ts";
 
 export type VerifiedBusinessContext = {
+  client: SupabaseClient;
   user: User;
   memberships: ActiveBusinessMembership[];
   activeMembership: ActiveBusinessMembership | null;
@@ -75,6 +76,7 @@ export async function requireVerifiedBusinessContext(input: {
   }
   if (decision.kind === "select_business") {
     return {
+      client,
       user,
       memberships,
       activeMembership: null,
@@ -86,6 +88,7 @@ export async function requireVerifiedBusinessContext(input: {
   }
 
   return {
+    client,
     user,
     memberships,
     activeMembership: decision.membership,
