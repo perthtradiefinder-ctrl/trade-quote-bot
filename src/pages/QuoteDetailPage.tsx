@@ -1,0 +1,117 @@
+import { useEffect, useState } from "react";
+import { useParams } from "react-router-dom";
+import { Button, Card, ErrorBanner, LoadingBlock, Page, PageHeader, Status } from "../components/ui";
+import { useBusiness } from "../features/business/BusinessProvider";
+import { formatBasisPoints, formatCents } from "../lib/data";
+import { loadQuoteDetail, type QuoteDetail } from "../lib/quote-detail";
+
+export function QuoteDetailPage() {
+  const { quoteId } = useParams();
+  const { business } = useBusiness();
+  const [detail, setDetail] = useState<QuoteDetail | null>(null);
+  const [mode, setMode] = useState<"internal" | "customer">("internal");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!business || !quoteId) return;
+    setLoading(true);
+    setError(null);
+    void loadQuoteDetail(business.businessId, quoteId)
+      .then(setDetail)
+      .catch((cause) => setError(cause instanceof Error ? cause.message : "Quote failed to load"))
+      .finally(() => setLoading(false));
+  }, [business?.businessId, quoteId]);
+
+  if (loading) return <Page><LoadingBlock label="Loading quote…" /></Page>;
+  if (error || !detail) return <Page>{error ? <ErrorBanner message={error} /> : null}</Page>;
+
+  return (
+    <Page>
+      <PageHeader
+        title={`Q-${String(detail.quote.quote_number).padStart(4, "0")}`}
+        description={`${detail.customer.display_name} · ${detail.job.label} · version ${detail.version.version_number}`}
+        action={<Status value={detail.quote.status} />}
+      />
+
+      <div className="mb-4 grid grid-cols-2 rounded-xl bg-slate-200 p-1">
+        <button className={`min-h-10 rounded-lg text-sm font-semibold ${mode === "internal" ? "bg-white shadow-sm" : "text-slate-600"}`} onClick={() => setMode("internal")}>Internal</button>
+        <button className={`min-h-10 rounded-lg text-sm font-semibold ${mode === "customer" ? "bg-white shadow-sm" : "text-slate-600"}`} onClick={() => setMode("customer")}>Customer preview</button>
+      </div>
+
+      {mode === "internal" ? (
+        <div className="space-y-4">
+          <Card>
+            <h2 className="text-sm font-semibold">Profitability</h2>
+            <div className="mt-4 grid grid-cols-2 gap-4 text-sm">
+              <Metric label="Cost ex GST" value={formatCents(detail.pricing.total_cost_cents_ex_gst)} />
+              <Metric label="Sell ex GST" value={formatCents(detail.pricing.subtotal_cents_ex_gst)} />
+              <Metric label="Gross profit" value={formatCents(detail.pricing.gross_profit_cents_ex_gst)} />
+              <Metric label="Gross margin" value={formatBasisPoints(detail.pricing.gross_margin_basis_points)} />
+              <Metric label="GST" value={formatCents(detail.pricing.gst_cents)} />
+              <Metric label="Customer total" value={formatCents(detail.pricing.total_cents_inc_gst)} strong />
+            </div>
+          </Card>
+          <Card>
+            <h2 className="text-sm font-semibold">Pricing lines</h2>
+            <div className="mt-3 divide-y divide-slate-100">
+              {detail.lines.map((line) => (
+                <div key={line.line_number} className="flex items-center gap-3 py-3 text-sm">
+                  <div className="min-w-0 flex-1"><div className="truncate font-medium">{line.item_name}</div><div className="text-xs text-slate-500">{line.quantity} {line.unit_code} · {line.item_type}</div></div>
+                  <div className="font-semibold">{formatCents(line.line_total_cents_inc_gst)}</div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </div>
+      ) : (
+        <CustomerPreview detail={detail} businessName={business?.displayName ?? "QuickQuote"} />
+      )}
+    </Page>
+  );
+}
+
+function CustomerPreview({ detail, businessName }: { detail: QuoteDetail; businessName: string }) {
+  return (
+    <div className="space-y-4 rounded-3xl bg-white p-5 shadow-sm sm:p-8">
+      <div className="border-b border-slate-200 pb-5">
+        <div className="text-xl font-bold tracking-tight">{businessName}</div>
+        <div className="mt-1 text-sm text-slate-500">Quote Q-{String(detail.quote.quote_number).padStart(4, "0")}</div>
+      </div>
+      <div className="grid gap-4 text-sm sm:grid-cols-2">
+        <div><div className="text-xs font-medium uppercase tracking-wide text-slate-400">Prepared for</div><div className="mt-1 font-semibold">{detail.customer.display_name}</div><div className="text-slate-500">{detail.customer.email ?? detail.customer.phone ?? ""}</div></div>
+        <div><div className="text-xs font-medium uppercase tracking-wide text-slate-400">Job</div><div className="mt-1 font-semibold">{detail.job.label}</div><div className="text-slate-500">{[detail.job.address_line_1, detail.job.suburb, detail.job.state, detail.job.postcode].filter(Boolean).join(", ")}</div></div>
+      </div>
+      <Card className="border-0 bg-slate-50 shadow-none"><p className="text-sm leading-6 text-slate-700">{detail.version.customer_message}</p></Card>
+      <div className="divide-y divide-slate-100 border-y border-slate-200">
+        {detail.lines.map((line) => (
+          <div key={line.line_number} className="flex items-center gap-3 py-3 text-sm">
+            <div className="min-w-0 flex-1"><div className="font-medium">{line.item_name}</div><div className="text-xs text-slate-500">{line.quantity} {line.unit_code}</div></div>
+            <div className="font-semibold">{formatCents(line.line_total_cents_inc_gst)}</div>
+          </div>
+        ))}
+      </div>
+      <div className="ml-auto max-w-sm space-y-2 text-sm">
+        <TotalRow label="Subtotal ex GST" value={formatCents(detail.pricing.subtotal_cents_ex_gst)} />
+        <TotalRow label="GST" value={formatCents(detail.pricing.gst_cents)} />
+        <TotalRow label="Total" value={formatCents(detail.pricing.total_cents_inc_gst)} strong />
+        {detail.pricing.deposit_cents_inc_gst > 0 ? <TotalRow label="Deposit" value={formatCents(detail.pricing.deposit_cents_inc_gst)} /> : null}
+      </div>
+      {detail.version.assumptions.length > 0 ? <div><h3 className="text-sm font-semibold">Assumptions</h3><ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-600">{detail.version.assumptions.map((item) => <li key={item}>{item}</li>)}</ul></div> : null}
+      <div className="border-t border-slate-200 pt-4 text-xs leading-5 text-slate-500">
+        {detail.version.valid_until ? <div>Valid until {detail.version.valid_until}</div> : null}
+        {detail.version.payment_terms_snapshot ? <div>{detail.version.payment_terms_snapshot}</div> : null}
+      </div>
+      <div className="grid grid-cols-3 gap-2"><Button variant="secondary">Question</Button><Button variant="secondary">Decline</Button><Button>Accept</Button></div>
+      <p className="text-center text-[11px] text-slate-400">Preview only. Public acceptance is handled by the secured token workflow.</p>
+    </div>
+  );
+}
+
+function Metric({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+  return <div><div className="text-xs text-slate-500">{label}</div><div className={`mt-1 ${strong ? "text-xl font-bold" : "font-semibold"}`}>{value}</div></div>;
+}
+
+function TotalRow({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+  return <div className={`flex justify-between gap-4 ${strong ? "border-t border-slate-200 pt-2 text-base font-bold" : ""}`}><span className="text-slate-500">{label}</span><span>{value}</span></div>;
+}
