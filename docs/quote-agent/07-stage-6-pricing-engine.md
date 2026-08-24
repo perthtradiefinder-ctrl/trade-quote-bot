@@ -7,7 +7,7 @@
 ## Numeric rules
 
 - Input money is integer Australian cents excluding GST.
-- Input quantities are decimal strings with no more than six decimal places. They are converted to integer millionths before arithmetic.
+- Input quantities are decimal strings with no more than five decimal places. They are converted to integer hundred-thousandths before arithmetic.
 - Basis points use 10,000 as 100%. A 30% markup is `3000` basis points.
 - All intermediate arithmetic uses `BigInt`.
 - Division rounds to the nearest integer with halves rounded up. Negative margin output rounds symmetrically away from zero at the half.
