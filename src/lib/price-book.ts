@@ -16,6 +16,22 @@ export type PriceBookItemWrite = {
   isActive: boolean;
 };
 
+export type PriceBookItemEdit = {
+  id: string;
+  item_code: string;
+  item_name: string;
+  description: string | null;
+  item_type: PriceBookItemWrite["itemType"];
+  unit_code: PriceBookItemWrite["unitCode"];
+  unit_cost_cents_ex_gst: number;
+  unit_sell_cents_ex_gst: number | null;
+  gst_applicable: boolean;
+  default_waste_basis_points: number;
+  supplier_name: string | null;
+  supplier_sku: string | null;
+  is_active: boolean;
+};
+
 function fail(error: { message: string } | null): void {
   if (error) throw new Error(error.message);
 }
@@ -46,6 +62,21 @@ export function basisPointsToPercentInput(value: number): string {
   const whole = Math.floor(value / 100);
   const fraction = String(value % 100).padStart(2, "0").replace(/0+$/, "");
   return fraction ? `${whole}.${fraction}` : String(whole);
+}
+
+export async function getPriceBookItemForEdit(businessId: string, itemId: string): Promise<PriceBookItemEdit> {
+  const { data, error } = await supabase.from("price_book_items")
+    .select("id, item_code, item_name, description, item_type, unit_code, unit_cost_cents_ex_gst, unit_sell_cents_ex_gst, gst_applicable, default_waste_basis_points, supplier_name, supplier_sku, is_active")
+    .eq("business_id", businessId)
+    .eq("id", itemId)
+    .single();
+  fail(error);
+  if (!data) throw new Error("Price-book item is unavailable");
+  return {
+    ...data,
+    unit_cost_cents_ex_gst: Number(data.unit_cost_cents_ex_gst),
+    unit_sell_cents_ex_gst: data.unit_sell_cents_ex_gst === null ? null : Number(data.unit_sell_cents_ex_gst),
+  } as PriceBookItemEdit;
 }
 
 export async function upsertPriceBookItem(businessId: string, item: PriceBookItemWrite): Promise<string> {
