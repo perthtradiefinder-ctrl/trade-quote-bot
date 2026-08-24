@@ -42,14 +42,14 @@ function quote(overrides: Partial<PricingInput> = {}): PricingInput {
   };
 }
 
-test("parses quantities into exact millionths", () => {
-  assert.equal(decimalQuantityToMicrounits("12.345678"), 12_345_678n);
-  assert.equal(decimalQuantityToMicrounits("0.000001"), 1n);
+test("parses quantities into exact hundred-thousandths", () => {
+  assert.equal(decimalQuantityToMicrounits("12.34567"), 1_234_567n);
+  assert.equal(decimalQuantityToMicrounits("0.00001"), 1n);
 });
 
 test("rejects floating-point, scientific and over-precision quantity inputs", () => {
   assert.throws(() => decimalQuantityToMicrounits("1e2"), /decimal string/);
-  assert.throws(() => decimalQuantityToMicrounits("1.0000001"), /decimal string/);
+  assert.throws(() => decimalQuantityToMicrounits("1.000001"), /decimal string/);
   assert.throws(() => decimalQuantityToMicrounits("0"), /greater than zero/);
 });
 
@@ -63,8 +63,8 @@ test("parses AUD input to exact cents and formats only at the boundary", () => {
 test("calculates the paving cost-plus golden example", () => {
   const result = calculateQuote(quote());
   assert.equal(result.calculationVersion, PRICING_ENGINE_VERSION);
-  assert.equal(result.lines[0].quantityMicrounits, "10000000");
-  assert.equal(result.lines[0].costQuantityMicrounits, "11000000");
+  assert.equal(result.lines[0].quantityMicrounits, "1000000");
+  assert.equal(result.lines[0].costQuantityMicrounits, "1100000");
   assert.equal(result.lines[0].lineCostCentsExGst, 35_200);
   assert.equal(result.lines[0].lineSellCentsExGst, 45_760);
   assert.equal(result.gstCents, 4_576);
@@ -195,7 +195,7 @@ test("rejects unknown units, item types and currencies", () => {
 
 test("normalizes semantically equal quantities to the same input hash", () => {
   const first = calculateQuote(quote({ lines: [line({ quantity: "10.0" })] }));
-  const second = calculateQuote(quote({ lines: [line({ quantity: "10.000000" })] }));
+  const second = calculateQuote(quote({ lines: [line({ quantity: "10.00000" })] }));
   assert.equal(first.inputHash, second.inputHash);
   assert.equal(first.inputSnapshot.lines[0].quantity, "10");
 });
