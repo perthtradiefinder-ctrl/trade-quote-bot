@@ -22,6 +22,17 @@ type Measurements = {
   beddingOrderFactor: string;
 };
 
+type IntakeDraft = {
+  serviceType?: string;
+  areaM2?: string;
+  excavationDepthMm?: string;
+  baseDepthMm?: string;
+  beddingDepthMm?: string;
+  edgingM?: string;
+  notes?: string;
+  description?: string;
+};
+
 const EMPTY_MEASUREMENTS: Measurements = {
   areaM2: "",
   excavationDepthMm: "0",
@@ -120,6 +131,32 @@ export function NewQuotePage() {
       if (requestedJob) {
         setJobId(requestedJob.id);
         setCustomerId(requestedJob.customer_id);
+        if (searchParams.get("intake") === "1") {
+          const key = `quickquote:intake:${requestedJob.id}`;
+          const raw = sessionStorage.getItem(key);
+          if (raw) {
+            try {
+              const draft = JSON.parse(raw) as IntakeDraft;
+              const requestedService = draft.serviceType ?? "";
+              const nextService = SERVICE_TYPES.includes(requestedService) ? requestedService : SERVICE_TYPES[0];
+              setServiceType(nextService);
+              setMeasurements({
+                ...EMPTY_MEASUREMENTS,
+                areaM2: draft.areaM2?.trim() || "",
+                excavationDepthMm: draft.excavationDepthMm?.trim() || "0",
+                baseDepthMm: draft.baseDepthMm?.trim() || "0",
+                beddingDepthMm: draft.beddingDepthMm?.trim() || "0",
+                edgingM: draft.edgingM?.trim() || "0",
+              });
+              setCustomerMessage(`${nextService} quote for ${requestedJob.label}.`);
+              setStep(1);
+              sessionStorage.removeItem(key);
+            } catch {
+              sessionStorage.removeItem(key);
+              setError("AI intake could not be restored. Re-enter the measurements manually.");
+            }
+          }
+        }
       }
     }).catch((cause) => setError(cause instanceof Error ? cause.message : "Quote setup failed to load"))
       .finally(() => setLoading(false));
@@ -172,7 +209,6 @@ export function NewQuotePage() {
         beddingDepthMm: measurements.beddingDepthMm || "0",
         edgingM: measurements.edgingM || "0",
         factors: {
-          // Neutral values are used only when the corresponding physical quantity is exactly zero.
           roadbaseCompactionFactorBasisPoints: hasBase ? factorToBasisPoints(measurements.roadbaseOrderFactor, "Roadbase order factor") : 10_000,
           roadbaseLooseDensityTonnesPerM3: hasBase ? measurements.roadbaseDensity : "1",
           beddingCompactionFactorBasisPoints: hasBedding ? factorToBasisPoints(measurements.beddingOrderFactor, "Bedding order factor") : 10_000,
@@ -286,6 +322,7 @@ export function NewQuotePage() {
       </div> : null}
 
       {step === 1 ? <div className="space-y-4">
+        {searchParams.get("intake") === "1" ? <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs leading-5 text-emerald-800"><Check size={16} className="mt-0.5 shrink-0" /> Confirmed AI intake has prefilled the measured fields it could safely extract. Physical order factors still require your approved values.</div> : null}
         <Card className="space-y-4">
           <div><h2 className="font-semibold text-slate-950">Measured site quantities</h2><p className="mt-1 text-sm leading-6 text-slate-500">Enter observed dimensions. QuickQuote asks for physical order factors only when they affect the calculated quantity.</p></div>
           <div className="grid grid-cols-2 gap-3"><Field label="Area m²"><Input inputMode="decimal" value={measurements.areaM2} onChange={(event) => updateMeasurement("areaM2", event.target.value)} /></Field><Field label="Edging m"><Input inputMode="decimal" value={measurements.edgingM} onChange={(event) => updateMeasurement("edgingM", event.target.value)} /></Field></div>
