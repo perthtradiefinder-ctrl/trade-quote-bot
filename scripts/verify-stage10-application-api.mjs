@@ -125,11 +125,11 @@ check(packageJson.scripts?.test?.includes("test:application-api"), "full tests m
 check(packageJson.scripts?.["test:database"]?.includes("test:database:stage10"), "database tests must include Stage 10 verification");
 
 for (const phrase of [
-  "Status: **built, migrated and tested; awaiting Norm's Stage 10 approval**",
+  "Status: **approved by Norm on 24 August 2026**",
   "20260824025905_stage10_authenticated_application_api",
   "47/47",
   "12/12",
-  "Stage 11 must not begin",
+  "Norm approved Stage 10 on 24 August 2026",
 ]) {
   check(source.runbook.includes(phrase), `Stage 10 runbook is missing: ${phrase}`);
 }
