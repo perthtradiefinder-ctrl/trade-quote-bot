@@ -1,6 +1,6 @@
 # V1 release acceptance checklist
 
-This is the sign-off list for the first production release of Trade Quote Agent. A checked item requires evidence from the named test, deployment or business owner. AI intake, supplier updates and Xero are optional enhancements and do not block the core Stages 8–16 release.
+This is the sign-off list for the first production release of QuickQuote — Paving & Hardscapes. A checked item requires evidence from the named test, deployment or business owner. AI intake, supplier updates and Xero are optional enhancements and do not block the core Stages 8–16 release.
 
 ## Stage 8 handoff status
 
@@ -10,8 +10,8 @@ This is the sign-off list for the first production release of Trade Quote Agent.
 - [x] `REL-004` Every wireframe screen maps to a real action.
 - [x] `REL-005` The core workflow has no dependency on AI, voice, photos, supplier automation or Xero.
 - [x] `REL-006` A 375-pixel low-fidelity phone prototype exists with 44-pixel controls and overflow protection.
-- [ ] `REL-007` Norm approved the business-facing product name.
-- [ ] `REL-008` Norm approved the temporary text logo or supplied a replacement.
+- [x] `REL-007` Norm approved **QuickQuote — Paving & Hardscapes** as the business-facing product name.
+- [x] `REL-008` Norm approved the temporary **QUICKQUOTE** text logo and **Professional quotes built on site.** tagline.
 - [ ] `REL-009` Norm approved online customer acceptance for V1.
 
 ## Product and workflow

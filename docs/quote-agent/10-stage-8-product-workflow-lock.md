@@ -6,16 +6,22 @@ Stage 8 defines the launch product and its two complete human workflows. It adds
 
 The release is a **mobile web application** that must work at 375 CSS pixels wide. Telegram is not a release channel, navigation item, fallback or dependency. The existing Telegram function is legacy code only and must not be connected to the new web workflow.
 
-Status: **built and tested; awaiting Norm's three product decisions**.
+Status: **built and tested; brand approved; awaiting Norm's online-acceptance decision**.
 
-## Provisional decisions for approval
+## Brand decision
 
-These choices let the workflow and wireframes be tested. They remain reversible until Norm approves this stage.
+Norm approved the following business-facing brand copy on 24 August 2026. The visual treatment remains deliberately temporary until final UI work.
 
 | Decision | Recommended release choice | Reason |
 | --- | --- | --- |
-| Business-facing name | **Trade Quote Agent** | It preserves project continuity and plainly describes the product. |
-| Brand asset | Temporary text logo: **TRADE QUOTE AGENT**, descriptor **Paving & Landscaping** | It avoids final visual-design work before the full workflow is functional. |
+| Business-facing name | **QuickQuote — Paving & Hardscapes** | Short, memorable and focused on the first target market. |
+| Brand asset | Temporary text logo: **QUICKQUOTE**, descriptor **Paving & Hardscapes** | It locks the approved copy without pulling final visual design forward. |
+| Tagline | **Professional quotes built on site.** | It states the practical benefit in plain language. |
+
+One Stage 8 decision remains pending:
+
+| Decision | Recommended release choice | Reason |
+| --- | --- | --- |
 | Customer acceptance | **Online acceptance enabled in V1** | It completes the promised send-to-accept flow and records immutable evidence. |
 
 The working mark is intentionally neutral and low fidelity. Brand colours, typography, iconography and a final logo are deferred to final UI work.
@@ -121,10 +127,8 @@ The verifier checks:
 
 ## Approval gate
 
-Stage 9 must not start until Norm approves or changes all three choices:
+The QuickQuote name, Paving & Hardscapes descriptor, temporary text logo and **Professional quotes built on site.** tagline are locked.
 
-1. **Trade Quote Agent** as the product name;
-2. the temporary **TRADE QUOTE AGENT** text logo;
-3. online customer acceptance in V1.
+Stage 9 must not start until Norm approves or rejects **online customer acceptance in V1**.
 
 Approval completes Stage 8. It does not authorize Stage 9 unless Norm separately says to proceed.

@@ -6,7 +6,7 @@ const [workflowText, specification, checklist, wireframe, wireframeBoard, logo, 
   readFile("docs/quote-agent/11-v1-release-acceptance-checklist.md", "utf8"),
   readFile("docs/quote-agent/stage-8/mobile-wireframes.html", "utf8"),
   readFile("docs/quote-agent/stage-8/mobile-wireframe-board.svg", "utf8"),
-  readFile("docs/quote-agent/stage-8/trade-quote-agent-text-logo.svg", "utf8"),
+  readFile("docs/quote-agent/stage-8/quickquote-text-logo.svg", "utf8"),
   readFile("package.json", "utf8"),
   readFile("docs/quote-agent/09-roadmap-to-launch.md", "utf8"),
 ]);
@@ -48,19 +48,26 @@ for (const optional of ["ai_intake", "voice_intake", "photo_interpretation", "su
   check(optionalIntegrations.has(optional), `${optional} must be explicitly non-blocking`);
 }
 
-check(workflow.brand.productName === "Trade Quote Agent", "provisional product name must be Trade Quote Agent");
+check(workflow.brand.productName === "QuickQuote", "approved product name must be QuickQuote");
 check(workflow.brand.logoType === "temporary_text_logo", "the Stage 8 logo must remain a temporary text logo");
-check(workflow.brand.decisionStatus === "provisional_pending_norm_approval", "brand decision must remain provisional");
+check(workflow.brand.descriptor === "Paving & Hardscapes", "approved descriptor must be Paving & Hardscapes");
+check(workflow.brand.tagline === "Professional quotes built on site.", "approved tagline must match Norm's wording exactly");
+check(workflow.brand.decisionStatus === "approved_brand_copy_with_temporary_text_logo", "brand copy and temporary logo must be recorded as approved");
 
 const expectedDecisionIds = ["product_name", "logo", "online_customer_acceptance"];
 check(sameMembers(workflow.decisionGate.map((decision) => decision.id), expectedDecisionIds), "the approval gate must contain Norm's three decisions only");
+const decisionById = new Map(workflow.decisionGate.map((decision) => [decision.id, decision]));
 for (const decision of workflow.decisionGate) {
   check(decision.owner === "Norm", `${decision.id} must be owned by Norm`);
-  check(decision.status === "pending_approval", `${decision.id} must remain pending approval`);
   check(Boolean(decision.recommendation), `${decision.id} must have a recommendation`);
   check(Boolean(decision.reason), `${decision.id} must have a reason`);
 }
-check(workflow.decisionGate.find((decision) => decision.id === "online_customer_acceptance")?.recommendation === "enabled", "online acceptance must be the recommended V1 choice");
+check(decisionById.get("product_name")?.status === "approved", "QuickQuote product name must be approved");
+check(decisionById.get("product_name")?.approvedBy === "Norm", "QuickQuote approval must be attributed to Norm");
+check(decisionById.get("logo")?.status === "approved_temporary", "temporary QuickQuote text logo must be approved");
+check(decisionById.get("logo")?.approvedBy === "Norm", "temporary logo approval must be attributed to Norm");
+check(decisionById.get("online_customer_acceptance")?.status === "pending_approval", "online acceptance must remain pending");
+check(decisionById.get("online_customer_acceptance")?.recommendation === "enabled", "online acceptance must be the recommended V1 choice");
 
 check(sameMembers(workflow.statusModel.persistedQuoteStatuses, ["draft", "sent", "accepted", "declined", "void"]), "persisted quote statuses must match the Stage 7 domain");
 check(workflow.statusModel.activityEventsNotQuoteStatuses.includes("viewed"), "viewed must be an activity event, not a quote status");
@@ -135,7 +142,7 @@ check(/max-inline-size:\s*375px/.test(wireframe), "phone shell must be capped at
 check(/overflow-x:\s*hidden/.test(wireframe), "wireframe must protect against horizontal scrolling");
 check(/min-height:\s*44px/.test(wireframe), "interactive controls must have a 44-pixel minimum height");
 check(/no data is saved and no price is calculated here/i.test(wireframe), "prototype must disclose that it does not calculate or save");
-check(/trade-quote-agent-text-logo\.svg/.test(wireframe), "wireframe must use the temporary text-logo asset");
+check(/quickquote-text-logo\.svg/.test(wireframe), "wireframe must use the QuickQuote temporary text-logo asset");
 check(!/(?:src|href)="https?:\/\//i.test(wireframe), "wireframe must be self-contained without external runtime assets");
 
 for (const screen of screens) {
@@ -159,6 +166,8 @@ for (const phrase of [
   "Confirm & Calculate",
   "integer-cent totals",
   "Editing a calculated version creates a new draft version",
+  "QuickQuote — Paving & Hardscapes",
+  "Professional quotes built on site.",
   "Stage 9 must not start",
 ]) {
   check(specification.includes(phrase), `Stage 8 specification is missing: ${phrase}`);
@@ -167,13 +176,13 @@ for (const phrase of [
 for (const id of ["REL-001", "REL-009", "REL-050", "REL-070", "REL-100", "REL-108", "OPT-003"]) {
   check(checklist.includes(id), `release checklist is missing ${id}`);
 }
-for (const id of ["REL-007", "REL-008", "REL-009"]) {
-  check(checklist.includes(`- [ ] \`${id}\``), `${id} must remain unchecked until Norm approves it`);
-}
+for (const id of ["REL-007", "REL-008"]) check(checklist.includes(`- [x] \`${id}\``), `${id} must record Norm's approval`);
+check(checklist.includes("- [ ] `REL-009`"), "REL-009 must remain unchecked until Norm decides online acceptance");
 
 check(/role="img"/.test(logo), "temporary logo must expose an image role");
-check(/TRADE QUOTE AGENT/.test(logo), "temporary logo must contain the locked text");
-check(/PAVING &amp; LANDSCAPING/.test(logo), "temporary logo must contain the descriptor");
+check(/QUICKQUOTE/.test(logo), "temporary logo must contain the approved product name");
+check(/PAVING &amp; HARDSCAPES/.test(logo), "temporary logo must contain the approved descriptor");
+check(/Professional quotes built on site\./.test(logo), "temporary logo must contain the approved tagline");
 check(/width="1660" height="760"/.test(wireframeBoard), "wireframe review board must have a stable render size");
 check(/each frame is 375 px wide/i.test(wireframeBoard), "wireframe review board must state its exact phone width");
 check(occurrences(wireframeBoard, 'width="375" height="667"') === 4, "wireframe review board must contain four exact 375x667 checkpoints");

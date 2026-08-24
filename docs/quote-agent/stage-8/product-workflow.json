@@ -40,33 +40,38 @@
     ]
   },
   "brand": {
-    "productName": "Trade Quote Agent",
-    "shortName": "Trade Quote",
+    "productName": "QuickQuote",
+    "shortName": "QuickQuote",
     "logoType": "temporary_text_logo",
-    "logoText": "TRADE QUOTE AGENT",
-    "descriptor": "Paving & Landscaping",
+    "logoText": "QUICKQUOTE",
+    "descriptor": "Paving & Hardscapes",
+    "tagline": "Professional quotes built on site.",
     "tone": [
       "plain",
       "trustworthy",
       "trade_focused",
       "not_fintech"
     ],
-    "decisionStatus": "provisional_pending_norm_approval"
+    "decisionStatus": "approved_brand_copy_with_temporary_text_logo"
   },
   "decisionGate": [
     {
       "id": "product_name",
       "owner": "Norm",
-      "recommendation": "Trade Quote Agent",
-      "reason": "Keeps continuity with the repository and clearly states the product's job.",
-      "status": "pending_approval"
+      "recommendation": "QuickQuote — Paving & Hardscapes",
+      "reason": "Short, memorable and clearly focused on the first paving and hardscaping market.",
+      "status": "approved",
+      "approvedBy": "Norm",
+      "approvedOn": "2026-08-24"
     },
     {
       "id": "logo",
       "owner": "Norm",
-      "recommendation": "Use the temporary TRADE QUOTE AGENT text logo until final visual design in Stage 17.",
-      "reason": "Avoids spending launch time on final styling before the full quote workflow works.",
-      "status": "pending_approval"
+      "recommendation": "Use a temporary QUICKQUOTE text logo with PAVING & HARDSCAPES and the tagline Professional quotes built on site.",
+      "reason": "Locks the approved brand copy without spending launch time on final visual styling.",
+      "status": "approved_temporary",
+      "approvedBy": "Norm",
+      "approvedOn": "2026-08-24"
     },
     {
       "id": "online_customer_acceptance",

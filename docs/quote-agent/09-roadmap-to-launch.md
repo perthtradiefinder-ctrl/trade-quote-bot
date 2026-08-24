@@ -1,4 +1,4 @@
-# Trade Quote Agent roadmap to launch
+# QuickQuote — Paving & Hardscapes roadmap to launch
 
 ## Recommended build model
 
