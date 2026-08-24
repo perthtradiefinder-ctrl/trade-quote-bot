@@ -12,7 +12,7 @@ This is the sign-off list for the first production release of QuickQuote — Pav
 - [x] `REL-006` A 375-pixel low-fidelity phone prototype exists with 44-pixel controls and overflow protection.
 - [x] `REL-007` Norm approved **QuickQuote — Paving & Hardscapes** as the business-facing product name.
 - [x] `REL-008` Norm approved the temporary **QUICKQUOTE** text logo and **Professional quotes built on site.** tagline.
-- [ ] `REL-009` Norm approved online customer acceptance for V1.
+- [x] `REL-009` Norm approved online customer acceptance for V1.
 
 ## Product and workflow
 
