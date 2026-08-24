@@ -38,7 +38,9 @@ Approved defaults live in `business_pricing_settings`. Markup defaults to 30% (`
 
 ## Versioning and snapshots
 
-Every result includes `pricing-v1`, a normalized input snapshot and a SHA-256 input hash. The trusted server may append it to `pricing_calculation_snapshots`. That table permits inserts but blocks updates and deletes, including accidental privileged updates through an immutability trigger.
+Every new engine result includes `pricing-v2`, a normalized input snapshot and a SHA-256 input hash. `pricing-v2` defines quantity arithmetic at integer hundred-thousandths with a maximum of five decimal places. The Supabase persistence RPC remains backward-compatible with stored or legacy `pricing-v1` calculations, which retain the original millionth-scale contract; it does not reinterpret old snapshots as `pricing-v2`.
+
+The trusted server may append the result to `pricing_calculation_snapshots`. That table permits inserts but blocks updates and deletes, including accidental privileged updates through an immutability trigger. Existing quote snapshots retain the engine version that produced them and are never recalculated in place.
 
 Price-book item source versions are part of production inputs. The Telegram Google Sheet adapter is marked `legacy_rate_card`, uses deterministic fixed-sell arithmetic, and remains contractor-review-only until Supabase price-book loading replaces it.
 
