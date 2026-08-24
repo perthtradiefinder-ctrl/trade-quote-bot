@@ -14,6 +14,20 @@ function fail(error: { message: string } | null): void {
   if (error) throw new Error(error.message);
 }
 
+export type JobIntakeSuggestion = {
+  serviceType: string | null;
+  areaM2: number | null;
+  excavationDepthMm: number | null;
+  baseDepthMm: number | null;
+  beddingDepthMm: number | null;
+  edgingM: number | null;
+  accessNotes: string | null;
+  materialNotes: string | null;
+  demolitionNotes: string | null;
+  otherNotes: string[];
+  requiresConfirmation: string[];
+};
+
 export async function listCustomers(businessId: string): Promise<Customer[]> {
   const { data, error } = await supabase.from("customers")
     .select("id, display_name, email, phone, status, updated_at")
@@ -67,6 +81,59 @@ export async function upsertJob(
   });
   fail(error);
   return data as { jobId: string; created: boolean };
+}
+
+export async function uploadJobPhoto(args: {
+  businessId: string;
+  jobId: string;
+  blob: Blob;
+  originalFilename: string;
+}): Promise<{ fileId: string; jobId: string; fileKind: string; objectPath: string }> {
+  if (!/^image\/(jpeg|png|webp)$/i.test(args.blob.type)) throw new Error("Use a JPEG, PNG or WebP photo");
+  if (args.blob.size < 1 || args.blob.size > 10 * 1024 * 1024) throw new Error("Photo must be under 10 MB");
+
+  const extension = args.blob.type === "image/png" ? "png" : args.blob.type === "image/webp" ? "webp" : "jpg";
+  const objectPath = `${args.businessId}/${args.jobId}/${crypto.randomUUID()}.${extension}`;
+  const { error: uploadError } = await supabase.storage.from("quickquote-job-files").upload(objectPath, args.blob, {
+    cacheControl: "3600",
+    contentType: args.blob.type,
+    upsert: false,
+  });
+  fail(uploadError);
+
+  const { data, error } = await supabase.rpc("api_register_job_file", {
+    p_business_id: args.businessId,
+    p_job_id: args.jobId,
+    p_object_path: objectPath,
+    p_original_filename: args.originalFilename.slice(0, 240) || `site-photo.${extension}`,
+    p_mime_type: args.blob.type,
+    p_size_bytes: args.blob.size,
+  });
+  fail(error);
+  return { ...(data as { fileId: string; jobId: string; fileKind: string }), objectPath };
+}
+
+export async function extractJobIntake(args: {
+  businessId: string;
+  text: string;
+  images: string[];
+}): Promise<JobIntakeSuggestion> {
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  fail(sessionError);
+  const accessToken = sessionData.session?.access_token;
+  if (!accessToken) throw new Error("Sign in again to use AI job intake");
+
+  const response = await fetch("/api/extract-job", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ businessId: args.businessId, text: args.text, images: args.images.slice(0, 3) }),
+  });
+  const body = await response.json().catch(() => ({})) as { result?: JobIntakeSuggestion; error?: string };
+  if (!response.ok || !body.result) throw new Error(body.error || "AI extraction failed");
+  return body.result;
 }
 
 export async function listQuotes(businessId: string): Promise<QuoteSummary[]> {

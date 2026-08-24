@@ -2,7 +2,7 @@ name: QuickQuote verification
 
 on:
   push:
-    branches: [main, frontend-v1]
+    branches: [main, frontend-v1, final-ui-v1]
   pull_request:
     branches: [main]
 

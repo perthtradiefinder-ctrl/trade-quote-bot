@@ -6,6 +6,7 @@ import { CustomerDetailPage } from "./pages/CustomerDetailPage";
 import { CustomerFormPage } from "./pages/CustomerFormPage";
 import { CustomersPage } from "./pages/CustomersPage";
 import { DashboardPage } from "./pages/DashboardPage";
+import { DescribeJobPage } from "./pages/DescribeJobPage";
 import { JobDetailPage } from "./pages/JobDetailPage";
 import { JobFormPage } from "./pages/JobFormPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -13,6 +14,7 @@ import { NewQuotePage } from "./pages/NewQuotePage";
 import { PriceBookItemFormPage } from "./pages/PriceBookItemFormPage";
 import { PriceBookPage } from "./pages/PriceBookPage";
 import { QuoteDetailPage } from "./pages/QuoteDetailPage";
+import { QuotesPage } from "./pages/QuotesPage";
 import { SettingsPage } from "./pages/SettingsPage";
 
 function ProtectedRoute() {
@@ -36,6 +38,8 @@ export function App() {
           <Route path="customers/:customerId/jobs/new" element={<JobFormPage />} />
           <Route path="jobs/:jobId" element={<JobDetailPage />} />
           <Route path="jobs/:jobId/edit" element={<JobFormPage />} />
+          <Route path="quotes" element={<QuotesPage />} />
+          <Route path="quotes/describe" element={<DescribeJobPage />} />
           <Route path="quotes/new" element={<NewQuotePage />} />
           <Route path="quotes/:quoteId" element={<QuoteDetailPage />} />
           <Route path="price-book" element={<PriceBookPage />} />
