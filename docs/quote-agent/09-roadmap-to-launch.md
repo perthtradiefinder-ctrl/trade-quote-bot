@@ -58,7 +58,7 @@ Stages 1 through 7 are complete:
 
 ## Stage 8: product and workflow lock
 
-**Status:** Built and tested on the Stage 8 branch; awaiting Norm's approval gate. See [the product and workflow lock](10-stage-8-product-workflow-lock.md), [the release checklist](11-v1-release-acceptance-checklist.md), [the clickable 375-pixel wireframes](stage-8/mobile-wireframes.html) and [the wireframe review board](stage-8/mobile-wireframe-board.svg).
+**Status:** Complete, tested and approved by Norm on 24 August 2026. Online customer acceptance is enabled for V1. See [the product and workflow lock](10-stage-8-product-workflow-lock.md), [the release checklist](11-v1-release-acceptance-checklist.md), [the clickable 375-pixel wireframes](stage-8/mobile-wireframes.html) and [the wireframe review board](stage-8/mobile-wireframe-board.svg).
 
 ### Build
 
