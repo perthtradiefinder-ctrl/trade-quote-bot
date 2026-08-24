@@ -24,11 +24,11 @@ This is the sign-off list for the first production release of QuickQuote — Pav
 
 ## Authentication and tenant access
 
-- [ ] `REL-020` Signed-out and expired sessions cannot access business data.
-- [ ] `REL-021` Active owners, admins and estimators receive only the permissions in the security contract.
-- [ ] `REL-022` Changing a business ID in a URL, form or request body cannot cross tenants.
-- [ ] `REL-023` Multi-business users can deliberately select an active membership and see the current business clearly.
-- [ ] `REL-024` Every privileged server action verifies the signed-in user and business role.
+- [x] `REL-020` Signed-out and expired sessions cannot access business data.
+- [x] `REL-021` Active owners, admins and estimators receive only the permissions in the security contract.
+- [x] `REL-022` Changing a business ID in a URL, form or request body cannot cross tenants.
+- [x] `REL-023` Multi-business users can deliberately select an active membership and see the current business clearly.
+- [x] `REL-024` Every privileged server action verifies the signed-in user and business role.
 - [ ] `REL-025` The Supabase service-role key is absent from browser bundles, source maps and logs.
 
 ## Business settings and approved rates
