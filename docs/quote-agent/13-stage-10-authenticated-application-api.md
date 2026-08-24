@@ -4,7 +4,7 @@
 
 QuickQuote now has authenticated, channel-neutral write boundaries for customers, jobs and immutable quote versions. Every write derives the caller from `auth.uid()`, rechecks the active business role inside PostgreSQL and uses an idempotency key to make repeated phone taps safe.
 
-Status: **built, migrated and tested; awaiting Norm's Stage 10 approval**.
+Status: **approved by Norm on 24 August 2026**.
 
 ## API contract
 
@@ -74,6 +74,6 @@ Public responses contain only a request ID and a bounded code: `INVALID_REQUEST`
 - The Supabase security advisor no longer reports an RLS-without-policy notice for the idempotency ledger. It does identify the authenticated write RPCs as `SECURITY DEFINER`; this is intentional for the narrow transactional API, and every such function pins an empty search path, derives `auth.uid()` and checks the tenant role before touching data. The complete function review remains a Stage 20 gate.
 - Performance advisor notices are limited to unused indexes in this pre-traffic project; no Stage 10 index is being removed before realistic query statistics exist.
 
-## Approval gate
+## Approval record
 
-Stage 11 must not begin until Norm reviews and approves this Stage 10 authenticated application API. Stage 11 will add the mobile React application shell; no Stage 11 frontend work is included here.
+Norm approved Stage 10 on 24 August 2026 after reviewing the authenticated application API and test evidence. Stage 11 remains a separate build stage and will add the mobile React application shell when Norm authorizes work to proceed.
