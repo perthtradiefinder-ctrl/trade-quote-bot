@@ -1,15 +1,15 @@
-import { BookOpen, FileText, Home, LogOut, Plus, Settings, Users } from "lucide-react";
+import { FileText, Home, LogOut, Menu, Plus, ReceiptText, Users } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { LoadingBlock, QuickQuoteMark } from "../components/ui";
 import { useAuth } from "../features/auth/AuthProvider";
 import { useBusiness } from "../features/business/BusinessProvider";
-import { LoadingBlock } from "../components/ui";
 
 const navItems = [
   { to: "/", label: "Home", icon: Home, end: true },
+  { to: "/quotes", label: "Quotes", icon: ReceiptText },
+  { to: "/quotes/new", label: "Create", icon: Plus, create: true },
   { to: "/customers", label: "Customers", icon: Users },
-  { to: "/quotes/new", label: "New Quote", icon: Plus },
-  { to: "/price-book", label: "Price Book", icon: BookOpen },
-  { to: "/settings", label: "Settings", icon: Settings },
+  { to: "/settings", label: "More", icon: Menu },
 ];
 
 export function AppShell() {
@@ -18,26 +18,29 @@ export function AppShell() {
   const navigate = useNavigate();
 
   if (loading) return <LoadingBlock label="Loading business…" />;
-  if (error) return <div className="p-6 text-sm text-red-700">{error}</div>;
+  if (error) return <div className="min-h-screen bg-[#0b1016] p-6 text-sm text-red-300">{error}</div>;
   if (!business) {
     return (
-      <div className="mx-auto max-w-md px-5 py-16 text-center">
-        <h1 className="text-xl font-semibold">No active QuickQuote business</h1>
-        <p className="mt-2 text-sm leading-6 text-slate-500">Your signed-in account does not currently have an active business membership.</p>
-        <button className="mt-5 rounded-xl bg-slate-950 px-4 py-3 text-sm font-semibold text-white" onClick={() => void signOut()}>Sign out</button>
+      <div className="min-h-screen bg-[#0b1016] px-5 py-16 text-center text-white">
+        <div className="mx-auto flex max-w-sm flex-col items-center">
+          <QuickQuoteMark size={54} />
+          <h1 className="mt-5 text-2xl font-extrabold tracking-[-0.035em]">No active QuickQuote business</h1>
+          <p className="mt-2 text-sm leading-6 text-slate-400">Your signed-in account does not currently have an active business membership.</p>
+          <button className="mt-6 min-h-12 rounded-xl bg-[#ff9200] px-5 text-sm font-extrabold text-[#0b1016]" onClick={() => void signOut()}>Sign out</button>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-950">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6 lg:px-8">
-          <button onClick={() => navigate("/")} className="flex min-w-0 items-center gap-3 text-left" aria-label="QuickQuote dashboard">
-            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-slate-950 text-white"><FileText size={18} /></div>
-            <div className="min-w-0">
-              <div className="truncate text-sm font-bold tracking-tight">QuickQuote</div>
-              <div className="truncate text-xs text-slate-500">Paving &amp; Hardscapes</div>
+    <div className="min-h-screen bg-[#f3f4f6] text-[#0b1016]">
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0b1016]/98 text-white backdrop-blur">
+        <div className="mx-auto flex h-[74px] max-w-7xl items-center gap-3 px-4 sm:px-6 lg:px-8">
+          <button onClick={() => navigate("/")} className="flex min-w-0 items-center gap-2.5 text-left" aria-label="QuickQuote dashboard">
+            <QuickQuoteMark size={37} />
+            <div className="min-w-0 leading-none">
+              <div className="truncate text-[15px] font-black tracking-[-0.03em]">QUICK<span className="text-[#ff9200]">QUOTE</span></div>
+              <div className="mt-1 truncate text-[9px] font-bold uppercase tracking-[0.16em] text-slate-400">Paving &amp; Hardscapes</div>
             </div>
           </button>
 
@@ -45,36 +48,41 @@ export function AppShell() {
             {memberships.length > 1 ? (
               <select
                 aria-label="Active business"
-                className="max-w-40 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs"
+                className="max-w-40 rounded-lg border border-white/15 bg-[#151c24] px-2 py-2 text-xs text-white outline-none focus:border-[#ff9200]"
                 value={business.businessId}
                 onChange={(event) => selectBusiness(event.target.value)}
               >
                 {memberships.map((item) => <option key={item.businessId} value={item.businessId}>{item.displayName}</option>)}
               </select>
-            ) : <span className="hidden max-w-52 truncate text-xs font-medium text-slate-600 sm:block">{business.displayName}</span>}
-            <button onClick={() => void signOut()} className="grid h-10 w-10 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900" aria-label="Sign out"><LogOut size={18} /></button>
+            ) : null}
+            <button onClick={() => void signOut()} className="grid h-11 w-11 place-items-center rounded-xl text-slate-400 transition hover:bg-white/10 hover:text-white" aria-label="Sign out"><LogOut size={20} /></button>
           </div>
         </div>
       </header>
 
       <div className="lg:grid lg:grid-cols-[220px_1fr]">
-        <aside className="hidden min-h-[calc(100vh-4rem)] border-r border-slate-200 bg-white p-4 lg:block">
-          <nav className="space-y-1">
-            {navItems.map(({ to, label, icon: Icon, end }) => (
-              <NavLink key={to} to={to} end={end} className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium ${isActive ? "bg-slate-950 text-white" : "text-slate-600 hover:bg-slate-100"}`}>
-                <Icon size={18} />{label}
+        <aside className="hidden min-h-[calc(100vh-74px)] border-r border-white/8 bg-[#0b1016] p-4 lg:block">
+          <nav className="space-y-1.5">
+            {navItems.map(({ to, label, icon: Icon, end, create }) => (
+              <NavLink key={to} to={to} end={end} className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold transition ${create ? "mt-3 bg-[#ff9200] text-[#0b1016] hover:bg-[#f58a00]" : isActive ? "bg-white/10 text-[#ff9200]" : "text-slate-400 hover:bg-white/6 hover:text-white"}`}>
+                <Icon size={19} strokeWidth={2.1} />{label}
               </NavLink>
             ))}
           </nav>
+          <button onClick={() => navigate("/price-book")} className="mt-8 flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-slate-400 transition hover:bg-white/6 hover:text-white">
+            <FileText size={19} /> Price Book
+          </button>
         </aside>
-        <Outlet />
+        <div className="min-w-0"><Outlet /></div>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-slate-200 bg-white px-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] pt-1.5 lg:hidden">
-        {navItems.map(({ to, label, icon: Icon, end }) => (
-          <NavLink key={to} to={to} end={end} className={({ isActive }) => `flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-medium ${isActive ? "text-slate-950" : "text-slate-400"}`}>
-            <Icon size={20} strokeWidth={2.1} />
-            <span>{label}</span>
+      <nav className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 border-t border-white/10 bg-[#0b1016]/98 px-2 pb-[max(0.45rem,env(safe-area-inset-bottom))] pt-1.5 text-white backdrop-blur lg:hidden">
+        {navItems.map(({ to, label, icon: Icon, end, create }) => (
+          <NavLink key={to} to={to} end={end} className={({ isActive }) => `relative flex min-h-[58px] flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold transition ${create ? "text-[#0b1016]" : isActive ? "text-[#ff9200]" : "text-slate-400"}`}>
+            {create ? (
+              <span className="grid h-11 w-11 -translate-y-2 place-items-center rounded-full bg-[#ff9200] shadow-[0_8px_24px_rgba(255,146,0,0.38)]"><Icon size={25} strokeWidth={2.4} /></span>
+            ) : <Icon size={20} strokeWidth={2.05} />}
+            <span className={create ? "-mt-2 text-slate-300" : ""}>{label}</span>
           </NavLink>
         ))}
       </nav>
