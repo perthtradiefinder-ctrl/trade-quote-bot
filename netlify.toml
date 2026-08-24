@@ -1,5 +1,11 @@
 [build]
-  functions = "netlify/functions"
+  # QuickQuote V1 no longer deploys the legacy Telegram webhook.
+  # Point Netlify at the channel-neutral functions directory. Add the
+  # frontend build command/publish directory only when the React app exists.
+  functions = "netlify/quickquote-functions"
+
+[build.environment]
+  NODE_VERSION = "24"
 
 [functions]
   node_bundler = "esbuild"
