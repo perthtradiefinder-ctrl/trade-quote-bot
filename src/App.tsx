@@ -10,6 +10,7 @@ import { JobDetailPage } from "./pages/JobDetailPage";
 import { JobFormPage } from "./pages/JobFormPage";
 import { LoginPage } from "./pages/LoginPage";
 import { NewQuotePage } from "./pages/NewQuotePage";
+import { PriceBookItemFormPage } from "./pages/PriceBookItemFormPage";
 import { PriceBookPage } from "./pages/PriceBookPage";
 import { QuoteDetailPage } from "./pages/QuoteDetailPage";
 import { SettingsPage } from "./pages/SettingsPage";
@@ -38,6 +39,8 @@ export function App() {
           <Route path="quotes/new" element={<NewQuotePage />} />
           <Route path="quotes/:quoteId" element={<QuoteDetailPage />} />
           <Route path="price-book" element={<PriceBookPage />} />
+          <Route path="price-book/new" element={<PriceBookItemFormPage />} />
+          <Route path="price-book/:itemId/edit" element={<PriceBookItemFormPage />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>
       </Route>
