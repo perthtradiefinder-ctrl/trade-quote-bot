@@ -5,7 +5,7 @@ const files = await Promise.all([
   readFile("src/lib/supabase.ts", "utf8"),
   readFile("src/features/auth/AuthProvider.tsx", "utf8"),
   readFile("src/features/business/BusinessProvider.tsx", "utf8"),
-  readFile("src/pages/QuoteWizardPage.tsx", "utf8"),
+  readFile("src/pages/NewQuotePage.tsx", "utf8"),
   readFile("src/pages/QuoteDetailPage.tsx", "utf8"),
   readFile("src/lib/data.ts", "utf8"),
   readFile("netlify/quickquote-functions/calculate-quote.mts", "utf8"),
@@ -29,22 +29,28 @@ for (const phrase of [
   "roadbaseCompactionFactorBasisPoints",
   "roadbaseLooseDensityTonnesPerM3",
   "beddingCompactionFactorBasisPoints",
-  "Confirmed base quantities",
+  "I confirm these site quantities",
   "Price-book waste is applied later",
+  "pricing-v2",
   "Gross margin",
   "Default markup",
 ]) {
   if (!wizard.includes(phrase)) throw new Error(`Quote wizard safety contract missing: ${phrase}`);
 }
 
-if (!data.includes('api_upsert_customer') || !data.includes('api_upsert_job') || !data.includes('api_create_quote_version_v2')) {
+if (!wizard.includes("setQuantitiesConfirmed(false)")) throw new Error("Changing measurements must invalidate quantity confirmation");
+if (!wizard.includes("quantitiesConfirmed: true") && !data.includes("quantitiesConfirmed: true")) {
+  throw new Error("Quote persistence must assert confirmed quantities");
+}
+if (!data.includes("api_upsert_customer") || !data.includes("api_upsert_job") || !data.includes("api_create_quote_version_v2")) {
   throw new Error("Frontend writes must use the secured Supabase RPCs");
 }
+if (!data.includes('/api/calculate-quote')) throw new Error("Browser pricing must use the deterministic server endpoint");
 if (!pricingFunction.includes('from "../../lib/pricing.ts"') || !pricingFunction.includes("calculateQuote")) {
   throw new Error("Netlify pricing endpoint must use the canonical deterministic engine");
 }
-if (!netlify.includes('functions = "netlify/quickquote-functions"') || !netlify.includes('publish = "dist"')) {
-  throw new Error("Netlify must deploy the QuickQuote frontend and channel-neutral functions");
+if (!netlify.includes('functions = "netlify/quickquote-functions"') || !netlify.includes('publish = "dist"') || !netlify.includes('command = "npm run build"')) {
+  throw new Error("Netlify must deploy the QuickQuote build and channel-neutral functions");
 }
 if (/telegram-webhook/.test(netlify)) throw new Error("Legacy Telegram function must not be deployed");
 
@@ -53,7 +59,16 @@ for (const privateField of ["gross_profit", "grossProfit", "total_cost", "totalC
   if (customerPreview.includes(privateField)) throw new Error(`Customer preview exposes internal field: ${privateField}`);
 }
 
-for (const route of ["customers", "quotes/new", "quotes/:quoteId", "price-book", "settings"]) {
+for (const route of [
+  "customers",
+  "customers/:customerId",
+  "customers/:customerId/jobs/new",
+  "jobs/:jobId",
+  "quotes/new",
+  "quotes/:quoteId",
+  "price-book",
+  "settings",
+]) {
   if (!app.includes(route)) throw new Error(`QuickQuote route missing: ${route}`);
 }
 
