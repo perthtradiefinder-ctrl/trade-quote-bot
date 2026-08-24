@@ -128,10 +128,10 @@ for (const name of [
 check(!/SERVICE_ROLE\s*=/.test(source.env), ".env.example must not invite a service-role secret");
 
 for (const phrase of [
-  "Status: **built and tested; awaiting Norm's Stage 9 approval**",
+  "Status: **approved by Norm on 24 August 2026**",
   "auth.getUser(accessToken)",
   "security invoker",
-  "Stage 10 must not begin",
+  "Norm approved Stage 9 on 24 August 2026",
   "The focused TypeScript suite passes 15/15",
   "zero known production vulnerabilities",
 ]) {
