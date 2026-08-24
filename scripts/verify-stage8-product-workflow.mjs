@@ -30,7 +30,7 @@ function occurrences(text, fragment) {
 
 check(workflow.schemaVersion === 1, "workflow schema version must be 1");
 check(workflow.stage === 8, "workflow stage must be 8");
-check(workflow.status === "awaiting_norm_approval", "Stage 8 must stop at Norm's approval gate");
+check(workflow.status === "approved", "Stage 8 must record Norm's completed approval gate");
 check(workflow.release.channel === "mobile_web", "release channel must be mobile web");
 check(workflow.release.minimumSupportedWidthCssPx === 375, "minimum supported width must be 375 CSS pixels");
 check(workflow.release.nativeApp === false, "V1 must not be a native app");
@@ -66,7 +66,9 @@ check(decisionById.get("product_name")?.status === "approved", "QuickQuote produ
 check(decisionById.get("product_name")?.approvedBy === "Norm", "QuickQuote approval must be attributed to Norm");
 check(decisionById.get("logo")?.status === "approved_temporary", "temporary QuickQuote text logo must be approved");
 check(decisionById.get("logo")?.approvedBy === "Norm", "temporary logo approval must be attributed to Norm");
-check(decisionById.get("online_customer_acceptance")?.status === "pending_approval", "online acceptance must remain pending");
+check(decisionById.get("online_customer_acceptance")?.status === "approved", "online acceptance must be approved");
+check(decisionById.get("online_customer_acceptance")?.approvedBy === "Norm", "online acceptance approval must be attributed to Norm");
+check(decisionById.get("online_customer_acceptance")?.approvedOn === "2026-08-24", "online acceptance approval date must be recorded");
 check(decisionById.get("online_customer_acceptance")?.recommendation === "enabled", "online acceptance must be the recommended V1 choice");
 
 check(sameMembers(workflow.statusModel.persistedQuoteStatuses, ["draft", "sent", "accepted", "declined", "void"]), "persisted quote statuses must match the Stage 7 domain");
@@ -168,7 +170,7 @@ for (const phrase of [
   "Editing a calculated version creates a new draft version",
   "QuickQuote — Paving & Hardscapes",
   "Professional quotes built on site.",
-  "Stage 9 must not start",
+  "Stage 9 may now begin",
 ]) {
   check(specification.includes(phrase), `Stage 8 specification is missing: ${phrase}`);
 }
@@ -176,8 +178,7 @@ for (const phrase of [
 for (const id of ["REL-001", "REL-009", "REL-050", "REL-070", "REL-100", "REL-108", "OPT-003"]) {
   check(checklist.includes(id), `release checklist is missing ${id}`);
 }
-for (const id of ["REL-007", "REL-008"]) check(checklist.includes(`- [x] \`${id}\``), `${id} must record Norm's approval`);
-check(checklist.includes("- [ ] `REL-009`"), "REL-009 must remain unchecked until Norm decides online acceptance");
+for (const id of ["REL-007", "REL-008", "REL-009"]) check(checklist.includes(`- [x] \`${id}\``), `${id} must record Norm's approval`);
 
 check(/role="img"/.test(logo), "temporary logo must expose an image role");
 check(/QUICKQUOTE/.test(logo), "temporary logo must contain the approved product name");
