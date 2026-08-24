@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 export const PRICING_ENGINE_VERSION = "pricing-v1" as const;
-export const QUANTITY_SCALE = 1_000_000n;
+export const QUANTITY_SCALE = 100_000n;
 const BASIS_POINT_SCALE = 10_000n;
 const MAX_LINE_COUNT = 500;
 const MAX_QUANTITY_MICROUNITS = 1_000_000_000n * QUANTITY_SCALE;
@@ -117,14 +117,14 @@ function toSafeNumber(value: bigint, name: string): number {
 
 function parseQuantity(value: string): { normalized: string; microunits: bigint } {
   const clean = value.trim();
-  const match = /^(0|[1-9][0-9]*)(?:[.]([0-9]{1,6}))?$/.exec(clean);
+  const match = /^(0|[1-9][0-9]*)(?:[.]([0-9]{1,5}))?$/.exec(clean);
   if (!match) {
-    throw new TypeError("quantity must be a non-negative decimal string with at most six decimal places");
+    throw new TypeError("quantity must be a non-negative decimal string with at most five decimal places");
   }
 
   const whole = match[1];
   const fraction = match[2] ?? "";
-  const microunits = BigInt(whole) * QUANTITY_SCALE + BigInt(fraction.padEnd(6, "0") || "0");
+  const microunits = BigInt(whole) * QUANTITY_SCALE + BigInt(fraction.padEnd(5, "0") || "0");
   if (microunits <= 0n || microunits > MAX_QUANTITY_MICROUNITS) {
     throw new RangeError("quantity must be greater than zero and no more than 1,000,000,000 units");
   }

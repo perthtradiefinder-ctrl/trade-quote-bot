@@ -13,7 +13,7 @@ const [engine, tests, migration, databaseTest, settingsMigration, settingsTest, 
 
 const engineChecks = [
   ['engine is explicitly versioned', /PRICING_ENGINE_VERSION = "pricing-v1"/i],
-  ['quantity scale is integer millionths', /QUANTITY_SCALE = 1_000_000n/i],
+  ['quantity scale is integer hundred-thousandths', /QUANTITY_SCALE = 100_000n/i],
   ['basis points are integer scaled', /BASIS_POINT_SCALE = 10_000n/i],
   ['half-up rounding helper exists', /function divideRoundHalfUp/i],
   ['quantity input must be a string', /quantity: string;/i],
@@ -98,7 +98,7 @@ if (/quantity \* rate\.rateExGst/.test(webhook) || /subtotalExGst \* 0\.1/.test(
   throw new Error('Telegram quote path still contains legacy floating-point pricing formulas.');
 }
 
-for (const phrase of ['AI does not calculate', 'integer millionths', '30% markup', 'fixed-sell', 'SHA-256']) {
+for (const phrase of ['AI does not calculate', 'integer hundred-thousandths', '30% markup', 'fixed-sell', 'SHA-256']) {
   if (!specification.includes(phrase)) throw new Error(`Stage 6 specification is missing: ${phrase}`);
 }
 
