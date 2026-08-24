@@ -1,4 +1,6 @@
+import { Pencil, Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { Card, EmptyState, ErrorBanner, LoadingBlock, Page, PageHeader } from "../components/ui";
 import { useBusiness } from "../features/business/BusinessProvider";
 import { formatCents, listPriceBookItems } from "../lib/data";
@@ -28,10 +30,14 @@ export function PriceBookPage() {
 
   return (
     <Page>
-      <PageHeader title="Price Book" description="Private approved pricing for the active business." />
+      <PageHeader
+        title="Price Book"
+        description="Private approved pricing for the active business. Every edit creates a new historical version."
+        action={<Link to="/price-book/new" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-slate-950 px-4 text-sm font-semibold text-white"><Plus size={17} /> Add</Link>}
+      />
       {error ? <ErrorBanner message={error} /> : null}
       {loading ? <LoadingBlock /> : items.length === 0 ? (
-        <EmptyState title="Price book is empty" body="Add approved materials, labour, equipment and disposal rates before producing customer quotes." />
+        <div className="space-y-3"><EmptyState title="Price book is empty" body="Add approved materials, labour, equipment and disposal rates before producing customer quotes." /><Link to="/price-book/new" className="block rounded-xl bg-slate-950 px-4 py-3 text-center text-sm font-semibold text-white">Add first price-book item</Link></div>
       ) : (
         <div className="space-y-6">
           {groups.map(([type, group]) => (
@@ -44,12 +50,13 @@ export function PriceBookPage() {
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <div className="truncate text-sm font-semibold text-slate-950">{item.item_name}</div>
-                          <div className="mt-1 text-xs text-slate-500">{item.item_code} · {item.unit_code} · v{item.current_version}</div>
+                          <div className="mt-1 text-xs text-slate-500">{item.item_code} · {item.unit_code} · version {item.current_version}</div>
+                          <div className="mt-1 text-xs text-slate-400">{item.supplier_name ?? "Manual rate"}</div>
                         </div>
-                        <div className="text-right text-xs text-slate-500">{item.supplier_name ?? "Manual"}</div>
+                        <Link aria-label={`Edit ${item.item_name}`} to={`/price-book/${item.id}/edit`} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50"><Pencil size={16} /></Link>
                       </div>
                       <div className="mt-4 grid grid-cols-3 gap-2 border-t border-slate-100 pt-3 text-xs">
-                        <div><div className="text-slate-400">Cost</div><div className="mt-1 font-semibold text-slate-800">{formatCents(item.unit_cost_cents_ex_gst)}</div></div>
+                        <div><div className="text-slate-400">Cost ex GST</div><div className="mt-1 font-semibold text-slate-800">{formatCents(item.unit_cost_cents_ex_gst)}</div></div>
                         <div><div className="text-slate-400">Pricing</div><div className="mt-1 font-semibold text-slate-800">{item.unit_sell_cents_ex_gst === null ? "Cost + markup" : formatCents(item.unit_sell_cents_ex_gst)}</div></div>
                         <div><div className="text-slate-400">Waste</div><div className="mt-1 font-semibold text-slate-800">{item.default_waste_basis_points / 100}%</div></div>
                       </div>
