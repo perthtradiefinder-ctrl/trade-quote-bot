@@ -4,7 +4,7 @@
 
 QuickQuote now has a framework-neutral authentication and tenant-access boundary ready for the React shell in Stage 11. Supabase Auth provides passwordless email sign-in. PostgreSQL RLS and the signed-in user's active memberships remain authoritative for business access.
 
-Status: **built and tested; awaiting Norm's Stage 9 approval**.
+Status: **approved by Norm on 24 August 2026**.
 
 ## Locked choices
 
@@ -81,4 +81,4 @@ Evidence required:
 
 ## Approval gate
 
-Stage 10 must not begin until Norm reviews and approves this Stage 9 authentication boundary. Stage 10 will add authenticated customer, job and quote write RPCs; those writes are intentionally absent here.
+Norm approved Stage 9 on 24 August 2026. Stage 10 was then authorized to add authenticated customer, job and quote write RPCs without changing the approved authentication architecture.
