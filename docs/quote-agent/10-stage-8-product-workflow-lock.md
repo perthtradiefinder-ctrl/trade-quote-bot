@@ -6,7 +6,7 @@ Stage 8 defines the launch product and its two complete human workflows. It adds
 
 The release is a **mobile web application** that must work at 375 CSS pixels wide. Telegram is not a release channel, navigation item, fallback or dependency. The existing Telegram function is legacy code only and must not be connected to the new web workflow.
 
-Status: **built and tested; brand approved; awaiting Norm's online-acceptance decision**.
+Status: **completed, tested and approved by Norm on 24 August 2026**.
 
 ## Brand decision
 
@@ -18,7 +18,7 @@ Norm approved the following business-facing brand copy on 24 August 2026. The vi
 | Brand asset | Temporary text logo: **QUICKQUOTE**, descriptor **Paving & Hardscapes** | It locks the approved copy without pulling final visual design forward. |
 | Tagline | **Professional quotes built on site.** | It states the practical benefit in plain language. |
 
-One Stage 8 decision remains pending:
+Norm approved the final Stage 8 decision on 24 August 2026:
 
 | Decision | Recommended release choice | Reason |
 | --- | --- | --- |
@@ -116,7 +116,7 @@ The verifier checks:
 
 - mobile-web release and 375-pixel contract;
 - no Telegram dependency;
-- all three Norm decisions are explicit and still pending approval;
+- all three Norm decisions are explicit and approved;
 - every screen has a real action and every action belongs to a declared screen;
 - all next-screen links resolve;
 - owner, acceptance, question/decline and follow-up paths are complete;
@@ -129,6 +129,4 @@ The verifier checks:
 
 The QuickQuote name, Paving & Hardscapes descriptor, temporary text logo and **Professional quotes built on site.** tagline are locked.
 
-Stage 9 must not start until Norm approves or rejects **online customer acceptance in V1**.
-
-Approval completes Stage 8. It does not authorize Stage 9 unless Norm separately says to proceed.
+Norm approved **online customer acceptance in V1** and separately instructed the build to proceed on 24 August 2026. Stage 8 is complete. Stage 9 may now begin without changing the locked workflow.
