@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "stage": 8,
-  "status": "awaiting_norm_approval",
+  "status": "approved",
   "release": {
     "channel": "mobile_web",
     "minimumSupportedWidthCssPx": 375,
@@ -78,7 +78,9 @@
       "owner": "Norm",
       "recommendation": "enabled",
       "reason": "It completes the promised send-to-accept workflow and produces immutable acceptance evidence.",
-      "status": "pending_approval"
+      "status": "approved",
+      "approvedBy": "Norm",
+      "approvedOn": "2026-08-24"
     }
   ],
   "statusModel": {
