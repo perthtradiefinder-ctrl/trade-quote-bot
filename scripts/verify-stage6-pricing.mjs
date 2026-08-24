@@ -12,7 +12,7 @@ const [engine, tests, migration, databaseTest, settingsMigration, settingsTest, 
 ]);
 
 const engineChecks = [
-  ['engine is explicitly versioned', /PRICING_ENGINE_VERSION = "pricing-v1"/i],
+  ['engine is explicitly versioned', /PRICING_ENGINE_VERSION = "pricing-v2"/i],
   ['quantity scale is integer hundred-thousandths', /QUANTITY_SCALE = 100_000n/i],
   ['basis points are integer scaled', /BASIS_POINT_SCALE = 10_000n/i],
   ['half-up rounding helper exists', /function divideRoundHalfUp/i],
