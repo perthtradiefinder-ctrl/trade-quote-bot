@@ -102,7 +102,7 @@ Stages 1 through 7 are complete:
 
 ## Stage 10: authenticated application API
 
-**Status:** Built, migrated and tested on the Stage 10 branch; awaiting Norm's approval gate. See [the Stage 10 authenticated application API runbook](13-stage-10-authenticated-application-api.md).
+**Status:** Approved by Norm on 24 August 2026. See [the Stage 10 authenticated application API runbook](13-stage-10-authenticated-application-api.md).
 
 ### Build
 
