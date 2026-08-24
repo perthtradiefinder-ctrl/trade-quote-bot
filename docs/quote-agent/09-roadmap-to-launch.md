@@ -83,7 +83,7 @@ Stages 1 through 7 are complete:
 
 ## Stage 9: authentication and business access
 
-**Status:** Built, migrated and tested on the Stage 9 branch; awaiting Norm's approval gate. See [the Stage 9 authentication and business-access runbook](12-stage-9-auth-business-access.md).
+**Status:** Approved by Norm on 24 August 2026. See [the Stage 9 authentication and business-access runbook](12-stage-9-auth-business-access.md).
 
 ### Build
 
@@ -101,6 +101,8 @@ Stages 1 through 7 are complete:
 - Expired sessions return to login cleanly.
 
 ## Stage 10: authenticated application API
+
+**Status:** Built, migrated and tested on the Stage 10 branch; awaiting Norm's approval gate. See [the Stage 10 authenticated application API runbook](13-stage-10-authenticated-application-api.md).
 
 ### Build
 
