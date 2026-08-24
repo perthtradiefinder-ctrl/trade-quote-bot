@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import {
   PRICING_ENGINE_VERSION,
   audDollarsToCents,
@@ -41,6 +42,19 @@ function quote(overrides: Partial<PricingInput> = {}): PricingInput {
     ...overrides,
   };
 }
+
+test("pins pricing-v2 to the matching Supabase compatibility migration", async () => {
+  assert.equal(PRICING_ENGINE_VERSION, "pricing-v2");
+  const migration = await readFile(
+    new URL("../supabase/migrations/20260824140758_pricing_v2_quantity_scale_compatibility.sql", import.meta.url),
+    "utf8"
+  );
+  assert.match(migration, /calculation_version = 'pricing-v1'/);
+  assert.match(migration, /quantity_scale := 1000000;/);
+  assert.match(migration, /calculation_version = 'pricing-v2'/);
+  assert.match(migration, /quantity_scale := 100000;/);
+  assert.match(migration, /'calculationVersion', calculation_version/);
+});
 
 test("parses quantities into exact hundred-thousandths", () => {
   assert.equal(decimalQuantityToMicrounits("12.34567"), 1_234_567n);
