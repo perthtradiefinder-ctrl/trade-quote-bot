@@ -1,3 +1,4 @@
+import { LockKeyhole } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Button, Card, ErrorBanner, LoadingBlock, Page, PageHeader, Status } from "../components/ui";
@@ -33,6 +34,13 @@ export function QuoteDetailPage() {
         description={`${detail.customer.display_name} · ${detail.job.label} · version ${detail.version.version_number}`}
         action={<Status value={detail.quote.status} />}
       />
+
+      {detail.quote.status === "accepted" ? (
+        <div className="mb-4 flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+          <LockKeyhole size={18} className="mt-0.5 shrink-0" />
+          <div><strong className="block">Accepted version locked</strong><span className="mt-1 block text-xs leading-5 text-emerald-800">QuickQuote will not silently modify or replace this accepted customer quote.</span></div>
+        </div>
+      ) : null}
 
       <div className="mb-4 grid grid-cols-2 rounded-xl bg-slate-200 p-1">
         <button className={`min-h-10 rounded-lg text-sm font-semibold ${mode === "internal" ? "bg-white shadow-sm" : "text-slate-600"}`} onClick={() => setMode("internal")}>Internal</button>
@@ -102,8 +110,8 @@ function CustomerPreview({ detail, businessName }: { detail: QuoteDetail; busine
         {detail.version.valid_until ? <div>Valid until {detail.version.valid_until}</div> : null}
         {detail.version.payment_terms_snapshot ? <div>{detail.version.payment_terms_snapshot}</div> : null}
       </div>
-      <div className="grid grid-cols-3 gap-2"><Button variant="secondary">Question</Button><Button variant="secondary">Decline</Button><Button>Accept</Button></div>
-      <p className="text-center text-[11px] text-slate-400">Preview only. Public acceptance is handled by the secured token workflow.</p>
+      <div className="grid grid-cols-3 gap-2"><Button variant="secondary" disabled>Question</Button><Button variant="secondary" disabled>Decline</Button><Button disabled>Accept</Button></div>
+      <p className="text-center text-[11px] text-slate-400">Preview only. These actions activate on the secured customer link when the quote is sent.</p>
     </div>
   );
 }
