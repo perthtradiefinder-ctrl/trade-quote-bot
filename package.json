@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "npm run test:foundation && npm run test:database && npm run test:pricing && npm run test:quote-domain && npm run test:product-workflow && npm run test:auth-access",
+    "test": "npm run test:foundation && npm run test:database && npm run test:pricing && npm run test:quote-domain && npm run test:product-workflow && npm run test:auth-access && npm run test:application-api",
     "test:foundation": "node scripts/verify-foundation.mjs",
-    "test:database": "npm run test:database:stage2 && npm run test:database:stage3 && npm run test:database:stage4 && npm run test:database:stage5 && npm run test:database:stage6 && npm run test:database:stage7 && npm run test:database:stage9",
+    "test:database": "npm run test:database:stage2 && npm run test:database:stage3 && npm run test:database:stage4 && npm run test:database:stage5 && npm run test:database:stage6 && npm run test:database:stage7 && npm run test:database:stage9 && npm run test:database:stage10",
     "test:database:stage2": "node scripts/verify-stage2-database.mjs",
     "test:database:stage3": "node scripts/verify-stage3-security.mjs",
     "test:database:stage4": "node scripts/verify-stage4-business-profiles.mjs",
@@ -14,10 +14,12 @@
     "test:database:stage6": "node scripts/verify-stage6-pricing.mjs",
     "test:database:stage7": "node scripts/verify-stage7-quote-domain.mjs",
     "test:database:stage9": "node scripts/verify-stage9-auth-access.mjs",
+    "test:database:stage10": "node scripts/verify-stage10-application-api.mjs",
     "test:pricing": "node --test test/pricing.test.ts",
     "test:quote-domain": "node --test test/quote-repository.test.ts",
     "test:product-workflow": "node scripts/verify-stage8-product-workflow.mjs",
-    "test:auth-access": "node --test test/auth-access.test.ts"
+    "test:auth-access": "node --test test/auth-access.test.ts",
+    "test:application-api": "node --test test/application-api.test.ts"
   },
   "dependencies": {
     "@netlify/functions": "6.0.0",
