@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-export const PRICING_ENGINE_VERSION = "pricing-v1" as const;
+export const PRICING_ENGINE_VERSION = "pricing-v2" as const;
 export const QUANTITY_SCALE = 100_000n;
 const BASIS_POINT_SCALE = 10_000n;
 const MAX_LINE_COUNT = 500;
