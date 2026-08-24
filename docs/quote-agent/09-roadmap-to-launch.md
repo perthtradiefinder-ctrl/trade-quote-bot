@@ -83,6 +83,8 @@ Stages 1 through 7 are complete:
 
 ## Stage 9: authentication and business access
 
+**Status:** Built, migrated and tested on the Stage 9 branch; awaiting Norm's approval gate. See [the Stage 9 authentication and business-access runbook](12-stage-9-auth-business-access.md).
+
 ### Build
 
 - Add Supabase Auth with email one-time-code or magic-link login.
