@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Button, Card, ErrorBanner, Field, Input, LoadingBlock, Page, PageHeader, Select, Textarea } from "../components/ui";
+import { Button, Card, EmptyState, ErrorBanner, Field, Input, LoadingBlock, Page, PageHeader, Select, Textarea } from "../components/ui";
 import { useBusiness } from "../features/business/BusinessProvider";
 import { audStringToCents, basisPointsToPercentInput, centsToAudInput, getPriceBookItemForEdit, percentStringToBasisPoints, upsertPriceBookItem } from "../lib/price-book";
 
@@ -11,6 +11,7 @@ export function PriceBookItemFormPage() {
   const { itemId } = useParams();
   const navigate = useNavigate();
   const { business } = useBusiness();
+  const canManage = business?.role === "owner" || business?.role === "admin";
   const [itemCode, setItemCode] = useState("");
   const [itemName, setItemName] = useState("");
   const [description, setDescription] = useState("");
@@ -28,7 +29,7 @@ export function PriceBookItemFormPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!business || !itemId) return;
+    if (!business || !itemId || !canManage) return;
     setLoading(true);
     setError(null);
     void getPriceBookItemForEdit(business.businessId, itemId).then((item) => {
@@ -46,11 +47,11 @@ export function PriceBookItemFormPage() {
       setIsActive(item.is_active);
     }).catch((cause) => setError(cause instanceof Error ? cause.message : "Item failed to load"))
       .finally(() => setLoading(false));
-  }, [business?.businessId, itemId]);
+  }, [business?.businessId, itemId, canManage]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!business) return;
+    if (!business || !canManage) return;
     setSaving(true);
     setError(null);
     try {
@@ -78,6 +79,10 @@ export function PriceBookItemFormPage() {
     } finally {
       setSaving(false);
     }
+  }
+
+  if (!canManage) {
+    return <Page><PageHeader title="Price Book" description="Approved rates are manager-controlled." /><EmptyState title="Manager access required" body="Only a business owner or admin can add or change price-book items." /><Button className="mt-4 w-full" variant="secondary" onClick={() => navigate("/price-book", { replace: true })}>Back to price book</Button></Page>;
   }
 
   return (
