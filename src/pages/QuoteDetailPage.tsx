@@ -1,8 +1,9 @@
 import { LockKeyhole } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Button, Card, ErrorBanner, LoadingBlock, Page, PageHeader, Status } from "../components/ui";
 import { useBusiness } from "../features/business/BusinessProvider";
+import { groupCustomerPricingLines } from "../features/quotes/customer-scope";
 import { formatBasisPoints, formatCents } from "../lib/data";
 import { loadQuoteDetail, type QuoteDetail } from "../lib/quote-detail";
 
@@ -62,6 +63,7 @@ export function QuoteDetailPage() {
           </Card>
           <Card>
             <h2 className="text-sm font-semibold">Pricing lines</h2>
+            <p className="mt-1 text-xs leading-5 text-slate-500">Internal only. These approved material, labour, equipment and disposal components are not exposed as individual customer quote lines.</p>
             <div className="mt-3 divide-y divide-slate-100">
               {detail.lines.map((line) => (
                 <div key={line.line_number} className="flex items-center gap-3 py-3 text-sm">
@@ -80,8 +82,11 @@ export function QuoteDetailPage() {
 }
 
 function CustomerPreview({ detail, businessName }: { detail: QuoteDetail; businessName: string }) {
+  const customerGroups = useMemo(() => groupCustomerPricingLines(detail.lines), [detail.lines]);
+  const groupedTotal = customerGroups.reduce((sum, group) => sum + group.totalCentsIncGst, 0);
+
   return (
-    <div className="space-y-4 rounded-3xl bg-white p-5 shadow-sm sm:p-8">
+    <div className="space-y-5 rounded-3xl bg-white p-5 shadow-sm sm:p-8">
       <div className="border-b border-slate-200 pb-5">
         <div className="text-xl font-bold tracking-tight">{businessName}</div>
         <div className="mt-1 text-sm text-slate-500">Quote Q-{String(detail.quote.quote_number).padStart(4, "0")}</div>
@@ -90,22 +95,40 @@ function CustomerPreview({ detail, businessName }: { detail: QuoteDetail; busine
         <div><div className="text-xs font-medium uppercase tracking-wide text-slate-400">Prepared for</div><div className="mt-1 font-semibold">{detail.customer.display_name}</div><div className="text-slate-500">{detail.customer.email ?? detail.customer.phone ?? ""}</div></div>
         <div><div className="text-xs font-medium uppercase tracking-wide text-slate-400">Job</div><div className="mt-1 font-semibold">{detail.job.label}</div><div className="text-slate-500">{[detail.job.address_line_1, detail.job.suburb, detail.job.state, detail.job.postcode].filter(Boolean).join(", ")}</div></div>
       </div>
-      <Card className="border-0 bg-slate-50 shadow-none"><p className="text-sm leading-6 text-slate-700">{detail.version.customer_message}</p></Card>
-      <div className="divide-y divide-slate-100 border-y border-slate-200">
-        {detail.lines.map((line) => (
-          <div key={line.line_number} className="flex items-center gap-3 py-3 text-sm">
-            <div className="min-w-0 flex-1"><div className="font-medium">{line.item_name}</div><div className="text-xs text-slate-500">{line.quantity} {line.unit_code}</div></div>
-            <div className="font-semibold">{formatCents(line.line_total_cents_inc_gst)}</div>
-          </div>
-        ))}
+
+      <div>
+        <div className="text-xs font-medium uppercase tracking-wide text-slate-400">Scope of works</div>
+        <Card className="mt-2 border-0 bg-slate-50 shadow-none"><p className="text-sm leading-6 text-slate-700">{detail.version.customer_message}</p></Card>
       </div>
+
+      <div>
+        <div className="text-xs font-medium uppercase tracking-wide text-slate-400">Quoted works</div>
+        <div className="mt-2 divide-y divide-slate-100 border-y border-slate-200">
+          {customerGroups.map((group) => (
+            <div key={group.key} className="py-4 text-sm">
+              <div className="flex items-start gap-4">
+                <div className="min-w-0 flex-1">
+                  <div className="font-semibold text-slate-900">{group.title}</div>
+                  <div className="mt-1 text-xs leading-5 text-slate-500">{group.description}</div>
+                </div>
+                <div className="shrink-0 font-semibold">{formatCents(group.totalCentsIncGst)}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+        {groupedTotal !== detail.pricing.total_cents_inc_gst ? <div className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">Customer grouping total does not match the immutable quote total. Sending is blocked until this is resolved.</div> : null}
+      </div>
+
       <div className="ml-auto max-w-sm space-y-2 text-sm">
         <TotalRow label="Subtotal ex GST" value={formatCents(detail.pricing.subtotal_cents_ex_gst)} />
         <TotalRow label="GST" value={formatCents(detail.pricing.gst_cents)} />
         <TotalRow label="Total" value={formatCents(detail.pricing.total_cents_inc_gst)} strong />
         {detail.pricing.deposit_cents_inc_gst > 0 ? <TotalRow label="Deposit" value={formatCents(detail.pricing.deposit_cents_inc_gst)} /> : null}
       </div>
-      {detail.version.assumptions.length > 0 ? <div><h3 className="text-sm font-semibold">Assumptions</h3><ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-600">{detail.version.assumptions.map((item) => <li key={item}>{item}</li>)}</ul></div> : null}
+
+      {detail.version.assumptions.length > 0 ? <div><h3 className="text-sm font-semibold">Assumptions</h3><ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-slate-600">{detail.version.assumptions.map((item) => <li key={item}>{item}</li>)}</ul></div> : null}
+      {detail.version.exclusions.length > 0 ? <div><h3 className="text-sm font-semibold">Exclusions</h3><ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-slate-600">{detail.version.exclusions.map((item) => <li key={item}>{item}</li>)}</ul></div> : null}
+
       <div className="border-t border-slate-200 pt-4 text-xs leading-5 text-slate-500">
         {detail.version.valid_until ? <div>Valid until {detail.version.valid_until}</div> : null}
         {detail.version.payment_terms_snapshot ? <div>{detail.version.payment_terms_snapshot}</div> : null}
