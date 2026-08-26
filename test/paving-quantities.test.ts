@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculatePavingQuantities, type PavingQuantityInput } from "../lib/quantities/paving.ts";
+import { calculatePavingQuantities, calculateQuantityWithWasteBasisPoints, type PavingQuantityInput } from "../lib/quantities/paving.ts";
 import { calculateQuote } from "../lib/pricing.ts";
+import { inferExplicitWastePercent, inferPaverSupplyMethod, materialRequirementReady, percentToBasisPoints, shouldPriceMaterial } from "../src/features/quotes/materials.ts";
 
 function pavingInput(overrides: Partial<PavingQuantityInput> = {}): PavingQuantityInput {
   return {
@@ -141,4 +142,31 @@ test("rejects invalid compaction factors instead of silently inventing defaults"
 test("returns a frozen result so downstream code cannot mutate calculated quantities", () => {
   const result = calculatePavingQuantities(pavingInput());
   assert.equal(Object.isFrozen(result), true);
+});
+
+test("customer-supplied pavers can resolve a required material without creating a priced material line", () => {
+  assert.equal(materialRequirementReady({ required: true, supplyMethod: "customer", itemId: "" }), true);
+  assert.equal(shouldPriceMaterial("customer"), false);
+  assert.equal(materialRequirementReady({ required: true, supplyMethod: "business", itemId: "" }), false);
+  assert.equal(materialRequirementReady({ required: true, supplyMethod: "business", itemId: "price-book-item" }), true);
+  assert.equal(shouldPriceMaterial("business"), true);
+});
+
+test("included and explicitly excluded material requirements do not force a fake price-book selection", () => {
+  assert.equal(materialRequirementReady({ required: true, supplyMethod: "included", itemId: "" }), true);
+  assert.equal(materialRequirementReady({ required: true, supplyMethod: "not_required", itemId: "" }), true);
+});
+
+test("confirmed customer-supplied waste is calculated deterministically and separately from price-book waste", () => {
+  const wasteBasisPoints = percentToBasisPoints("7");
+  assert.equal(wasteBasisPoints, 700);
+  assert.equal(calculateQuantityWithWasteBasisPoints("68", wasteBasisPoints), "72.76");
+});
+
+test("AI intake inference only marks pavers customer supplied when the user explicitly says so", () => {
+  const text = "The customer is supplying the 600 x 400 x 40 mm pavers. Allow 7% waste so the customer can confirm quantity.";
+  assert.equal(inferPaverSupplyMethod(text), "customer");
+  assert.equal(inferExplicitWastePercent(text), "7");
+  assert.equal(inferPaverSupplyMethod("Lay 68 square metres of paving"), null);
+  assert.equal(inferExplicitWastePercent("Use normal waste"), null);
 });
