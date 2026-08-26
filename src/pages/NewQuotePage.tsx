@@ -11,7 +11,7 @@ import { detectOperationalRequirements, newWorkCostLine, workCostLinesReady, typ
 import { calculateQuote, createQuoteVersion, formatBasisPoints, formatCents, listCustomers, listJobs, listPriceBookItems, loadBusinessPricingContext } from "../lib/data";
 import type { BusinessProfile, Customer, Job, PriceBookItem, PricingCalculation, PricingLineInput, PricingSettings } from "../lib/types";
 
-const STEPS = ["Job", "Measurements", "Materials", "Labour & equipment", "Review"] as const;
+const STEPS = ["Job", "Measure", "Materials", "Labour", "Review"] as const;
 const SERVICE_TYPES = ["New paving installation", "Driveway paving", "Remove and replace paving", "Pool paving", "Paving repairs"];
 const NON_MATERIAL_TYPES = new Set(["labour", "equipment", "subcontractor", "disposal", "fee"]);
 
@@ -71,7 +71,7 @@ function inferMaterialName(context: string, kind: "base" | "bedding"): string {
     ? /\bbase(?:\s+material)?\s*:\s*([^.;\n]+)/i.exec(source)
     : /\bbedding(?:\s+material)?\s*:\s*([^.;\n]+)/i.exec(source);
   if (labelMatch?.[1]?.trim()) {
-    const value = labelMatch[1].trim();
+    const value = labelMatch[1].trim().replace(/^\d+(?:\.\d+)?\s*mm\s+/i, "");
     return value.charAt(0).toUpperCase() + value.slice(1);
   }
   if (kind === "base") {
@@ -347,7 +347,7 @@ export function NewQuotePage() {
   const edging = items.filter((item) => item.item_type === "material" && item.unit_code === "m");
   const workItems = useMemo(() => items.filter((item) => NON_MATERIAL_TYPES.has(item.item_type)).sort((left, right) => `${left.item_type}:${left.item_name}`.localeCompare(`${right.item_type}:${right.item_name}`)), [items]);
 
-  const operationalContext = confirmedIntakeContext || [selectedJob?.description, selectedJob?.site_notes].filter(Boolean).join("\n");
+  const operationalContext = [confirmedIntakeContext, selectedJob?.description, selectedJob?.site_notes].filter(Boolean).join("\n");
   const operationalRequirements = useMemo(() => detectOperationalRequirements(operationalContext), [operationalContext]);
   const baseMaterialName = inferMaterialName(operationalContext, "base");
   const beddingMaterialName = inferMaterialName(operationalContext, "bedding");
