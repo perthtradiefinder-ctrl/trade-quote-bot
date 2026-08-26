@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "npm run test:foundation && npm run test:database && npm run test:pricing && npm run test:quantities && npm run test:edging && npm run test:intake && npm run test:materials && npm run test:work && npm run test:quote-domain && npm run test:frontend",
+    "test": "npm run test:foundation && npm run test:database && npm run test:pricing && npm run test:quantities && npm run test:edging && npm run test:intake && npm run test:materials && npm run test:purchasing && npm run test:customer-scope && npm run test:work && npm run test:quote-domain && npm run test:frontend",
     "test:foundation": "node scripts/verify-foundation.mjs",
     "test:database": "npm run test:database:stage2 && npm run test:database:stage3 && npm run test:database:stage4 && npm run test:database:stage5 && npm run test:database:stage6 && npm run test:database:stage7",
     "test:database:stage2": "node scripts/verify-stage2-database.mjs",
@@ -21,6 +21,8 @@
     "test:edging": "node --test test/edging-haunching.test.ts",
     "test:intake": "node --test test/intake-measurements.test.ts",
     "test:materials": "node --test test/material-matching.test.ts",
+    "test:purchasing": "node --test test/paver-purchasing.test.ts",
+    "test:customer-scope": "node --test test/customer-scope.test.ts",
     "test:work": "node --test test/work-requirements.test.ts",
     "test:quote-domain": "node --test test/quote-repository.test.ts",
     "test:frontend": "node scripts/verify-frontend-v1.mjs"
