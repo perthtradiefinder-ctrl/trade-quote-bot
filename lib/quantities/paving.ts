@@ -113,6 +113,20 @@ function multiplyScaled(left: bigint, right: bigint): bigint {
 }
 
 /**
+ * Deterministically applies an explicitly confirmed waste allowance to a physical quantity.
+ * This is for non-priced/customer-supplied order guidance. It does not read or replace
+ * price-book waste, and must never be applied to a priced line that already has price-book waste.
+ */
+export function calculateQuantityWithWasteBasisPoints(quantity: string, wasteBasisPoints: number): string {
+  const base = parseDecimal(quantity, "quantity", true);
+  if (!Number.isSafeInteger(wasteBasisPoints) || wasteBasisPoints < 0 || wasteBasisPoints > 10_000) {
+    throw new RangeError("wasteBasisPoints must be a safe integer from 0 to 10000");
+  }
+  const factor = BASIS_POINT_SCALE + BigInt(wasteBasisPoints);
+  return formatScaled(applyBasisPointFactor(base.scaled, factor));
+}
+
+/**
  * Deterministically derives physical paving quantities from site measurements.
  *
  * Important contract:
