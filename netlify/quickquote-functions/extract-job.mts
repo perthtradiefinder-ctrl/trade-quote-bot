@@ -1,4 +1,5 @@
 import { extractAreaMeasurements, formatAreaMeasurements } from "../../lib/intake-measurements.ts";
+import { classifyPavingService } from "../../lib/intake-service.ts";
 
 const jsonHeaders = {
   "content-type": "application/json; charset=utf-8",
@@ -144,6 +145,13 @@ export default async function handler(request: Request): Promise<Response> {
     const outputText = getOutputText(responseBody);
     if (!outputText) throw new Error("AI extraction returned no structured result");
     const result = JSON.parse(outputText) as Record<string, unknown>;
+
+    // Explicit removal instructions are deterministic business logic, not an AI guess.
+    // They must select the remove-and-replace template so demolition work is not omitted.
+    result.serviceType = classifyPavingService(
+      typeof result.serviceType === "string" ? result.serviceType : null,
+      text,
+    );
 
     // Measurements supplied in estimator text are safe to calculate deterministically.
     // This is deliberately separate from the AI/photo path so photos can never create
