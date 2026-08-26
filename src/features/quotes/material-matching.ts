@@ -147,5 +147,6 @@ export function formatSupplierPriceReference(reference: SupplierPriceReference |
 export function formatMaterialQuantity(value: string, maxDecimals = 2): string {
   const number = Number(value);
   if (!Number.isFinite(number)) return value;
-  return number.toFixed(maxDecimals).replace(/\.0+$|(?<=\.[0-9]*?)0+$/g, "").replace(/\.$/, "");
+  const fixed = number.toFixed(maxDecimals);
+  return fixed.replace(/(\.\d*?[1-9])0+$/, "$1").replace(/\.0+$/, "");
 }
