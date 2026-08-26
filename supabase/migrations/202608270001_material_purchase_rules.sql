@@ -20,6 +20,7 @@ alter table public.material_purchase_rules enable row level security;
 revoke all on public.material_purchase_rules from public, anon;
 grant select on public.material_purchase_rules to authenticated;
 
+drop policy if exists material_purchase_rules_select_business_member on public.material_purchase_rules;
 create policy material_purchase_rules_select_business_member
 on public.material_purchase_rules
 for select
