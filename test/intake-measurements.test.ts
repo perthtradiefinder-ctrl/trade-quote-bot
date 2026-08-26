@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { extractAreaMeasurements, formatAreaMeasurements } from "../lib/intake-measurements.ts";
+import { classifyPavingService } from "../lib/intake-service.ts";
 
 test("calculates Mum's three explicitly measured paving areas", () => {
   const result = extractAreaMeasurements(`
@@ -43,4 +44,25 @@ test("counts two identically sized areas separately", () => {
   const result = extractAreaMeasurements("Areas: 5 x 2 m and 5 x 2 m.");
   assert.equal(result.totalAreaM2, 20);
   assert.equal(result.measurements.length, 2);
+});
+
+test("explicit removal of existing pavers overrides an AI new-installation guess", () => {
+  assert.equal(
+    classifyPavingService("New paving installation", "Remove existing pavers and 100 mm of soil over the job."),
+    "Remove and replace paving",
+  );
+});
+
+test("recognises natural remove-pavers wording from the live job", () => {
+  assert.equal(
+    classifyPavingService("New paving installation", "Access good for brick barrow. Remove pavers also 100mm of soil over job."),
+    "Remove and replace paving",
+  );
+});
+
+test("keeps a genuine new paving job as a new installation", () => {
+  assert.equal(
+    classifyPavingService("New paving installation", "Bare sand area. Install new paving. Good brick barrow access."),
+    "New paving installation",
+  );
 });
