@@ -1,5 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 
+// One-time source transformation for the reviewed quote workflow v2.
 const path = "src/pages/NewQuotePage.tsx";
 let source = await readFile(path, "utf8");
 
