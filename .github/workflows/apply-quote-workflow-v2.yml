@@ -1,20 +1,20 @@
 name: Stage A source lock
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/apply-quote-workflow-v2.yml"
+  issues:
+    types: [opened]
 
 permissions:
   contents: write
 
 jobs:
   lock-source:
+    if: github.event.issue.title == 'QuickQuote Stage A source lock'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: main
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -46,9 +46,11 @@ jobs:
               branches: [main]
             pull_request:
               branches: [main]
+            issues:
+              types: [opened]
 
           concurrency:
-            group: quickquote-__GITHUB_REF__
+            group: quickquote-__CONCURRENCY__
             cancel-in-progress: true
 
           permissions:
@@ -56,9 +58,12 @@ jobs:
 
           jobs:
             verify:
+              if: github.event_name != 'issues' || github.event.issue.title == 'QuickQuote production release'
               runs-on: ubuntu-latest
               steps:
                 - uses: actions/checkout@v4
+                  with:
+                    ref: __CHECKOUT_REF__
                 - uses: actions/setup-node@v4
                   with:
                     node-version: 24
@@ -67,10 +72,10 @@ jobs:
                 - run: npm test
                 - run: npm run build
                 - name: Stamp verified commit
-                  if: github.event_name == 'push'
+                  if: github.event_name != 'pull_request'
                   run: echo "$GITHUB_SHA" > dist/build-sha.txt
                 - name: Package verified production artifact
-                  if: github.event_name == 'push'
+                  if: github.event_name != 'pull_request'
                   uses: actions/upload-artifact@v4
                   with:
                     name: quickquote-production-__GITHUB_SHA__
@@ -81,7 +86,7 @@ jobs:
                       netlify.toml
 
             deploy-production:
-              if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+              if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'issues' && github.event.issue.title == 'QuickQuote production release')
               needs: verify
               runs-on: ubuntu-latest
               environment: production
@@ -108,9 +113,15 @@ jobs:
           const path = '.github/workflows/foundation.yml';
           let value = fs.readFileSync(path, 'utf8');
           const expr = '$' + '{{ github.ref }}';
+          const eventName = '$' + '{{ github.event_name }}';
           const sha = '$' + '{{ github.sha }}';
           const secret = '$' + '{{ secrets.NETLIFY_AUTH_TOKEN }}';
-          value = value.replace('__GITHUB_REF__', expr).replaceAll('__GITHUB_SHA__', sha).replace('__NETLIFY_SECRET__', secret);
+          const checkoutRef = '$' + "{{ github.event_name == 'issues' && 'main' || github.sha }}";
+          value = value
+            .replace('__CONCURRENCY__', eventName + '-' + expr)
+            .replace('__CHECKOUT_REF__', checkoutRef)
+            .replaceAll('__GITHUB_SHA__', sha)
+            .replace('__NETLIFY_SECRET__', secret);
           fs.writeFileSync(path, value);
           NODE
           rm -f .github/workflows/apply-quote-workflow-v2.yml
