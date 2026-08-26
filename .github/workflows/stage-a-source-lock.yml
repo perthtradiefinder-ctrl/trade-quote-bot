@@ -1,0 +1,127 @@
+name: Stage A source lock
+
+on:
+  push:
+    branches: [stage-a-source-lock]
+    paths:
+      - ".github/workflows/stage-a-source-lock.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  lock-source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: stage-a-source-lock
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Materialize quote workflow v2 into source
+        run: node scripts/apply-quote-workflow-v2-patch.mjs
+      - name: Remove runtime source mutation
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const p = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          delete p.scripts.predev;
+          delete p.scripts.prebuild;
+          delete p.scripts.pretest;
+          fs.writeFileSync('package.json', JSON.stringify(p, null, 2) + '\n');
+          NODE
+          rm -f scripts/apply-quote-workflow-v2-patch.mjs
+      - name: Replace CI/CD with one workflow
+        run: |
+          rm -f .github/workflows/apply-quote-workflow-v2.yml
+          rm -f .github/workflows/deploy-production-now.yml
+          rm -f .github/workflows/deploy-production-once.yml
+          cat > .github/workflows/foundation.yml <<'YAML'
+          name: QuickQuote CI/CD
+
+          on:
+            push:
+              branches: [main]
+            pull_request:
+              branches: [main]
+
+          concurrency:
+            group: quickquote-${{ github.ref }}
+            cancel-in-progress: true
+
+          permissions:
+            contents: read
+
+          jobs:
+            verify:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v4
+                - uses: actions/setup-node@v4
+                  with:
+                    node-version: 24
+                    cache: npm
+                - run: npm ci --no-audit --no-fund
+                - run: npm test
+                - run: npm run build
+                - name: Package verified Netlify source
+                  if: github.event_name == 'push'
+                  uses: actions/upload-artifact@v4
+                  with:
+                    name: quickquote-netlify-source-${{ github.sha }}
+                    if-no-files-found: error
+                    path: |
+                      package.json
+                      package-lock.json
+                      netlify.toml
+                      index.html
+                      tsconfig.json
+                      vite.config.ts
+                      src
+                      lib
+                      netlify/quickquote-functions
+
+            deploy-production:
+              if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+              needs: verify
+              runs-on: ubuntu-latest
+              environment: production
+              env:
+                NETLIFY_SITE_ID: 5b1061cd-057a-4dfe-a24e-54d8c76c698c
+                NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+              steps:
+                - uses: actions/checkout@v4
+                - uses: actions/setup-node@v4
+                  with:
+                    node-version: 24
+                    cache: npm
+                - run: npm ci --no-audit --no-fund
+                - run: npm run build
+                - name: Verify deploy SHA
+                  run: |
+                    test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+                    echo "Deploying verified commit $GITHUB_SHA"
+                - name: Require Netlify credentials
+                  run: |
+                    test -n "$NETLIFY_AUTH_TOKEN" || { echo "NETLIFY_AUTH_TOKEN is missing"; exit 1; }
+                    test -n "$NETLIFY_SITE_ID" || { echo "NETLIFY_SITE_ID is missing"; exit 1; }
+                - name: Deploy exact verified commit
+                  run: npx --yes netlify-cli@latest deploy --prod --dir=dist --functions=netlify/quickquote-functions --site "$NETLIFY_SITE_ID" --auth "$NETLIFY_AUTH_TOKEN" --message "QuickQuote $GITHUB_SHA"
+          YAML
+          rm -f .github/workflows/stage-a-source-lock.yml
+      - name: Verify source is stable before commit
+        run: |
+          npm test
+          npm run build
+          git diff --check
+      - name: Commit Stage A source lock
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Lock QuickQuote source and CI/CD"
+          git push origin HEAD:stage-a-source-lock
