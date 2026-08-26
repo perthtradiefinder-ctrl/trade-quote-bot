@@ -19,7 +19,6 @@ function validDimension(value: number): boolean {
 
 function pushMeasurement(target: AreaMeasurement[], lengthM: number, widthM: number): void {
   if (!validDimension(lengthM) || !validDimension(widthM)) return;
-  if (target.some((item) => item.lengthM === lengthM && item.widthM === widthM)) return;
   target.push({ lengthM, widthM, areaM2: round2(lengthM * widthM) });
 }
 
