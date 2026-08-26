@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "npm run test:foundation && npm run test:database && npm run test:pricing && npm run test:quantities && npm run test:quote-domain && npm run test:frontend",
+    "test": "npm run test:foundation && npm run test:database && npm run test:pricing && npm run test:quantities && npm run test:work && npm run test:quote-domain && npm run test:frontend",
     "test:foundation": "node scripts/verify-foundation.mjs",
     "test:database": "npm run test:database:stage2 && npm run test:database:stage3 && npm run test:database:stage4 && npm run test:database:stage5 && npm run test:database:stage6 && npm run test:database:stage7",
     "test:database:stage2": "node scripts/verify-stage2-database.mjs",
@@ -18,6 +18,7 @@
     "test:database:stage7": "node scripts/verify-stage7-quote-domain.mjs",
     "test:pricing": "node --test test/pricing.test.ts",
     "test:quantities": "node --test test/paving-quantities.test.ts",
+    "test:work": "node --test test/work-requirements.test.ts",
     "test:quote-domain": "node --test test/quote-repository.test.ts",
     "test:frontend": "node scripts/verify-frontend-v1.mjs"
   },
