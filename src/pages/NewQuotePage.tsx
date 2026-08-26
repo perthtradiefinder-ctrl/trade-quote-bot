@@ -1,10 +1,11 @@
 import { Calculator, Check, ChevronLeft, ChevronRight, LockKeyhole } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { calculatePavingQuantities, type PavingQuantityResult } from "../../lib/quantities/paving";
+import { calculatePavingQuantities, calculateQuantityWithWasteBasisPoints, type PavingQuantityResult } from "../../lib/quantities/paving";
 import { Button, Card, EmptyState, ErrorBanner, Field, Input, LoadingBlock, Page, PageHeader, Select, Textarea } from "../components/ui";
 import { useBusiness } from "../features/business/BusinessProvider";
 import { addDaysIso, buildPricingInput, priceBookLine } from "../features/quotes/builder";
+import { inferExplicitWastePercent, inferPaverSupplyMethod, materialRequirementReady, materialSupplyLabel, percentToBasisPoints, shouldPriceMaterial, type MaterialSupplyMethod } from "../features/quotes/materials";
 import { calculateQuote, createQuoteVersion, formatBasisPoints, formatCents, listCustomers, listJobs, listPriceBookItems, loadBusinessPricingContext } from "../lib/data";
 import type { BusinessProfile, Customer, Job, PriceBookItem, PricingCalculation, PricingLineInput, PricingSettings } from "../lib/types";
 
@@ -69,6 +70,43 @@ function ItemSelect({ label, value, onChange, items, required = false }: { label
   );
 }
 
+function MaterialSupplyRow({
+  label,
+  supplyMethod,
+  onSupplyMethodChange,
+  itemId,
+  onItemChange,
+  items,
+}: {
+  label: string;
+  supplyMethod: MaterialSupplyMethod;
+  onSupplyMethodChange: (value: MaterialSupplyMethod) => void;
+  itemId: string;
+  onItemChange: (value: string) => void;
+  items: PriceBookItem[];
+}) {
+  return (
+    <div className="space-y-3 rounded-xl border border-slate-200 p-3">
+      <div className="text-sm font-semibold text-slate-950">{label}</div>
+      <Field label="Supply method">
+        <Select value={supplyMethod} onChange={(event) => onSupplyMethodChange(event.target.value as MaterialSupplyMethod)}>
+          <option value="business">Business supplied</option>
+          <option value="customer">Customer supplied</option>
+          <option value="included">Included / no separate material charge</option>
+          <option value="not_required">Excluded / not required</option>
+        </Select>
+      </Field>
+      {supplyMethod === "business" ? (
+        <ItemSelect label="Approved price-book item" value={itemId} onChange={onItemChange} items={items} required />
+      ) : (
+        <div className="rounded-lg bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600">
+          <strong className="text-slate-900">{materialSupplyLabel(supplyMethod)}.</strong> The measured quantity is retained for audit, but no material supply price is added.
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ResourceRow({ label, itemId, setItemId, quantity, setQuantity, items }: { label: string; itemId: string; setItemId: (value: string) => void; quantity: string; setQuantity: (value: string) => void; items: PriceBookItem[] }) {
   return (
     <div className="grid grid-cols-[1fr_100px] gap-2">
@@ -94,6 +132,11 @@ export function NewQuotePage() {
   const [measurements, setMeasurements] = useState<Measurements>(EMPTY_MEASUREMENTS);
   const [quantities, setQuantities] = useState<PavingQuantityResult | null>(null);
   const [quantitiesConfirmed, setQuantitiesConfirmed] = useState(false);
+  const [paverSupplyMethod, setPaverSupplyMethod] = useState<MaterialSupplyMethod>("business");
+  const [roadbaseSupplyMethod, setRoadbaseSupplyMethod] = useState<MaterialSupplyMethod>("business");
+  const [beddingSupplyMethod, setBeddingSupplyMethod] = useState<MaterialSupplyMethod>("business");
+  const [edgingSupplyMethod, setEdgingSupplyMethod] = useState<MaterialSupplyMethod>("business");
+  const [paverWastePercent, setPaverWastePercent] = useState("");
   const [paverItemId, setPaverItemId] = useState("");
   const [roadbaseItemId, setRoadbaseItemId] = useState("");
   const [beddingItemId, setBeddingItemId] = useState("");
@@ -108,6 +151,7 @@ export function NewQuotePage() {
   const [customerMessage, setCustomerMessage] = useState("");
   const [assumptions, setAssumptions] = useState("");
   const [exclusions, setExclusions] = useState("");
+  const [confirmedIntakeContext, setConfirmedIntakeContext] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -139,6 +183,7 @@ export function NewQuotePage() {
               const draft = JSON.parse(raw) as IntakeDraft;
               const requestedService = draft.serviceType ?? "";
               const nextService = SERVICE_TYPES.includes(requestedService) ? requestedService : SERVICE_TYPES[0];
+              const intakeContext = [draft.description?.trim(), draft.notes?.trim()].filter(Boolean).join("\n");
               setServiceType(nextService);
               setMeasurements({
                 ...EMPTY_MEASUREMENTS,
@@ -148,6 +193,11 @@ export function NewQuotePage() {
                 beddingDepthMm: draft.beddingDepthMm?.trim() || "0",
                 edgingM: draft.edgingM?.trim() || "0",
               });
+              setConfirmedIntakeContext(intakeContext);
+              const inferredSupply = inferPaverSupplyMethod(intakeContext);
+              if (inferredSupply) setPaverSupplyMethod(inferredSupply);
+              const inferredWaste = inferExplicitWastePercent(intakeContext);
+              if (inferredWaste) setPaverWastePercent(inferredWaste);
               setCustomerMessage(`${nextService} quote for ${requestedJob.label}.`);
               setStep(1);
               sessionStorage.removeItem(key);
@@ -188,6 +238,19 @@ export function NewQuotePage() {
   const labour = items.filter((item) => item.item_type === "labour");
   const equipment = items.filter((item) => item.item_type === "equipment");
   const disposal = items.filter((item) => item.item_type === "disposal");
+
+  const customerPaverOrder = useMemo(() => {
+    if (!quantities || paverSupplyMethod !== "customer") return { quantity: null as string | null, error: null as string | null };
+    if (!paverWastePercent.trim()) return { quantity: quantities.pavingAreaM2, error: null as string | null };
+    try {
+      return {
+        quantity: calculateQuantityWithWasteBasisPoints(quantities.pavingAreaM2, percentToBasisPoints(paverWastePercent, "Customer paver waste")),
+        error: null as string | null,
+      };
+    } catch (cause) {
+      return { quantity: null, error: cause instanceof Error ? cause.message : "Customer paver waste is invalid" };
+    }
+  }, [quantities, paverSupplyMethod, paverWastePercent]);
 
   function updateMeasurement(key: keyof Measurements, value: string) {
     setMeasurements((current) => ({ ...current, [key]: value }));
@@ -230,10 +293,12 @@ export function NewQuotePage() {
 
   function buildLines(): PricingLineInput[] {
     if (!settings || !quantities || !quantitiesConfirmed) throw new Error("Confirmed quantities are required before pricing");
-    const lines = [makeLine(paverItemId, quantities.pavingAreaM2, "pavers", settings.default_markup_basis_points)];
-    if (isPositive(quantities.roadbaseTonnes)) lines.push(makeLine(roadbaseItemId, quantities.roadbaseTonnes, "roadbase", settings.default_markup_basis_points));
-    if (isPositive(quantities.beddingSandOrderVolumeM3)) lines.push(makeLine(beddingItemId, quantities.beddingSandOrderVolumeM3, "bedding", settings.default_markup_basis_points));
-    if (isPositive(quantities.edgingM)) lines.push(makeLine(edgingItemId, quantities.edgingM, "edging", settings.default_markup_basis_points));
+    const lines: PricingLineInput[] = [];
+
+    if (shouldPriceMaterial(paverSupplyMethod)) lines.push(makeLine(paverItemId, quantities.pavingAreaM2, "pavers", settings.default_markup_basis_points));
+    if (isPositive(quantities.roadbaseTonnes) && shouldPriceMaterial(roadbaseSupplyMethod)) lines.push(makeLine(roadbaseItemId, quantities.roadbaseTonnes, "roadbase", settings.default_markup_basis_points));
+    if (isPositive(quantities.beddingSandOrderVolumeM3) && shouldPriceMaterial(beddingSupplyMethod)) lines.push(makeLine(beddingItemId, quantities.beddingSandOrderVolumeM3, "bedding", settings.default_markup_basis_points));
+    if (isPositive(quantities.edgingM) && shouldPriceMaterial(edgingSupplyMethod)) lines.push(makeLine(edgingItemId, quantities.edgingM, "edging", settings.default_markup_basis_points));
 
     for (const [itemId, quantity, lineId] of [
       [labourItemId, labourQty, "labour"],
@@ -245,6 +310,21 @@ export function NewQuotePage() {
       lines.push(makeLine(itemId, quantity, lineId, settings.default_markup_basis_points));
     }
     return lines;
+  }
+
+  function materialAuditNotes(): string[] {
+    if (!quantities) return [];
+    const notes: string[] = [];
+    if (!shouldPriceMaterial(paverSupplyMethod)) {
+      const wasteText = paverSupplyMethod === "customer" && paverWastePercent.trim() && customerPaverOrder.quantity
+        ? `; confirmed waste ${paverWastePercent}% => ${customerPaverOrder.quantity} m² customer order guidance`
+        : "";
+      notes.push(`Pavers: ${materialSupplyLabel(paverSupplyMethod)}; measured ${quantities.pavingAreaM2} m²${wasteText}; no QuickQuote material supply charge.`);
+    }
+    if (isPositive(quantities.roadbaseTonnes) && !shouldPriceMaterial(roadbaseSupplyMethod)) notes.push(`Roadbase: ${materialSupplyLabel(roadbaseSupplyMethod)}; ${quantities.roadbaseTonnes} t; no QuickQuote material supply charge.`);
+    if (isPositive(quantities.beddingSandOrderVolumeM3) && !shouldPriceMaterial(beddingSupplyMethod)) notes.push(`Bedding: ${materialSupplyLabel(beddingSupplyMethod)}; ${quantities.beddingSandOrderVolumeM3} m³; no QuickQuote material supply charge.`);
+    if (isPositive(quantities.edgingM) && !shouldPriceMaterial(edgingSupplyMethod)) notes.push(`Edging: ${materialSupplyLabel(edgingSupplyMethod)}; ${quantities.edgingM} m; no QuickQuote material supply charge.`);
+    return notes;
   }
 
   async function priceQuote() {
@@ -285,8 +365,12 @@ export function NewQuotePage() {
         customerMessage: customerMessage.trim() || `${serviceType} quote for ${selectedJob.label}.`,
         assumptions: splitLines(assumptions),
         exclusions: splitLines(exclusions),
-        internalNotes: [`Service template: ${serviceType}`],
-        confirmationItems: ["Site quantities confirmed by estimator"],
+        internalNotes: [
+          `Service template: ${serviceType}`,
+          ...materialAuditNotes(),
+          ...(confirmedIntakeContext ? [`Confirmed intake context: ${confirmedIntakeContext}`] : []),
+        ],
+        confirmationItems: ["Site quantities confirmed by estimator", "Material supply methods confirmed by estimator"],
         paymentTerms: profile.payment_terms,
         validUntil: addDaysIso(profile.default_quote_valid_days),
       });
@@ -303,13 +387,26 @@ export function NewQuotePage() {
   const needsRoadbase = Boolean(quantities && isPositive(quantities.roadbaseTonnes));
   const needsBedding = Boolean(quantities && isPositive(quantities.beddingSandOrderVolumeM3));
   const needsEdging = Boolean(quantities && isPositive(quantities.edgingM));
-  const materialsReady = Boolean(paverItemId && (!needsRoadbase || roadbaseItemId) && (!needsBedding || beddingItemId) && (!needsEdging || edgingItemId));
+  const materialsReady = Boolean(
+    quantities
+    && !customerPaverOrder.error
+    && materialRequirementReady({ required: true, supplyMethod: paverSupplyMethod, itemId: paverItemId })
+    && materialRequirementReady({ required: needsRoadbase, supplyMethod: roadbaseSupplyMethod, itemId: roadbaseItemId })
+    && materialRequirementReady({ required: needsBedding, supplyMethod: beddingSupplyMethod, itemId: beddingItemId })
+    && materialRequirementReady({ required: needsEdging, supplyMethod: edgingSupplyMethod, itemId: edgingItemId })
+  );
 
   return (
     <Page>
       <PageHeader title="New Quote" description="Paving quantities first. Deterministic pricing second." />
       {error ? <ErrorBanner message={error} /> : null}
-      <div className="mb-5 grid grid-cols-5 gap-1">{STEPS.map((label, index) => <button key={label} type="button" onClick={() => index <= step && setStep(index)} className={`rounded-lg px-1 py-2 text-[10px] font-semibold sm:text-xs ${index === step ? "bg-slate-950 text-white" : index < step ? "bg-slate-200 text-slate-800" : "bg-white text-slate-400"}`}>{index + 1}. {label}</button>)}</div>
+      <div className="mb-5 grid grid-cols-5 gap-1">
+        {STEPS.map((label, index) => (
+          <button key={label} type="button" onClick={() => index <= step && setStep(index)} className={`rounded-lg px-1 py-2 text-[10px] font-semibold sm:text-xs ${index === step ? "bg-slate-950 text-white" : index < step ? "bg-slate-200 text-slate-800" : "bg-white text-slate-400"}`}>
+            {index + 1}. {label}
+          </button>
+        ))}
+      </div>
 
       {step === 0 ? <div className="space-y-4">
         {customers.length === 0 ? <EmptyState title="Create a customer first" body="A quote must belong to a business customer and job." /> : <Card className="space-y-4">
@@ -335,7 +432,29 @@ export function NewQuotePage() {
         <div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setStep(0)}><ChevronLeft size={17} className="mr-1 inline" /> Back</Button><Button className="flex-1" disabled={!quantities || !quantitiesConfirmed} onClick={() => setStep(2)}>Materials <ChevronRight size={17} className="ml-1 inline" /></Button></div>
       </div> : null}
 
-      {step === 2 && quantities ? <div className="space-y-4"><Card className="space-y-4"><div><h2 className="font-semibold text-slate-950">Approved materials</h2><p className="mt-1 text-sm text-slate-500">Waste comes from the selected approved price-book version and is not applied twice.</p></div><ItemSelect label={`Pavers · ${quantities.pavingAreaM2} m²`} value={paverItemId} onChange={setPaverItemId} items={pavers} required />{needsRoadbase ? <ItemSelect label={`Roadbase · ${quantities.roadbaseTonnes} t`} value={roadbaseItemId} onChange={setRoadbaseItemId} items={roadbase} required /> : null}{needsBedding ? <ItemSelect label={`Bedding · ${quantities.beddingSandOrderVolumeM3} m³`} value={beddingItemId} onChange={setBeddingItemId} items={bedding} required /> : null}{needsEdging ? <ItemSelect label={`Edging · ${quantities.edgingM} m`} value={edgingItemId} onChange={setEdgingItemId} items={edging} required /> : null}</Card><div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setStep(1)}>Back</Button><Button className="flex-1" disabled={!materialsReady} onClick={() => setStep(3)}>Labour &amp; equipment</Button></div></div> : null}
+      {step === 2 && quantities ? <div className="space-y-4">
+        <Card className="space-y-4">
+          <div><h2 className="font-semibold text-slate-950">Material supply</h2><p className="mt-1 text-sm leading-6 text-slate-500">Only business-supplied materials require an approved price-book item. Customer-supplied, included or excluded materials keep their measured quantity but add no material supply price.</p></div>
+          <MaterialSupplyRow
+            label={`Pavers · ${quantities.pavingAreaM2} m²`}
+            supplyMethod={paverSupplyMethod}
+            onSupplyMethodChange={(value) => { setPaverSupplyMethod(value); if (value !== "business") setPaverItemId(""); }}
+            itemId={paverItemId}
+            onItemChange={setPaverItemId}
+            items={pavers}
+          />
+          {paverSupplyMethod === "customer" ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+            <Field label="Customer paver waste %" hint="Optional. This is order guidance only and is not passed to the pricing engine.">
+              <Input inputMode="decimal" value={paverWastePercent} onChange={(event) => setPaverWastePercent(event.target.value)} placeholder="e.g. 7" />
+            </Field>
+            {customerPaverOrder.error ? <div className="mt-2 text-xs font-semibold text-red-700">{customerPaverOrder.error}</div> : <div className="mt-2 text-xs leading-5 text-amber-900">Customer paver quantity: <strong>{customerPaverOrder.quantity ?? quantities.pavingAreaM2} m²</strong>{paverWastePercent.trim() ? ` including ${paverWastePercent}% waste` : " before any waste allowance"}. Material supply charge remains $0.</div>}
+          </div> : null}
+          {needsRoadbase ? <MaterialSupplyRow label={`Roadbase · ${quantities.roadbaseTonnes} t`} supplyMethod={roadbaseSupplyMethod} onSupplyMethodChange={(value) => { setRoadbaseSupplyMethod(value); if (value !== "business") setRoadbaseItemId(""); }} itemId={roadbaseItemId} onItemChange={setRoadbaseItemId} items={roadbase} /> : null}
+          {needsBedding ? <MaterialSupplyRow label={`Bedding · ${quantities.beddingSandOrderVolumeM3} m³`} supplyMethod={beddingSupplyMethod} onSupplyMethodChange={(value) => { setBeddingSupplyMethod(value); if (value !== "business") setBeddingItemId(""); }} itemId={beddingItemId} onItemChange={setBeddingItemId} items={bedding} /> : null}
+          {needsEdging ? <MaterialSupplyRow label={`Edging · ${quantities.edgingM} m`} supplyMethod={edgingSupplyMethod} onSupplyMethodChange={(value) => { setEdgingSupplyMethod(value); if (value !== "business") setEdgingItemId(""); }} itemId={edgingItemId} onItemChange={setEdgingItemId} items={edging} /> : null}
+        </Card>
+        <div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setStep(1)}>Back</Button><Button className="flex-1" disabled={!materialsReady} onClick={() => setStep(3)}>Labour &amp; equipment</Button></div>
+      </div> : null}
 
       {step === 3 ? <div className="space-y-4"><Card className="space-y-5"><div><h2 className="font-semibold text-slate-950">Labour, machinery &amp; disposal</h2><p className="mt-1 text-sm text-slate-500">Optional. If selected, a positive quantity is required and the rate comes from the price book.</p></div><ResourceRow label="Labour" itemId={labourItemId} setItemId={setLabourItemId} quantity={labourQty} setQuantity={setLabourQty} items={labour} /><ResourceRow label="Equipment" itemId={equipmentItemId} setItemId={setEquipmentItemId} quantity={equipmentQty} setQuantity={setEquipmentQty} items={equipment} /><ResourceRow label="Disposal" itemId={disposalItemId} setItemId={setDisposalItemId} quantity={disposalQty} setQuantity={setDisposalQty} items={disposal} /></Card><div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setStep(2)}>Back</Button><Button className="flex-1" disabled={busy} onClick={() => void priceQuote()}>{busy ? "Calculating…" : "Calculate price"}</Button></div></div> : null}
 
