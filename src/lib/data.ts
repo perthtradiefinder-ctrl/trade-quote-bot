@@ -180,7 +180,7 @@ export async function loadBusinessPricingContext(businessId: string): Promise<{
       .eq("business_id", businessId)
       .single(),
     supabase.from("business_pricing_settings")
-      .select("business_id, default_markup_basis_points, material_deposit_basis_points, base_order_factor_basis_points, base_loose_density_t_per_m3, bedding_order_factor_basis_points")
+      .select("business_id, default_markup_basis_points, material_deposit_basis_points, base_order_factor_basis_points, base_loose_density_t_per_m3, bedding_order_factor_basis_points, default_paver_waste_basis_points, edging_sand_shovels_per_10m, edging_shovel_litres, edging_cement_bags_per_10m, edging_cement_bag_kg")
       .eq("business_id", businessId)
       .maybeSingle(),
   ]);
@@ -193,12 +193,21 @@ export async function loadBusinessPricingContext(businessId: string): Promise<{
     base_order_factor_basis_points: 12000,
     base_loose_density_t_per_m3: 1.8,
     bedding_order_factor_basis_points: 11000,
+    default_paver_waste_basis_points: 500,
+    edging_sand_shovels_per_10m: 16,
+    edging_shovel_litres: 6,
+    edging_cement_bags_per_10m: 1,
+    edging_cement_bag_kg: 20,
   };
   return {
     profile: profileResult.data as BusinessProfile,
     settings: {
       ...rawSettings,
       base_loose_density_t_per_m3: Number(rawSettings.base_loose_density_t_per_m3),
+      edging_sand_shovels_per_10m: Number(rawSettings.edging_sand_shovels_per_10m),
+      edging_shovel_litres: Number(rawSettings.edging_shovel_litres),
+      edging_cement_bags_per_10m: Number(rawSettings.edging_cement_bags_per_10m),
+      edging_cement_bag_kg: Number(rawSettings.edging_cement_bag_kg),
     } as PricingSettings,
   };
 }

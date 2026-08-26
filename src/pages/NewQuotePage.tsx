@@ -2,6 +2,7 @@ import { AlertTriangle, Calculator, Check, ChevronLeft, ChevronRight, LockKeyhol
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { calculatePavingQuantities, calculateQuantityWithWasteBasisPoints, type PavingQuantityResult } from "../../lib/quantities/paving";
+import { calculateEdgingHaunchingQuantities } from "../../lib/quantities/edging";
 import { Button, Card, EmptyState, ErrorBanner, Field, Input, LoadingBlock, Page, PageHeader, Select, Textarea } from "../components/ui";
 import { useBusiness } from "../features/business/BusinessProvider";
 import { addDaysIso, buildPricingInput, priceBookLine } from "../features/quotes/builder";
@@ -221,12 +222,10 @@ export function NewQuotePage() {
   const [paverSupplyMethod, setPaverSupplyMethod] = useState<MaterialSupplyMethod>("business");
   const [roadbaseSupplyMethod, setRoadbaseSupplyMethod] = useState<MaterialSupplyMethod>("business");
   const [beddingSupplyMethod, setBeddingSupplyMethod] = useState<MaterialSupplyMethod>("business");
-  const [edgingSupplyMethod, setEdgingSupplyMethod] = useState<MaterialSupplyMethod>("business");
   const [paverWastePercent, setPaverWastePercent] = useState("");
   const [paverItemId, setPaverItemId] = useState("");
   const [roadbaseItemId, setRoadbaseItemId] = useState("");
   const [beddingItemId, setBeddingItemId] = useState("");
-  const [edgingItemId, setEdgingItemId] = useState("");
   const [workLines, setWorkLines] = useState<WorkCostLine[]>([newWorkCostLine("work-1")]);
   const [requirementResolution, setRequirementResolution] = useState<Record<string, RequirementResolution>>({});
   const [workConfirmed, setWorkConfirmed] = useState(false);
@@ -344,7 +343,8 @@ export function NewQuotePage() {
   const pavers = items.filter((item) => item.item_type === "material" && item.unit_code === "m2");
   const baseMaterials = items.filter((item) => item.item_type === "material" && item.unit_code === "tonne");
   const bedding = items.filter((item) => item.item_type === "material" && item.unit_code === "m3");
-  const edging = items.filter((item) => item.item_type === "material" && item.unit_code === "m");
+  const edgeSandItem = items.find((item) => item.item_code === "PAV-EDGE-SAND-01") ?? null;
+  const edgeCementItem = items.find((item) => item.item_code === "PAV-EDGE-CEM-01") ?? null;
   const workItems = useMemo(() => items.filter((item) => NON_MATERIAL_TYPES.has(item.item_type)).sort((left, right) => `${left.item_type}:${left.item_name}`.localeCompare(`${right.item_type}:${right.item_name}`)), [items]);
 
   const operationalContext = [confirmedIntakeContext, selectedJob?.description, selectedJob?.site_notes].filter(Boolean).join("\n");
@@ -355,7 +355,15 @@ export function NewQuotePage() {
   const paverMatch = useMemo(() => findApprovedMaterialMatch(pavers, paverMaterialName, "paver"), [items, paverMaterialName]);
   const baseMatch = useMemo(() => findApprovedMaterialMatch(baseMaterials, baseMaterialName, "base"), [items, baseMaterialName]);
   const beddingMatch = useMemo(() => findApprovedMaterialMatch(bedding, beddingMaterialName, "bedding"), [items, beddingMaterialName]);
-  const edgingMatch = useMemo(() => findApprovedMaterialMatch(edging, "Edging", "edging"), [items]);
+  const edgeHaunching = useMemo(() => {
+    if (!quantities || !settings || !isPositive(quantities.edgingM)) return null;
+    return calculateEdgingHaunchingQuantities(quantities.edgingM, {
+      sandShovelsPer10m: String(settings.edging_sand_shovels_per_10m),
+      shovelLitres: String(settings.edging_shovel_litres),
+      cementBagsPer10m: String(settings.edging_cement_bags_per_10m),
+      cementBagKg: String(settings.edging_cement_bag_kg),
+    });
+  }, [quantities, settings]);
   const supplierPriceReference = useMemo(() => formatSupplierPriceReference(extractSupplierPriceReference(operationalContext)), [operationalContext]);
 
   const customerPaverOrder = useMemo(() => {
@@ -416,7 +424,11 @@ export function NewQuotePage() {
     if (shouldPriceMaterial(paverSupplyMethod)) lines.push(makeLine(paverItemId, quantities.pavingAreaM2, "pavers", settings.default_markup_basis_points));
     if (isPositive(quantities.roadbaseTonnes) && shouldPriceMaterial(roadbaseSupplyMethod)) lines.push(makeLine(roadbaseItemId, quantities.roadbaseTonnes, "base-material", settings.default_markup_basis_points));
     if (isPositive(quantities.beddingSandOrderVolumeM3) && shouldPriceMaterial(beddingSupplyMethod)) lines.push(makeLine(beddingItemId, quantities.beddingSandOrderVolumeM3, "bedding", settings.default_markup_basis_points));
-    if (isPositive(quantities.edgingM) && shouldPriceMaterial(edgingSupplyMethod)) lines.push(makeLine(edgingItemId, quantities.edgingM, "edging", settings.default_markup_basis_points));
+    if (edgeHaunching) {
+      if (!edgeSandItem || !edgeCementItem) throw new Error("Approved edge-haunching sand and cement items are required before pricing");
+      lines.push(makeLine(edgeSandItem.id, edgeHaunching.brickiesSandM3, "edge-haunching-sand", settings.default_markup_basis_points));
+      lines.push(makeLine(edgeCementItem.id, edgeHaunching.cementBags, "edge-haunching-cement", settings.default_markup_basis_points));
+    }
 
     workLines.forEach((line, index) => {
       if (!line.itemId && !line.quantity.trim()) return;
@@ -438,7 +450,7 @@ export function NewQuotePage() {
     }
     if (isPositive(quantities.roadbaseTonnes) && !shouldPriceMaterial(roadbaseSupplyMethod)) notes.push(`${baseMaterialName}: ${materialSupplyLabel(roadbaseSupplyMethod)}; ${quantities.roadbaseTonnes} t; no QuickQuote material supply charge.`);
     if (isPositive(quantities.beddingSandOrderVolumeM3) && !shouldPriceMaterial(beddingSupplyMethod)) notes.push(`${beddingMaterialName}: ${materialSupplyLabel(beddingSupplyMethod)}; ${quantities.beddingSandOrderVolumeM3} m³; no QuickQuote material supply charge.`);
-    if (isPositive(quantities.edgingM) && !shouldPriceMaterial(edgingSupplyMethod)) notes.push(`Edging: ${materialSupplyLabel(edgingSupplyMethod)}; ${quantities.edgingM} m; no QuickQuote material supply charge.`);
+    if (edgeHaunching) notes.push(`Edge haunching recipe: ${edgeHaunching.edgingM} m => ${edgeHaunching.brickiesSandShovels} shovels / ${edgeHaunching.brickiesSandLitres} L (${edgeHaunching.brickiesSandM3} m³) brickies sand + ${edgeHaunching.cementBags} x ${settings?.edging_cement_bag_kg ?? 20}kg grey cement bags (${edgeHaunching.cementKg} kg consumed).`);
     return notes;
   }
 
@@ -537,7 +549,7 @@ export function NewQuotePage() {
     && materialRequirementReady({ required: true, supplyMethod: paverSupplyMethod, itemId: paverItemId })
     && materialRequirementReady({ required: needsRoadbase, supplyMethod: roadbaseSupplyMethod, itemId: roadbaseItemId })
     && materialRequirementReady({ required: needsBedding, supplyMethod: beddingSupplyMethod, itemId: beddingItemId })
-    && materialRequirementReady({ required: needsEdging, supplyMethod: edgingSupplyMethod, itemId: edgingItemId })
+    && (!needsEdging || Boolean(edgeHaunching && edgeSandItem && edgeCementItem))
   );
   const step4Ready = workCostLinesReady(workLines) && requirementsReady && workConfirmed;
 
@@ -594,7 +606,7 @@ export function NewQuotePage() {
           {paverSupplyMethod === "customer" ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-3"><Field label="Customer paver waste %" hint="Optional. This is order guidance only and is not passed to the pricing engine."><Input inputMode="decimal" value={paverWastePercent} onChange={(event) => setPaverWastePercent(event.target.value)} placeholder="e.g. 7" /></Field>{customerPaverOrder.error ? <div className="mt-2 text-xs font-semibold text-red-700">{customerPaverOrder.error}</div> : <div className="mt-2 text-xs leading-5 text-amber-900">Customer paver quantity: <strong>{customerPaverOrder.quantity ?? quantities.pavingAreaM2} m²</strong>{paverWastePercent.trim() ? ` including ${paverWastePercent}% waste` : " before any waste allowance"}. Material supply charge remains $0.</div>}</div> : null}
           {needsRoadbase ? <MaterialSupplyRow label={`${baseMaterialName} · ${formatMaterialQuantity(quantities.roadbaseTonnes)} t`} supplyMethod={roadbaseSupplyMethod} onSupplyMethodChange={(value) => { setRoadbaseSupplyMethod(value); if (value !== "business") setRoadbaseItemId(""); }} itemId={roadbaseItemId} onItemChange={setRoadbaseItemId} items={baseMaterials} match={baseMatch} /> : null}
           {needsBedding ? <MaterialSupplyRow label={`${beddingMaterialName} · ${formatMaterialQuantity(quantities.beddingSandOrderVolumeM3)} m³`} supplyMethod={beddingSupplyMethod} onSupplyMethodChange={(value) => { setBeddingSupplyMethod(value); if (value !== "business") setBeddingItemId(""); }} itemId={beddingItemId} onItemChange={setBeddingItemId} items={bedding} match={beddingMatch} /> : null}
-          {needsEdging ? <MaterialSupplyRow label={`Edging · ${formatMaterialQuantity(quantities.edgingM)} m`} supplyMethod={edgingSupplyMethod} onSupplyMethodChange={(value) => { setEdgingSupplyMethod(value); if (value !== "business") setEdgingItemId(""); }} itemId={edgingItemId} onItemChange={setEdgingItemId} items={edging} match={edgingMatch} /> : null}
+          {needsEdging && edgeHaunching ? <div className="space-y-3 rounded-xl border border-slate-200 p-3"><div className="text-sm font-semibold text-slate-950">Edge haunching · {formatMaterialQuantity(edgeHaunching.edgingM)} m</div><div className="rounded-lg bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-700"><strong>Edge haunching recipe:</strong> {formatMaterialQuantity(edgeHaunching.brickiesSandShovels)} shovels × {settings?.edging_shovel_litres ?? 6} L = <strong>{formatMaterialQuantity(edgeHaunching.brickiesSandM3, 3)} m³ brickies sand</strong> + <strong>{formatMaterialQuantity(edgeHaunching.cementBags)} × {settings?.edging_cement_bag_kg ?? 20} kg grey cement bag</strong>. Calculated from the saved business recipe; no extra edging waste is added.</div>{edgeSandItem && edgeCementItem ? <div className="space-y-2 text-xs text-slate-600"><div><strong className="text-slate-900">Sand:</strong> {edgeSandItem.item_name} · ${(edgeSandItem.unit_cost_cents_ex_gst / 100).toFixed(2)} ex GST / m³</div><div><strong className="text-slate-900">Cement:</strong> {edgeCementItem.item_name} · ${(edgeCementItem.unit_cost_cents_ex_gst / 100).toFixed(2)} ex GST / bag</div></div> : <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">Approved edge-haunching sand/cement price-book items are missing.</div>}</div> : null}
         </Card>
         <div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setStep(1)}>Back</Button><Button className="flex-1" disabled={!materialsReady} onClick={() => setStep(3)}>Labour &amp; equipment</Button></div>
       </div> : null}
