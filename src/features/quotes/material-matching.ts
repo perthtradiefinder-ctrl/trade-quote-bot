@@ -51,7 +51,7 @@ function significantTokens(value: string): string[] {
 }
 
 function itemSearchText(item: PriceBookItem): string {
-  return [item.item_name, item.item_code, item.supplier_name ?? "", item.supplier_sku ?? ""].join(" ");
+  return [item.item_name, item.item_code, item.supplier_name ?? ""].join(" ");
 }
 
 function scoreCandidate(target: string, item: PriceBookItem): { score: number; exact: boolean } {
