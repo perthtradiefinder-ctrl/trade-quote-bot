@@ -66,6 +66,9 @@ export type PricingSettings = {
   business_id: string;
   default_markup_basis_points: number;
   material_deposit_basis_points: number;
+  base_order_factor_basis_points: number;
+  base_loose_density_t_per_m3: number;
+  bedding_order_factor_basis_points: number;
 };
 
 export type PricingLineInput = {
