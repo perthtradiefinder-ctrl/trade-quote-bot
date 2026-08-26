@@ -26,10 +26,27 @@ export type WorkCostLine = {
   quantity: string;
 };
 
+const NUMBER_WORDS: Record<string, string> = {
+  one: "1",
+  two: "2",
+  three: "3",
+  four: "4",
+  five: "5",
+  six: "6",
+  seven: "7",
+  eight: "8",
+  nine: "9",
+  ten: "10",
+};
+
+function normalizeCapturedNumber(value: string): string {
+  return NUMBER_WORDS[value.toLowerCase()] ?? value;
+}
+
 function firstNumber(text: string, patterns: RegExp[]): string | null {
   for (const pattern of patterns) {
     const match = pattern.exec(text);
-    if (match?.[1]) return match[1];
+    if (match?.[1]) return normalizeCapturedNumber(match[1]);
   }
   return null;
 }
@@ -80,7 +97,10 @@ export function detectOperationalRequirements(rawText: string): OperationalRequi
   }
 
   if (/mobilisation|mobilization/.test(text)) {
-    const count = firstNumber(text, [/(\d+(?:\.\d+)?)\s+mobilisations?/, /(\d+(?:\.\d+)?)\s+mobilizations?/, /(?:allow|requires?|required)\s+(\d+(?:\.\d+)?)\s+mobilisations?/, /(?:allow|requires?|required)\s+(\d+(?:\.\d+)?)\s+mobilizations?/]);
+    const count = firstNumber(text, [
+      /(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\s+mobilisations?/,
+      /(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\s+mobilizations?/,
+    ]);
     pushUnique(requirements, {
       kind: "mobilisation",
       label: "Mobilisations",
@@ -92,7 +112,7 @@ export function detectOperationalRequirements(rawText: string): OperationalRequi
   }
 
   if (/site clean[- ]?ups?|clean[- ]?ups?/.test(text)) {
-    const count = firstNumber(text, [/(\d+(?:\.\d+)?)\s+(?:site\s+)?clean[- ]?ups?/, /allow\s+(\d+(?:\.\d+)?)\s+(?:site\s+)?clean[- ]?ups?/]);
+    const count = firstNumber(text, [/(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:site\s+)?clean[- ]?ups?/]);
     pushUnique(requirements, {
       kind: "site_cleanup",
       label: "Site clean-ups",
