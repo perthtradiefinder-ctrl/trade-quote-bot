@@ -1,4 +1,4 @@
-import { Calculator, Check, ChevronLeft, ChevronRight, LockKeyhole } from "lucide-react";
+import { AlertTriangle, Calculator, Check, ChevronLeft, ChevronRight, LockKeyhole, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { calculatePavingQuantities, calculateQuantityWithWasteBasisPoints, type PavingQuantityResult } from "../../lib/quantities/paving";
@@ -6,11 +6,13 @@ import { Button, Card, EmptyState, ErrorBanner, Field, Input, LoadingBlock, Page
 import { useBusiness } from "../features/business/BusinessProvider";
 import { addDaysIso, buildPricingInput, priceBookLine } from "../features/quotes/builder";
 import { inferExplicitWastePercent, inferPaverSupplyMethod, materialRequirementReady, materialSupplyLabel, percentToBasisPoints, shouldPriceMaterial, type MaterialSupplyMethod } from "../features/quotes/materials";
+import { detectOperationalRequirements, newWorkCostLine, workCostLinesReady, type OperationalRequirement, type WorkCostLine } from "../features/quotes/work";
 import { calculateQuote, createQuoteVersion, formatBasisPoints, formatCents, listCustomers, listJobs, listPriceBookItems, loadBusinessPricingContext } from "../lib/data";
 import type { BusinessProfile, Customer, Job, PriceBookItem, PricingCalculation, PricingLineInput, PricingSettings } from "../lib/types";
 
 const STEPS = ["Job", "Measurements", "Materials", "Labour & equipment", "Review"] as const;
 const SERVICE_TYPES = ["New paving installation", "Driveway paving", "Remove and replace paving", "Pool paving", "Paving repairs"];
+const NON_MATERIAL_TYPES = new Set(["labour", "equipment", "subcontractor", "disposal", "fee"]);
 
 type Measurements = {
   areaM2: string;
@@ -33,6 +35,8 @@ type IntakeDraft = {
   notes?: string;
   description?: string;
 };
+
+type RequirementResolution = "pending" | "priced" | "included" | "excluded";
 
 const EMPTY_MEASUREMENTS: Measurements = {
   areaM2: "",
@@ -70,14 +74,7 @@ function ItemSelect({ label, value, onChange, items, required = false }: { label
   );
 }
 
-function MaterialSupplyRow({
-  label,
-  supplyMethod,
-  onSupplyMethodChange,
-  itemId,
-  onItemChange,
-  items,
-}: {
+function MaterialSupplyRow({ label, supplyMethod, onSupplyMethodChange, itemId, onItemChange, items }: {
   label: string;
   supplyMethod: MaterialSupplyMethod;
   onSupplyMethodChange: (value: MaterialSupplyMethod) => void;
@@ -107,11 +104,62 @@ function MaterialSupplyRow({
   );
 }
 
-function ResourceRow({ label, itemId, setItemId, quantity, setQuantity, items }: { label: string; itemId: string; setItemId: (value: string) => void; quantity: string; setQuantity: (value: string) => void; items: PriceBookItem[] }) {
+function WorkCostRow({ line, index, items, onChange, onRemove, removable }: {
+  line: WorkCostLine;
+  index: number;
+  items: PriceBookItem[];
+  onChange: (next: WorkCostLine) => void;
+  onRemove: () => void;
+  removable: boolean;
+}) {
+  const selected = items.find((item) => item.id === line.itemId);
   return (
-    <div className="grid grid-cols-[1fr_100px] gap-2">
-      <ItemSelect label={label} value={itemId} onChange={setItemId} items={items} />
-      <Field label="Qty"><Input inputMode="decimal" value={quantity} onChange={(event) => setQuantity(event.target.value)} disabled={!itemId} /></Field>
+    <div className="rounded-xl border border-slate-200 p-3">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <div className="text-sm font-semibold text-slate-950">Cost line {index + 1}</div>
+        {removable ? <button type="button" onClick={onRemove} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500"><Trash2 size={14} /> Remove</button> : null}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-[1fr_120px]">
+        <Field label="Approved price-book item">
+          <Select value={line.itemId} onChange={(event) => onChange({ ...line, itemId: event.target.value })}>
+            <option value="">Not used</option>
+            {items.map((item) => <option key={item.id} value={item.id}>{item.item_name} · {item.item_type} · {item.unit_code}</option>)}
+          </Select>
+        </Field>
+        <Field label={selected ? `Qty · ${selected.unit_code}` : "Qty"}>
+          <Input inputMode="decimal" value={line.quantity} onChange={(event) => onChange({ ...line, quantity: event.target.value })} disabled={!line.itemId} placeholder={selected ? selected.unit_code : ""} />
+        </Field>
+      </div>
+      {selected ? <div className="mt-2 text-xs leading-5 text-slate-500">Rate comes only from approved price-book item <strong>{selected.item_code}</strong>. Enter the physical quantity for its <strong>{selected.unit_code}</strong> unit.</div> : null}
+    </div>
+  );
+}
+
+function RequirementCard({ requirement, resolution, onResolutionChange, priceLineAvailable }: {
+  requirement: OperationalRequirement;
+  resolution: RequirementResolution;
+  onResolutionChange: (value: RequirementResolution) => void;
+  priceLineAvailable: boolean;
+}) {
+  const quantityText = requirement.explicitQuantity
+    ? `${requirement.explicitQuantity}${requirement.unitHint === "m" ? " m" : requirement.unitHint === "each" ? " each" : ""}`
+    : null;
+  return (
+    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+      <div className="text-sm font-semibold text-slate-950">{requirement.label}</div>
+      <div className="mt-1 text-xs leading-5 text-slate-600">{requirement.detail}</div>
+      {quantityText ? <div className="mt-2 inline-flex rounded-full bg-white px-2 py-1 text-xs font-bold text-amber-900">Detected fact: {quantityText}</div> : null}
+      <div className="mt-3">
+        <Field label="How is this accounted for?">
+          <Select value={resolution} onChange={(event) => onResolutionChange(event.target.value as RequirementResolution)}>
+            <option value="pending">Confirm before pricing</option>
+            <option value="priced">Priced by a Step 4 price-book line</option>
+            <option value="included">Included in another selected cost/material line</option>
+            <option value="excluded">Explicitly excluded / not applicable</option>
+          </Select>
+        </Field>
+      </div>
+      {resolution === "priced" && !priceLineAvailable ? <div className="mt-2 text-xs font-semibold leading-5 text-red-700">Add a valid price-book cost line below using one of: {requirement.suggestedItemTypes.join(", ")}.</div> : null}
     </div>
   );
 }
@@ -141,12 +189,9 @@ export function NewQuotePage() {
   const [roadbaseItemId, setRoadbaseItemId] = useState("");
   const [beddingItemId, setBeddingItemId] = useState("");
   const [edgingItemId, setEdgingItemId] = useState("");
-  const [labourItemId, setLabourItemId] = useState("");
-  const [labourQty, setLabourQty] = useState("");
-  const [equipmentItemId, setEquipmentItemId] = useState("");
-  const [equipmentQty, setEquipmentQty] = useState("");
-  const [disposalItemId, setDisposalItemId] = useState("");
-  const [disposalQty, setDisposalQty] = useState("");
+  const [workLines, setWorkLines] = useState<WorkCostLine[]>([newWorkCostLine("work-1")]);
+  const [requirementResolution, setRequirementResolution] = useState<Record<string, RequirementResolution>>({});
+  const [workConfirmed, setWorkConfirmed] = useState(false);
   const [calculation, setCalculation] = useState<PricingCalculation | null>(null);
   const [customerMessage, setCustomerMessage] = useState("");
   const [assumptions, setAssumptions] = useState("");
@@ -172,41 +217,43 @@ export function NewQuotePage() {
       setProfile(context.profile);
       setSettings(context.settings);
       const requestedJob = nextJobs.find((job) => job.id === (searchParams.get("job") ?? ""));
-      if (requestedJob) {
-        setJobId(requestedJob.id);
-        setCustomerId(requestedJob.customer_id);
-        if (searchParams.get("intake") === "1") {
-          const key = `quickquote:intake:${requestedJob.id}`;
-          const raw = sessionStorage.getItem(key);
-          if (raw) {
-            try {
-              const draft = JSON.parse(raw) as IntakeDraft;
-              const requestedService = draft.serviceType ?? "";
-              const nextService = SERVICE_TYPES.includes(requestedService) ? requestedService : SERVICE_TYPES[0];
-              const intakeContext = [draft.description?.trim(), draft.notes?.trim()].filter(Boolean).join("\n");
-              setServiceType(nextService);
-              setMeasurements({
-                ...EMPTY_MEASUREMENTS,
-                areaM2: draft.areaM2?.trim() || "",
-                excavationDepthMm: draft.excavationDepthMm?.trim() || "0",
-                baseDepthMm: draft.baseDepthMm?.trim() || "0",
-                beddingDepthMm: draft.beddingDepthMm?.trim() || "0",
-                edgingM: draft.edgingM?.trim() || "0",
-              });
-              setConfirmedIntakeContext(intakeContext);
-              const inferredSupply = inferPaverSupplyMethod(intakeContext);
-              if (inferredSupply) setPaverSupplyMethod(inferredSupply);
-              const inferredWaste = inferExplicitWastePercent(intakeContext);
-              if (inferredWaste) setPaverWastePercent(inferredWaste);
-              setCustomerMessage(`${nextService} quote for ${requestedJob.label}.`);
-              setStep(1);
-              sessionStorage.removeItem(key);
-            } catch {
-              sessionStorage.removeItem(key);
-              setError("AI intake could not be restored. Re-enter the measurements manually.");
-            }
-          }
-        }
+      if (!requestedJob) return;
+
+      setJobId(requestedJob.id);
+      setCustomerId(requestedJob.customer_id);
+      const contextKey = `quickquote:context:${requestedJob.id}`;
+      const storedContext = sessionStorage.getItem(contextKey) ?? "";
+      if (storedContext) setConfirmedIntakeContext(storedContext);
+
+      if (searchParams.get("intake") !== "1") return;
+      const key = `quickquote:intake:${requestedJob.id}`;
+      const raw = sessionStorage.getItem(key);
+      if (!raw) return;
+
+      try {
+        const draft = JSON.parse(raw) as IntakeDraft;
+        const requestedService = draft.serviceType ?? "";
+        const nextService = SERVICE_TYPES.includes(requestedService) ? requestedService : SERVICE_TYPES[0];
+        const intakeContext = [draft.description?.trim(), draft.notes?.trim()].filter(Boolean).join("\n");
+        setServiceType(nextService);
+        setMeasurements({
+          ...EMPTY_MEASUREMENTS,
+          areaM2: draft.areaM2?.trim() || "",
+          excavationDepthMm: draft.excavationDepthMm?.trim() || "0",
+          baseDepthMm: draft.baseDepthMm?.trim() || "0",
+          beddingDepthMm: draft.beddingDepthMm?.trim() || "0",
+          edgingM: draft.edgingM?.trim() || "0",
+        });
+        setConfirmedIntakeContext(intakeContext);
+        sessionStorage.setItem(contextKey, intakeContext);
+        const inferredSupply = inferPaverSupplyMethod(intakeContext);
+        if (inferredSupply) setPaverSupplyMethod(inferredSupply);
+        const inferredWaste = inferExplicitWastePercent(intakeContext);
+        if (inferredWaste) setPaverWastePercent(inferredWaste);
+        setCustomerMessage(`${nextService} quote for ${requestedJob.label}.`);
+        setStep(1);
+      } catch {
+        setError("AI intake could not be restored. Re-enter the measurements manually.");
       }
     }).catch((cause) => setError(cause instanceof Error ? cause.message : "Quote setup failed to load"))
       .finally(() => setLoading(false));
@@ -217,6 +264,11 @@ export function NewQuotePage() {
     setQuantitiesConfirmed(false);
     setCalculation(null);
   }, [measurements]);
+
+  useEffect(() => {
+    setWorkConfirmed(false);
+    setCalculation(null);
+  }, [workLines, requirementResolution]);
 
   useEffect(() => {
     const job = jobs.find((item) => item.id === jobId);
@@ -235,9 +287,10 @@ export function NewQuotePage() {
   const roadbase = items.filter((item) => item.item_type === "material" && item.unit_code === "tonne");
   const bedding = items.filter((item) => item.item_type === "material" && item.unit_code === "m3");
   const edging = items.filter((item) => item.item_type === "material" && item.unit_code === "m");
-  const labour = items.filter((item) => item.item_type === "labour");
-  const equipment = items.filter((item) => item.item_type === "equipment");
-  const disposal = items.filter((item) => item.item_type === "disposal");
+  const workItems = useMemo(() => items.filter((item) => NON_MATERIAL_TYPES.has(item.item_type)).sort((left, right) => `${left.item_type}:${left.item_name}`.localeCompare(`${right.item_type}:${right.item_name}`)), [items]);
+
+  const operationalContext = confirmedIntakeContext || [selectedJob?.description, selectedJob?.site_notes].filter(Boolean).join("\n");
+  const operationalRequirements = useMemo(() => detectOperationalRequirements(operationalContext), [operationalContext]);
 
   const customerPaverOrder = useMemo(() => {
     if (!quantities || paverSupplyMethod !== "customer") return { quantity: null as string | null, error: null as string | null };
@@ -294,21 +347,16 @@ export function NewQuotePage() {
   function buildLines(): PricingLineInput[] {
     if (!settings || !quantities || !quantitiesConfirmed) throw new Error("Confirmed quantities are required before pricing");
     const lines: PricingLineInput[] = [];
-
     if (shouldPriceMaterial(paverSupplyMethod)) lines.push(makeLine(paverItemId, quantities.pavingAreaM2, "pavers", settings.default_markup_basis_points));
     if (isPositive(quantities.roadbaseTonnes) && shouldPriceMaterial(roadbaseSupplyMethod)) lines.push(makeLine(roadbaseItemId, quantities.roadbaseTonnes, "roadbase", settings.default_markup_basis_points));
     if (isPositive(quantities.beddingSandOrderVolumeM3) && shouldPriceMaterial(beddingSupplyMethod)) lines.push(makeLine(beddingItemId, quantities.beddingSandOrderVolumeM3, "bedding", settings.default_markup_basis_points));
     if (isPositive(quantities.edgingM) && shouldPriceMaterial(edgingSupplyMethod)) lines.push(makeLine(edgingItemId, quantities.edgingM, "edging", settings.default_markup_basis_points));
 
-    for (const [itemId, quantity, lineId] of [
-      [labourItemId, labourQty, "labour"],
-      [equipmentItemId, equipmentQty, "equipment"],
-      [disposalItemId, disposalQty, "disposal"],
-    ] as const) {
-      if (!itemId && !quantity) continue;
-      if (!itemId || !isPositive(quantity)) throw new Error(`Select an approved ${lineId} item and enter a quantity greater than zero`);
-      lines.push(makeLine(itemId, quantity, lineId, settings.default_markup_basis_points));
-    }
+    workLines.forEach((line, index) => {
+      if (!line.itemId && !line.quantity.trim()) return;
+      if (!line.itemId || !isPositive(line.quantity)) throw new Error(`Complete Step 4 cost line ${index + 1} with an approved item and positive quantity`);
+      lines.push(makeLine(line.itemId, line.quantity, `work-${index + 1}`, settings.default_markup_basis_points));
+    });
     return lines;
   }
 
@@ -327,11 +375,36 @@ export function NewQuotePage() {
     return notes;
   }
 
+  function operationalAuditNotes(): string[] {
+    return operationalRequirements.map((requirement) => {
+      const resolution = requirementResolution[requirement.kind] ?? "pending";
+      return `Operational requirement - ${requirement.label}: ${resolution}. ${requirement.detail}`;
+    });
+  }
+
+  function requirementPriceLineAvailable(requirement: OperationalRequirement): boolean {
+    return workLines.some((line) => {
+      if (!line.itemId || !isPositive(line.quantity)) return false;
+      const item = itemById.get(line.itemId);
+      return Boolean(item && requirement.suggestedItemTypes.includes(item.item_type as never));
+    });
+  }
+
+  const requirementsReady = operationalRequirements.every((requirement) => {
+    const resolution = requirementResolution[requirement.kind] ?? "pending";
+    if (resolution === "pending") return false;
+    if (resolution === "priced") return requirementPriceLineAvailable(requirement);
+    return true;
+  });
+
   async function priceQuote() {
     if (!business || !profile || !settings) return;
     setBusy(true);
     setError(null);
     try {
+      if (!workCostLinesReady(workLines)) throw new Error("Complete or remove every Step 4 cost line before pricing");
+      if (!requirementsReady) throw new Error("Resolve every detected operational requirement before pricing");
+      if (!workConfirmed) throw new Error("Confirm the Step 4 operational quantities before pricing");
       const input = buildPricingInput({
         businessId: business.businessId,
         gstRegistered: profile.gst_registered,
@@ -368,12 +441,15 @@ export function NewQuotePage() {
         internalNotes: [
           `Service template: ${serviceType}`,
           ...materialAuditNotes(),
+          ...operationalAuditNotes(),
           ...(confirmedIntakeContext ? [`Confirmed intake context: ${confirmedIntakeContext}`] : []),
         ],
-        confirmationItems: ["Site quantities confirmed by estimator", "Material supply methods confirmed by estimator"],
+        confirmationItems: ["Site quantities confirmed by estimator", "Material supply methods confirmed by estimator", "Operational requirements and Step 4 quantities confirmed by estimator"],
         paymentTerms: profile.payment_terms,
         validUntil: addDaysIso(profile.default_quote_valid_days),
       });
+      sessionStorage.removeItem(`quickquote:intake:${selectedJob.id}`);
+      sessionStorage.removeItem(`quickquote:context:${selectedJob.id}`);
       navigate(`/quotes/${result.quoteId}`, { replace: true });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Quote could not be saved");
@@ -395,6 +471,7 @@ export function NewQuotePage() {
     && materialRequirementReady({ required: needsBedding, supplyMethod: beddingSupplyMethod, itemId: beddingItemId })
     && materialRequirementReady({ required: needsEdging, supplyMethod: edgingSupplyMethod, itemId: edgingItemId })
   );
+  const step4Ready = workCostLinesReady(workLines) && requirementsReady && workConfirmed;
 
   return (
     <Page>
@@ -435,20 +512,8 @@ export function NewQuotePage() {
       {step === 2 && quantities ? <div className="space-y-4">
         <Card className="space-y-4">
           <div><h2 className="font-semibold text-slate-950">Material supply</h2><p className="mt-1 text-sm leading-6 text-slate-500">Only business-supplied materials require an approved price-book item. Customer-supplied, included or excluded materials keep their measured quantity but add no material supply price.</p></div>
-          <MaterialSupplyRow
-            label={`Pavers · ${quantities.pavingAreaM2} m²`}
-            supplyMethod={paverSupplyMethod}
-            onSupplyMethodChange={(value) => { setPaverSupplyMethod(value); if (value !== "business") setPaverItemId(""); }}
-            itemId={paverItemId}
-            onItemChange={setPaverItemId}
-            items={pavers}
-          />
-          {paverSupplyMethod === "customer" ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
-            <Field label="Customer paver waste %" hint="Optional. This is order guidance only and is not passed to the pricing engine.">
-              <Input inputMode="decimal" value={paverWastePercent} onChange={(event) => setPaverWastePercent(event.target.value)} placeholder="e.g. 7" />
-            </Field>
-            {customerPaverOrder.error ? <div className="mt-2 text-xs font-semibold text-red-700">{customerPaverOrder.error}</div> : <div className="mt-2 text-xs leading-5 text-amber-900">Customer paver quantity: <strong>{customerPaverOrder.quantity ?? quantities.pavingAreaM2} m²</strong>{paverWastePercent.trim() ? ` including ${paverWastePercent}% waste` : " before any waste allowance"}. Material supply charge remains $0.</div>}
-          </div> : null}
+          <MaterialSupplyRow label={`Pavers · ${quantities.pavingAreaM2} m²`} supplyMethod={paverSupplyMethod} onSupplyMethodChange={(value) => { setPaverSupplyMethod(value); if (value !== "business") setPaverItemId(""); }} itemId={paverItemId} onItemChange={setPaverItemId} items={pavers} />
+          {paverSupplyMethod === "customer" ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-3"><Field label="Customer paver waste %" hint="Optional. This is order guidance only and is not passed to the pricing engine."><Input inputMode="decimal" value={paverWastePercent} onChange={(event) => setPaverWastePercent(event.target.value)} placeholder="e.g. 7" /></Field>{customerPaverOrder.error ? <div className="mt-2 text-xs font-semibold text-red-700">{customerPaverOrder.error}</div> : <div className="mt-2 text-xs leading-5 text-amber-900">Customer paver quantity: <strong>{customerPaverOrder.quantity ?? quantities.pavingAreaM2} m²</strong>{paverWastePercent.trim() ? ` including ${paverWastePercent}% waste` : " before any waste allowance"}. Material supply charge remains $0.</div>}</div> : null}
           {needsRoadbase ? <MaterialSupplyRow label={`Roadbase · ${quantities.roadbaseTonnes} t`} supplyMethod={roadbaseSupplyMethod} onSupplyMethodChange={(value) => { setRoadbaseSupplyMethod(value); if (value !== "business") setRoadbaseItemId(""); }} itemId={roadbaseItemId} onItemChange={setRoadbaseItemId} items={roadbase} /> : null}
           {needsBedding ? <MaterialSupplyRow label={`Bedding · ${quantities.beddingSandOrderVolumeM3} m³`} supplyMethod={beddingSupplyMethod} onSupplyMethodChange={(value) => { setBeddingSupplyMethod(value); if (value !== "business") setBeddingItemId(""); }} itemId={beddingItemId} onItemChange={setBeddingItemId} items={bedding} /> : null}
           {needsEdging ? <MaterialSupplyRow label={`Edging · ${quantities.edgingM} m`} supplyMethod={edgingSupplyMethod} onSupplyMethodChange={(value) => { setEdgingSupplyMethod(value); if (value !== "business") setEdgingItemId(""); }} itemId={edgingItemId} onItemChange={setEdgingItemId} items={edging} /> : null}
@@ -456,7 +521,24 @@ export function NewQuotePage() {
         <div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setStep(1)}>Back</Button><Button className="flex-1" disabled={!materialsReady} onClick={() => setStep(3)}>Labour &amp; equipment</Button></div>
       </div> : null}
 
-      {step === 3 ? <div className="space-y-4"><Card className="space-y-5"><div><h2 className="font-semibold text-slate-950">Labour, machinery &amp; disposal</h2><p className="mt-1 text-sm text-slate-500">Optional. If selected, a positive quantity is required and the rate comes from the price book.</p></div><ResourceRow label="Labour" itemId={labourItemId} setItemId={setLabourItemId} quantity={labourQty} setQuantity={setLabourQty} items={labour} /><ResourceRow label="Equipment" itemId={equipmentItemId} setItemId={setEquipmentItemId} quantity={equipmentQty} setQuantity={setEquipmentQty} items={equipment} /><ResourceRow label="Disposal" itemId={disposalItemId} setItemId={setDisposalItemId} quantity={disposalQty} setQuantity={setDisposalQty} items={disposal} /></Card><div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setStep(2)}>Back</Button><Button className="flex-1" disabled={busy} onClick={() => void priceQuote()}>{busy ? "Calculating…" : "Calculate price"}</Button></div></div> : null}
+      {step === 3 ? <div className="space-y-4">
+        <Card className="space-y-4">
+          <div className="flex items-start gap-3"><AlertTriangle className="mt-0.5 shrink-0 text-amber-600" size={20} /><div><h2 className="font-semibold text-slate-950">Detected operational requirements</h2><p className="mt-1 text-sm leading-6 text-slate-500">AI/text interpretation identifies what the job says. It does not invent labour hours, hire days, skip counts or prices. Resolve each requirement before pricing.</p></div></div>
+          {operationalRequirements.length ? <div className="space-y-3">{operationalRequirements.map((requirement) => <RequirementCard key={requirement.kind} requirement={requirement} resolution={requirementResolution[requirement.kind] ?? "pending"} onResolutionChange={(value) => setRequirementResolution((current) => ({ ...current, [requirement.kind]: value }))} priceLineAvailable={requirementPriceLineAvailable(requirement)} />)}</div> : <div className="rounded-xl bg-slate-50 p-3 text-sm leading-6 text-slate-600">No detailed operational requirements were recovered from this quote session. Add the required approved cost lines below and confirm them manually.</div>}
+        </Card>
+
+        <Card className="space-y-4">
+          <div><h2 className="font-semibold text-slate-950">Approved labour, machinery, disposal & other costs</h2><p className="mt-1 text-sm leading-6 text-slate-500">Add as many cost lines as needed. Every priced line must use an approved business price-book item and a positive estimator-approved quantity.</p></div>
+          {workItems.length === 0 ? <EmptyState title="No operational price-book items" body="Add labour, equipment, disposal, subcontractor or fee items to the business price book before pricing this work." /> : null}
+          <div className="space-y-3">{workLines.map((line, index) => <WorkCostRow key={line.id} line={line} index={index} items={workItems} onChange={(next) => setWorkLines((current) => current.map((item) => item.id === line.id ? next : item))} onRemove={() => setWorkLines((current) => current.filter((item) => item.id !== line.id))} removable={workLines.length > 1} />)}</div>
+          <Button type="button" variant="secondary" className="w-full" onClick={() => setWorkLines((current) => [...current, newWorkCostLine(`work-${crypto.randomUUID()}`)])}><Plus size={17} className="mr-2 inline" /> Add cost line</Button>
+          {!workCostLinesReady(workLines) ? <div className="text-xs font-semibold text-red-700">Every used cost line needs both an approved item and a quantity greater than zero.</div> : null}
+          {operationalRequirements.length && !requirementsReady ? <div className="text-xs font-semibold leading-5 text-red-700">Resolve every detected requirement. If you choose “Priced”, at least one compatible Step 4 price-book line must be complete.</div> : null}
+          <label className="flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm"><input className="mt-1 h-4 w-4" type="checkbox" checked={workConfirmed} onChange={(event) => setWorkConfirmed(event.target.checked)} disabled={!workCostLinesReady(workLines) || !requirementsReady} /><span><strong className="block text-slate-900">I confirm these operational costs and quantities</strong><span className="mt-1 block text-xs leading-5 text-slate-500">Only approved price-book rates are priced. Detected facts and your requirement resolutions are retained in the quote audit history.</span></span></label>
+        </Card>
+
+        <div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setStep(2)}>Back</Button><Button className="flex-1" disabled={busy || !step4Ready} onClick={() => void priceQuote()}>{busy ? "Calculating…" : "Calculate price"}</Button></div>
+      </div> : null}
 
       {step === 4 && calculation ? <div className="space-y-4"><Card><div className="flex items-center gap-2"><LockKeyhole size={18} className="text-slate-500" /><h2 className="font-semibold text-slate-950">Internal profitability</h2></div><div className="mt-4 space-y-2 text-sm">{calculation.lines.map((line) => <div key={line.lineId} className="flex items-start justify-between gap-4 border-b border-slate-100 pb-2"><div><div className="font-medium text-slate-900">{line.itemName}</div><div className="text-xs text-slate-500">{line.quantity} {line.unitCode} · waste {(line.wasteBasisPoints / 100).toFixed(0)}%</div></div><div className="text-right"><div className="font-semibold">{formatCents(line.lineSellCentsExGst)}</div><div className="text-xs text-slate-500">cost {formatCents(line.lineCostCentsExGst)}</div></div></div>)}<div className="pt-2"><div className="flex justify-between"><span>Total cost ex GST</span><strong>{formatCents(calculation.totalCostCentsExGst)}</strong></div><div className="mt-2 flex justify-between"><span>Sell ex GST</span><strong>{formatCents(calculation.subtotalCentsExGst)}</strong></div><div className="mt-2 flex justify-between"><span>GST</span><strong>{formatCents(calculation.gstCents)}</strong></div><div className="mt-2 flex justify-between text-base"><span>Customer total</span><strong>{formatCents(calculation.totalCentsIncGst)}</strong></div><div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3"><div><div className="text-xs text-slate-500">Gross profit ex GST</div><div className="mt-1 font-bold">{formatCents(calculation.grossProfitCentsExGst)}</div></div><div><div className="text-xs text-slate-500">Gross margin</div><div className="mt-1 font-bold">{formatBasisPoints(calculation.grossMarginBasisPoints)}</div></div></div>{settings ? <div className="mt-3 text-xs leading-5 text-slate-500">Default markup: {formatBasisPoints(settings.default_markup_basis_points)}. Markup and margin are different measures.</div> : null}</div></div></Card><Card className="space-y-4"><Field label="Customer quote message"><Textarea value={customerMessage} onChange={(event) => setCustomerMessage(event.target.value)} maxLength={12000} required /></Field><Field label="Assumptions" hint="One per line"><Textarea value={assumptions} onChange={(event) => setAssumptions(event.target.value)} /></Field><Field label="Exclusions" hint="One per line"><Textarea value={exclusions} onChange={(event) => setExclusions(event.target.value)} /></Field><div className="flex items-start gap-2 rounded-xl bg-emerald-50 p-3 text-xs leading-5 text-emerald-800"><Check size={16} className="mt-0.5 shrink-0" /> Supabase independently rebuilds every price-book line, waste amount, markup, GST, deposit, profit and margin before saving.</div></Card><div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => { setCalculation(null); setStep(3); }}>Back</Button><Button className="flex-1" disabled={busy || !customerMessage.trim()} onClick={() => void saveQuote()}>{busy ? "Saving…" : "Create quote"}</Button></div></div> : null}
     </Page>
