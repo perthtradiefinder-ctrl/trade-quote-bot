@@ -1,19 +1,28 @@
-name: QuickQuote verification
+name: QuickQuote CI/CD
 
 on:
   push:
-    branches: [main, frontend-v1, final-ui-v1]
+    branches: [main]
   pull_request:
     branches: [main]
+  issues:
+    types: [opened]
+
+concurrency:
+  group: quickquote-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
   verify:
+    if: github.event_name != 'issues' || github.event.issue.title == 'QuickQuote production release'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'issues' && 'main' || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -21,41 +30,39 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm test
       - run: npm run build
-      - name: Package verified Netlify source
+      - name: Stamp verified commit
+        if: github.event_name != 'pull_request'
+        run: echo "$GITHUB_SHA" > dist/build-sha.txt
+      - name: Package verified production artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: quickquote-netlify-source
+          name: quickquote-production-${{ github.sha }}
           if-no-files-found: error
           path: |
-            package.json
-            package-lock.json
-            netlify.toml
-            index.html
-            tsconfig.json
-            vite.config.ts
-            src
-            lib
+            dist
             netlify/quickquote-functions
+            netlify.toml
 
   deploy-production:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'issues' && github.event.issue.title == 'QuickQuote production release')
     needs: verify
     runs-on: ubuntu-latest
+    environment: production
     env:
       NETLIFY_SITE_ID: 5b1061cd-057a-4dfe-a24e-54d8c76c698c
       NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/download-artifact@v4
         with:
-          node-version: 24
-          cache: npm
-      - run: npm ci --no-audit --no-fund
-      - name: Require Netlify token
+          name: quickquote-production-${{ github.sha }}
+      - name: Verify artifact SHA
         run: |
-          if [ -z "$NETLIFY_AUTH_TOKEN" ]; then
-            echo "NETLIFY_AUTH_TOKEN is not configured in GitHub Actions."
-            exit 1
-          fi
-      - name: Deploy production
-        run: npx --yes netlify-cli@latest deploy --prod --build --site "$NETLIFY_SITE_ID" --auth "$NETLIFY_AUTH_TOKEN"
+          test "$(cat dist/build-sha.txt)" = "$GITHUB_SHA"
+          echo "Deploying verified commit $GITHUB_SHA"
+      - name: Require Netlify credentials
+        run: |
+          test -n "$NETLIFY_AUTH_TOKEN" || { echo "NETLIFY_AUTH_TOKEN is missing"; exit 1; }
+          test -n "$NETLIFY_SITE_ID" || { echo "NETLIFY_SITE_ID is missing"; exit 1; }
+      - name: Deploy exact verified artifact
+        run: npx --yes netlify-cli@23.11.1 deploy --prod --dir=dist --functions=netlify/quickquote-functions --site "$NETLIFY_SITE_ID" --auth "$NETLIFY_AUTH_TOKEN" --message "QuickQuote $GITHUB_SHA"

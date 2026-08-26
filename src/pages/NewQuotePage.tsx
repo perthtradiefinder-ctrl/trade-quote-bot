@@ -8,6 +8,10 @@ import { useBusiness } from "../features/business/BusinessProvider";
 import { addDaysIso, buildPricingInput, priceBookLine } from "../features/quotes/builder";
 import { inferExplicitWastePercent, inferPaverSupplyMethod, materialRequirementReady, materialSupplyLabel, percentToBasisPoints, shouldPriceMaterial, type MaterialSupplyMethod } from "../features/quotes/materials";
 import { extractSupplierPriceReference, findApprovedMaterialMatch, formatMaterialQuantity, formatSupplierPriceReference, inferPaverMaterialName, type ApprovedMaterialMatch } from "../features/quotes/material-matching";
+import { MissingMaterialApproval } from "../features/quotes/MissingMaterialApproval";
+import { buildCustomerScopeDraft } from "../features/quotes/customer-scope";
+import { calculatePaverPurchasePlan, type MaterialPurchaseRule } from "../features/quotes/paver-purchasing";
+import { listMaterialPurchaseRules } from "../features/quotes/purchase-rules-data";
 import { detectOperationalRequirements, newWorkCostLine, workCostLinesReady, type OperationalRequirement, type WorkCostLine } from "../features/quotes/work";
 import { calculateQuote, createQuoteVersion, formatBasisPoints, formatCents, listCustomers, listJobs, listPriceBookItems, loadBusinessPricingContext } from "../lib/data";
 import type { BusinessProfile, Customer, Job, PriceBookItem, PricingCalculation, PricingLineInput, PricingSettings } from "../lib/types";
@@ -210,6 +214,7 @@ export function NewQuotePage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [items, setItems] = useState<PriceBookItem[]>([]);
+  const [purchaseRules, setPurchaseRules] = useState<MaterialPurchaseRule[]>([]);
   const [profile, setProfile] = useState<BusinessProfile | null>(null);
   const [settings, setSettings] = useState<PricingSettings | null>(null);
   const [customerId, setCustomerId] = useState("");
@@ -247,10 +252,12 @@ export function NewQuotePage() {
       listJobs(business.businessId),
       listPriceBookItems(business.businessId),
       loadBusinessPricingContext(business.businessId),
-    ]).then(([nextCustomers, nextJobs, nextItems, context]) => {
+      listMaterialPurchaseRules(business.businessId),
+    ]).then(([nextCustomers, nextJobs, nextItems, context, nextPurchaseRules]) => {
       setCustomers(nextCustomers.filter((customer) => customer.status === "active"));
       setJobs(nextJobs);
       setItems(nextItems);
+      setPurchaseRules(nextPurchaseRules);
       setProfile(context.profile);
       setSettings(context.settings);
       const defaultFactors = {
@@ -300,7 +307,7 @@ export function NewQuotePage() {
         const paverTarget = inferPaverMaterialName(intakeContext);
         const baseTarget = inferMaterialName(intakeContext, "base");
         const beddingTarget = inferMaterialName(intakeContext, "bedding");
-        const paverMatch = findApprovedMaterialMatch(nextItems.filter((item) => item.item_type === "material" && item.unit_code === "m2"), paverTarget, "paver");
+        const paverMatch = findApprovedMaterialMatch(nextItems.filter((item) => item.item_type === "material" && (item.unit_code === "m2" || (item.unit_code === "each" && /paver|pave|flagstone/i.test(item.item_name)))), paverTarget, "paver");
         const baseMatch = findApprovedMaterialMatch(nextItems.filter((item) => item.item_type === "material" && item.unit_code === "tonne"), baseTarget, "base");
         const beddingMatch = findApprovedMaterialMatch(nextItems.filter((item) => item.item_type === "material" && item.unit_code === "m3"), beddingTarget, "bedding");
         if (paverMatch.itemId) setPaverItemId(paverMatch.itemId);
@@ -340,7 +347,7 @@ export function NewQuotePage() {
   const selectedJob = jobs.find((job) => job.id === jobId);
   const filteredJobs = customerId ? jobs.filter((job) => job.customer_id === customerId) : jobs;
   const itemById = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
-  const pavers = items.filter((item) => item.item_type === "material" && item.unit_code === "m2");
+  const pavers = items.filter((item) => item.item_type === "material" && (item.unit_code === "m2" || (item.unit_code === "each" && /paver|pave|flagstone/i.test(item.item_name))));
   const baseMaterials = items.filter((item) => item.item_type === "material" && item.unit_code === "tonne");
   const bedding = items.filter((item) => item.item_type === "material" && item.unit_code === "m3");
   const edgeSandItem = items.find((item) => item.item_code === "PAV-EDGE-SAND-01") ?? null;
@@ -353,6 +360,12 @@ export function NewQuotePage() {
   const beddingMaterialName = inferMaterialName(operationalContext, "bedding");
   const paverMaterialName = inferPaverMaterialName(operationalContext);
   const paverMatch = useMemo(() => findApprovedMaterialMatch(pavers, paverMaterialName, "paver"), [items, paverMaterialName]);
+  const selectedPaver = itemById.get(paverItemId) ?? null;
+  const paverPurchaseRule = useMemo(() => purchaseRules.find((rule) => rule.item_id === paverItemId && rule.price_book_version_number === selectedPaver?.current_version) ?? null, [purchaseRules, paverItemId, selectedPaver?.current_version]);
+  const paverPurchasePlan = useMemo(() => {
+    if (!quantities || paverSupplyMethod !== "business" || !paverPurchaseRule) return null;
+    return calculatePaverPurchasePlan(quantities.pavingAreaM2, paverPurchaseRule);
+  }, [quantities, paverSupplyMethod, paverPurchaseRule]);
   const baseMatch = useMemo(() => findApprovedMaterialMatch(baseMaterials, baseMaterialName, "base"), [items, baseMaterialName]);
   const beddingMatch = useMemo(() => findApprovedMaterialMatch(bedding, beddingMaterialName, "bedding"), [items, beddingMaterialName]);
   const edgeHaunching = useMemo(() => {
@@ -421,7 +434,16 @@ export function NewQuotePage() {
   function buildLines(): PricingLineInput[] {
     if (!settings || !quantities || !quantitiesConfirmed) throw new Error("Confirmed quantities are required before pricing");
     const lines: PricingLineInput[] = [];
-    if (shouldPriceMaterial(paverSupplyMethod)) lines.push(makeLine(paverItemId, quantities.pavingAreaM2, "pavers", settings.default_markup_basis_points));
+    if (shouldPriceMaterial(paverSupplyMethod)) {
+      const paverItem = itemById.get(paverItemId);
+      if (!paverItem) throw new Error("Select an approved paver price-book item");
+      if (paverItem.unit_code === "each") {
+        if (!paverPurchasePlan) throw new Error("This paver pack item needs an approved full-pack purchasing rule before pricing");
+        lines.push(makeLine(paverItemId, paverPurchasePlan.packs, "pavers", settings.default_markup_basis_points));
+      } else {
+        lines.push(makeLine(paverItemId, quantities.pavingAreaM2, "pavers", settings.default_markup_basis_points));
+      }
+    }
     if (isPositive(quantities.roadbaseTonnes) && shouldPriceMaterial(roadbaseSupplyMethod)) lines.push(makeLine(roadbaseItemId, quantities.roadbaseTonnes, "base-material", settings.default_markup_basis_points));
     if (isPositive(quantities.beddingSandOrderVolumeM3) && shouldPriceMaterial(beddingSupplyMethod)) lines.push(makeLine(beddingItemId, quantities.beddingSandOrderVolumeM3, "bedding", settings.default_markup_basis_points));
     if (edgeHaunching) {
@@ -442,6 +464,7 @@ export function NewQuotePage() {
     if (!quantities) return [];
     const notes: string[] = [];
     if (supplierPriceReference) notes.push(`Supplier price reference captured from estimator: ${supplierPriceReference}. Reference only; approved price-book pricing remains authoritative.`);
+    if (paverPurchasePlan) notes.push(`Paver full-pack purchase: measured ${paverPurchasePlan.measuredAreaM2} m²; waste ${(paverPurchasePlan.wasteBasisPoints / 100).toFixed(0)}%; target ${paverPurchasePlan.targetAreaM2} m²; ${paverPurchasePlan.packs} full packs; supplied coverage ${paverPurchasePlan.suppliedAreaM2} m².`);
     if (!shouldPriceMaterial(paverSupplyMethod)) {
       const wasteText = paverSupplyMethod === "customer" && paverWastePercent.trim() && customerPaverOrder.quantity
         ? `; confirmed waste ${paverWastePercent}% => ${customerPaverOrder.quantity} m² customer order guidance`
@@ -494,6 +517,23 @@ export function NewQuotePage() {
       });
       const result = await calculateQuote(input);
       if (result.calculationVersion !== "pricing-v2") throw new Error("Pricing engine version mismatch. Quote creation stopped");
+      const scopeDraft = buildCustomerScopeDraft({
+        serviceType,
+        areaM2: quantities?.pavingAreaM2 ?? measurements.areaM2,
+        excavationDepthMm: measurements.excavationDepthMm,
+        baseDepthMm: measurements.baseDepthMm,
+        beddingDepthMm: measurements.beddingDepthMm,
+        edgingM: quantities?.edgingM ?? measurements.edgingM,
+        baseMaterialName,
+        beddingMaterialName,
+        paverMaterialName: selectedPaver?.item_name ?? paverMaterialName,
+        paverWasteBasisPoints: paverPurchaseRule?.waste_basis_points ?? selectedPaver?.default_waste_basis_points ?? settings.default_paver_waste_basis_points,
+        operationalContext,
+      });
+      const genericMessage = `${serviceType} quote for ${selectedJob?.label ?? "this job"}.`;
+      setCustomerMessage((current) => !current.trim() || current.trim() === genericMessage ? scopeDraft.message : current);
+      setAssumptions((current) => current.trim() ? current : scopeDraft.assumptions.join("\n"));
+      setExclusions((current) => current.trim() ? current : scopeDraft.exclusions.join("\n"));
       setCalculation(result);
       setStep(4);
     } catch (cause) {
@@ -543,12 +583,19 @@ export function NewQuotePage() {
   const needsRoadbase = Boolean(quantities && isPositive(quantities.roadbaseTonnes));
   const needsBedding = Boolean(quantities && isPositive(quantities.beddingSandOrderVolumeM3));
   const needsEdging = Boolean(quantities && isPositive(quantities.edgingM));
+  const confirmedMaterialSelectionReady = (match: ApprovedMaterialMatch, itemId: string, supplyMethod: MaterialSupplyMethod, required: boolean) => {
+    if (!materialRequirementReady({ required, supplyMethod, itemId })) return false;
+    if (!required || supplyMethod !== "business") return true;
+    if (/^(pavers?|base material|bedding material)$/i.test(match.target.trim())) return Boolean(itemId);
+    return Boolean(match.itemId && itemId === match.itemId);
+  };
   const materialsReady = Boolean(
     quantities
     && !customerPaverOrder.error
-    && materialRequirementReady({ required: true, supplyMethod: paverSupplyMethod, itemId: paverItemId })
-    && materialRequirementReady({ required: needsRoadbase, supplyMethod: roadbaseSupplyMethod, itemId: roadbaseItemId })
-    && materialRequirementReady({ required: needsBedding, supplyMethod: beddingSupplyMethod, itemId: beddingItemId })
+    && confirmedMaterialSelectionReady(paverMatch, paverItemId, paverSupplyMethod, true)
+    && confirmedMaterialSelectionReady(baseMatch, roadbaseItemId, roadbaseSupplyMethod, needsRoadbase)
+    && confirmedMaterialSelectionReady(beddingMatch, beddingItemId, beddingSupplyMethod, needsBedding)
+    && (!selectedPaver || selectedPaver.unit_code !== "each" || Boolean(paverPurchasePlan))
     && (!needsEdging || Boolean(edgeHaunching && edgeSandItem && edgeCementItem))
   );
   const step4Ready = workCostLinesReady(workLines) && requirementsReady && workConfirmed;
@@ -595,7 +642,7 @@ export function NewQuotePage() {
           </div> : null}
           <Button type="button" variant="secondary" className="w-full" onClick={deriveQuantities}><Calculator size={17} className="mr-2 inline" /> Calculate physical quantities</Button>
         </Card>
-        {quantities ? <Card><h3 className="font-semibold text-slate-950">Calculated quantities</h3><dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">{[["Paving", `${quantities.pavingAreaM2} m²`],["Excavation", `${quantities.excavationVolumeM3} m³`],[baseMaterialName, `${formatMaterialQuantity(quantities.roadbaseTonnes)} t`],[beddingMaterialName, `${formatMaterialQuantity(quantities.beddingSandOrderVolumeM3)} m³`],["Edging", `${quantities.edgingM} m`]].map(([name, value]) => <div key={name}><dt className="text-xs text-slate-500">{name}</dt><dd className="mt-0.5 font-semibold text-slate-900">{value}</dd></div>)}</dl><label className="mt-5 flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm"><input className="mt-1 h-4 w-4" type="checkbox" checked={quantitiesConfirmed} onChange={(event) => setQuantitiesConfirmed(event.target.checked)} /><span><strong className="block text-slate-900">I confirm these site quantities</strong><span className="mt-1 block text-xs leading-5 text-slate-500">Price-book waste is applied later by pricing and has not been added here.</span></span></label></Card> : null}
+        {quantities ? <Card><h3 className="font-semibold text-slate-950">Calculated quantities</h3><dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">{[["Paving", `${quantities.pavingAreaM2} m²`],["Excavation", `${quantities.excavationVolumeM3} m³`],[baseMaterialName, `${formatMaterialQuantity(quantities.roadbaseTonnes)} t`],[beddingMaterialName, `${formatMaterialQuantity(quantities.beddingSandOrderVolumeM3)} m³`],["Edging", `${quantities.edgingM} m`]].map(([name, value]) => <div key={name}><dt className="text-xs text-slate-500">{name}</dt><dd className="mt-0.5 font-semibold text-slate-900">{value}</dd></div>)}</dl><label className="mt-5 flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm"><input className="mt-1 h-4 w-4" type="checkbox" checked={quantitiesConfirmed} onChange={(event) => setQuantitiesConfirmed(event.target.checked)} /><span><strong className="block text-slate-900">I confirm these site quantities</strong><span className="mt-1 block text-xs leading-5 text-slate-500">Paver waste and full-pack rounding are resolved in Materials. Base and bedding order factors are already included in these quantities; no extra bulk waste is added unless explicitly approved in the price book.</span></span></label></Card> : null}
         <div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setStep(0)}><ChevronLeft size={17} className="mr-1 inline" /> Back</Button><Button className="flex-1" disabled={!quantities || !quantitiesConfirmed} onClick={() => setStep(2)}>Materials <ChevronRight size={17} className="ml-1 inline" /></Button></div>
       </div> : null}
 
@@ -603,9 +650,11 @@ export function NewQuotePage() {
         <Card className="space-y-4">
           <div><h2 className="font-semibold text-slate-950">Material supply</h2><p className="mt-1 text-sm leading-6 text-slate-500">Only business-supplied materials require an approved price-book item. Customer-supplied, included or excluded materials keep their measured quantity but add no material supply price.</p></div>
           <MaterialSupplyRow label={`Pavers · ${formatMaterialQuantity(quantities.pavingAreaM2)} m²`} supplyMethod={paverSupplyMethod} onSupplyMethodChange={(value) => { setPaverSupplyMethod(value); if (value !== "business") setPaverItemId(""); }} itemId={paverItemId} onItemChange={setPaverItemId} items={pavers} match={paverMatch} supplierReference={supplierPriceReference} />
+          {paverSupplyMethod === "business" && !paverMatch.itemId && !/^(pavers?)$/i.test(paverMaterialName) ? <MissingMaterialApproval materialName={paverMaterialName} unitCode="m2" defaultWasteBasisPoints={settings?.default_paver_waste_basis_points ?? 500} onAdded={async (itemId) => { if (!business) return; const nextItems = await listPriceBookItems(business.businessId); setItems(nextItems); setPaverItemId(itemId); }} /> : null}
+          {paverPurchasePlan ? <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs leading-5 text-emerald-900"><strong>Full-pack purchase:</strong> {paverPurchasePlan.packs} packs · {formatMaterialQuantity(paverPurchasePlan.targetAreaM2)} m² target after {(paverPurchasePlan.wasteBasisPoints / 100).toFixed(0)}% waste · {formatMaterialQuantity(paverPurchasePlan.suppliedAreaM2)} m² supplied coverage. Pricing uses the approved per-pack price-book rate.</div> : selectedPaver?.unit_code === "each" && paverSupplyMethod === "business" ? <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700">This pack-priced paver item is missing its approved full-pack purchasing rule.</div> : null}
           {paverSupplyMethod === "customer" ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-3"><Field label="Customer paver waste %" hint="Optional. This is order guidance only and is not passed to the pricing engine."><Input inputMode="decimal" value={paverWastePercent} onChange={(event) => setPaverWastePercent(event.target.value)} placeholder="e.g. 7" /></Field>{customerPaverOrder.error ? <div className="mt-2 text-xs font-semibold text-red-700">{customerPaverOrder.error}</div> : <div className="mt-2 text-xs leading-5 text-amber-900">Customer paver quantity: <strong>{customerPaverOrder.quantity ?? quantities.pavingAreaM2} m²</strong>{paverWastePercent.trim() ? ` including ${paverWastePercent}% waste` : " before any waste allowance"}. Material supply charge remains $0.</div>}</div> : null}
-          {needsRoadbase ? <MaterialSupplyRow label={`${baseMaterialName} · ${formatMaterialQuantity(quantities.roadbaseTonnes)} t`} supplyMethod={roadbaseSupplyMethod} onSupplyMethodChange={(value) => { setRoadbaseSupplyMethod(value); if (value !== "business") setRoadbaseItemId(""); }} itemId={roadbaseItemId} onItemChange={setRoadbaseItemId} items={baseMaterials} match={baseMatch} /> : null}
-          {needsBedding ? <MaterialSupplyRow label={`${beddingMaterialName} · ${formatMaterialQuantity(quantities.beddingSandOrderVolumeM3)} m³`} supplyMethod={beddingSupplyMethod} onSupplyMethodChange={(value) => { setBeddingSupplyMethod(value); if (value !== "business") setBeddingItemId(""); }} itemId={beddingItemId} onItemChange={setBeddingItemId} items={bedding} match={beddingMatch} /> : null}
+          {needsRoadbase ? <><MaterialSupplyRow label={`${baseMaterialName} · ${formatMaterialQuantity(quantities.roadbaseTonnes)} t`} supplyMethod={roadbaseSupplyMethod} onSupplyMethodChange={(value) => { setRoadbaseSupplyMethod(value); if (value !== "business") setRoadbaseItemId(""); }} itemId={roadbaseItemId} onItemChange={setRoadbaseItemId} items={baseMaterials} match={baseMatch} />{roadbaseSupplyMethod === "business" && !baseMatch.itemId && !/^base material$/i.test(baseMaterialName) ? <MissingMaterialApproval materialName={baseMaterialName} unitCode="tonne" defaultWasteBasisPoints={0} onAdded={async (itemId) => { if (!business) return; const nextItems = await listPriceBookItems(business.businessId); setItems(nextItems); setRoadbaseItemId(itemId); }} /> : null}</> : null}
+          {needsBedding ? <><MaterialSupplyRow label={`${beddingMaterialName} · ${formatMaterialQuantity(quantities.beddingSandOrderVolumeM3)} m³`} supplyMethod={beddingSupplyMethod} onSupplyMethodChange={(value) => { setBeddingSupplyMethod(value); if (value !== "business") setBeddingItemId(""); }} itemId={beddingItemId} onItemChange={setBeddingItemId} items={bedding} match={beddingMatch} />{beddingSupplyMethod === "business" && !beddingMatch.itemId && !/^bedding material$/i.test(beddingMaterialName) ? <MissingMaterialApproval materialName={beddingMaterialName} unitCode="m3" defaultWasteBasisPoints={0} onAdded={async (itemId) => { if (!business) return; const nextItems = await listPriceBookItems(business.businessId); setItems(nextItems); setBeddingItemId(itemId); }} /> : null}</> : null}
           {needsEdging && edgeHaunching ? <div className="space-y-3 rounded-xl border border-slate-200 p-3"><div className="text-sm font-semibold text-slate-950">Edge haunching · {formatMaterialQuantity(edgeHaunching.edgingM)} m</div><div className="rounded-lg bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-700"><strong>Edge haunching recipe:</strong> {formatMaterialQuantity(edgeHaunching.brickiesSandShovels)} shovels × {settings?.edging_shovel_litres ?? 6} L = <strong>{formatMaterialQuantity(edgeHaunching.brickiesSandM3, 3)} m³ brickies sand</strong> + <strong>{formatMaterialQuantity(edgeHaunching.cementBags)} × {settings?.edging_cement_bag_kg ?? 20} kg grey cement bag</strong>. Calculated from the saved business recipe; no extra edging waste is added.</div>{edgeSandItem && edgeCementItem ? <div className="space-y-2 text-xs text-slate-600"><div><strong className="text-slate-900">Sand:</strong> {edgeSandItem.item_name} · ${(edgeSandItem.unit_cost_cents_ex_gst / 100).toFixed(2)} ex GST / m³</div><div><strong className="text-slate-900">Cement:</strong> {edgeCementItem.item_name} · ${(edgeCementItem.unit_cost_cents_ex_gst / 100).toFixed(2)} ex GST / bag</div></div> : <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">Approved edge-haunching sand/cement price-book items are missing.</div>}</div> : null}
         </Card>
         <div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setStep(1)}>Back</Button><Button className="flex-1" disabled={!materialsReady} onClick={() => setStep(3)}>Labour &amp; equipment</Button></div>
