@@ -30,7 +30,10 @@ for (const phrase of [
   "roadbaseLooseDensityTonnesPerM3",
   "beddingCompactionFactorBasisPoints",
   "I confirm these site quantities",
-  "Price-book waste is applied later",
+  "Paver waste and full-pack rounding are resolved in Materials",
+  "confirmedMaterialSelectionReady",
+  "paverPurchasePlan",
+  "MissingMaterialApproval",
   "pricing-v2",
   "Gross margin",
   "Default markup",
@@ -55,9 +58,11 @@ if (!netlify.includes('functions = "netlify/quickquote-functions"') || !netlify.
 if (/telegram-webhook/.test(netlify)) throw new Error("Legacy Telegram function must not be deployed");
 
 const customerPreview = quoteDetail.slice(quoteDetail.indexOf("function CustomerPreview"));
-for (const privateField of ["gross_profit", "grossProfit", "total_cost", "totalCost", "gross_margin", "grossMargin"]) {
+for (const privateField of ["gross_profit", "grossProfit", "total_cost", "totalCost", "gross_margin", "grossMargin", "casual Level", "compactor hire"]) {
   if (customerPreview.includes(privateField)) throw new Error(`Customer preview exposes internal field: ${privateField}`);
 }
+if (!customerPreview.includes("groupCustomerPricingLines")) throw new Error("Customer preview must group private costing lines into customer-facing scope groups");
+if (!customerPreview.includes("detail.version.exclusions")) throw new Error("Customer preview must render saved exclusions");
 
 for (const route of [
   "customers",
