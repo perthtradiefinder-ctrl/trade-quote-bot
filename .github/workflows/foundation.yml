@@ -2,7 +2,7 @@ name: QuickQuote verification
 
 on:
   push:
-    branches: [main, frontend-v1, final-ui-v1]
+    branches: [main, frontend-v1, final-ui-v1, release-quote-fixes-20260827]
   pull_request:
     branches: [main]
 
@@ -38,7 +38,7 @@ jobs:
             netlify/quickquote-functions
 
   deploy-production:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release-quote-fixes-20260827')
     needs: verify
     runs-on: ubuntu-latest
     env:
