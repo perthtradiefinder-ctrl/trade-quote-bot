@@ -1,3 +1,5 @@
+import { extractAreaMeasurements, formatAreaMeasurements } from "../../lib/intake-measurements.ts";
+
 const jsonHeaders = {
   "content-type": "application/json; charset=utf-8",
   "cache-control": "no-store",
@@ -125,7 +127,7 @@ export default async function handler(request: Request): Promise<Response> {
       },
       body: JSON.stringify({
         model: "gpt-5.6-luna",
-        instructions: "You extract structured facts for an Australian paving estimator. Never calculate or suggest a price. Never infer numeric area, depth, length or quantity from a photo; numeric measurements may only be copied from the estimator's text. Photos may support qualitative observations about visible surface, access, demolition or material. Do not treat photo observations as confirmed facts. Keep notes short. Put every uncertain or photo-derived field name in requiresConfirmation.",
+        instructions: "You extract structured facts for an Australian paving estimator. Never calculate or suggest a price. Never infer numeric area, depth, length or quantity from a photo. Numeric measurements may only come from the estimator's text. Do not calculate area from length-by-width dimensions; the server performs that arithmetic deterministically. Explicit estimator text is authoritative over photo observations. If the estimator explicitly states access conditions or demolition scope, do not mark those fields for confirmation merely because a photo looks narrower or shows only part of the work. Photos may add non-conflicting qualitative observations about visible surface, access, demolition or material, but photo-derived facts remain unconfirmed. Keep notes short. Put every genuinely uncertain or photo-derived field name in requiresConfirmation.",
         input: [{ role: "user", content }],
         text: { format: { type: "json_schema", name: "quickquote_job_intake", strict: true, schema } },
         max_output_tokens: 900,
@@ -142,6 +144,25 @@ export default async function handler(request: Request): Promise<Response> {
     const outputText = getOutputText(responseBody);
     if (!outputText) throw new Error("AI extraction returned no structured result");
     const result = JSON.parse(outputText) as Record<string, unknown>;
+
+    // Measurements supplied in estimator text are safe to calculate deterministically.
+    // This is deliberately separate from the AI/photo path so photos can never create
+    // a numeric area. Keep the individual rectangles visible for final confirmation.
+    const calculated = extractAreaMeasurements(text);
+    if (calculated.totalAreaM2 !== null) {
+      result.areaM2 = calculated.totalAreaM2;
+      result.measurements = calculated.measurements;
+
+      const measurementNote = `Measurements: ${formatAreaMeasurements(calculated.measurements)}; Total: ${calculated.totalAreaM2.toFixed(2)} m²`;
+      const otherNotes = Array.isArray(result.otherNotes) ? result.otherNotes.filter((item): item is string => typeof item === "string") : [];
+      result.otherNotes = [measurementNote, ...otherNotes.filter((item) => !/^Measurements:/i.test(item))].slice(0, 12);
+
+      const confirmations = Array.isArray(result.requiresConfirmation)
+        ? result.requiresConfirmation.filter((item): item is string => typeof item === "string")
+        : [];
+      result.requiresConfirmation = confirmations.filter((item) => !/^areaM2\b/i.test(item.trim()));
+    }
+
     return new Response(JSON.stringify({ result }), { status: 200, headers: jsonHeaders });
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : "AI intake failed";
