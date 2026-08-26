@@ -69,6 +69,11 @@ export type PricingSettings = {
   base_order_factor_basis_points: number;
   base_loose_density_t_per_m3: number;
   bedding_order_factor_basis_points: number;
+  default_paver_waste_basis_points: number;
+  edging_sand_shovels_per_10m: number;
+  edging_shovel_litres: number;
+  edging_cement_bags_per_10m: number;
+  edging_cement_bag_kg: number;
 };
 
 export type PricingLineInput = {
