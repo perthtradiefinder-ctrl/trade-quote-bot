@@ -10,6 +10,7 @@ export type QuoteDetail = {
     version_number: number;
     customer_message: string;
     assumptions: string[];
+    exclusions: string[];
     payment_terms_snapshot: string | null;
     valid_until: string | null;
     pricing_calculation_snapshot_id: string;
@@ -53,14 +54,16 @@ export async function loadQuoteDetail(businessId: string, quoteId: string): Prom
   fail(versionError);
   if (!versionRow) throw new Error("Quote version not found");
 
-  const [jobResult, pricingResult, linesResult] = await Promise.all([
+  const [jobResult, pricingResult, linesResult, exclusionsResult] = await Promise.all([
     supabase.from("jobs").select("id, customer_id, label, description, status, address_line_1, suburb, state, postcode, site_notes, updated_at").eq("business_id", businessId).eq("id", quote.job_id).single(),
     supabase.from("pricing_calculation_snapshots").select("subtotal_cents_ex_gst, gst_cents, total_cents_inc_gst, deposit_cents_inc_gst, total_cost_cents_ex_gst, gross_profit_cents_ex_gst, gross_margin_basis_points").eq("business_id", businessId).eq("id", versionRow.pricing_calculation_snapshot_id).single(),
     supabase.from("quote_version_lines").select("line_number, item_name, item_type, unit_code, quantity, line_sell_cents_ex_gst, gst_cents, line_total_cents_inc_gst").eq("business_id", businessId).eq("quote_version_id", versionRow.id).order("line_number"),
+    supabase.from("quote_version_exclusions").select("exclusions").eq("business_id", businessId).eq("quote_version_id", versionRow.id).maybeSingle(),
   ]);
   fail(jobResult.error);
   fail(pricingResult.error);
   fail(linesResult.error);
+  fail(exclusionsResult.error);
   if (!jobResult.data) throw new Error("Job not found");
   if (!pricingResult.data) throw new Error("Pricing snapshot not found");
 
@@ -79,6 +82,7 @@ export async function loadQuoteDetail(businessId: string, quoteId: string): Prom
     version: {
       ...versionRow,
       assumptions: Array.isArray(versionRow.assumptions) ? versionRow.assumptions as string[] : [],
+      exclusions: Array.isArray(exclusionsResult.data?.exclusions) ? exclusionsResult.data.exclusions as string[] : [],
     },
     pricing: {
       subtotal_cents_ex_gst: Number(pricing.subtotal_cents_ex_gst),
