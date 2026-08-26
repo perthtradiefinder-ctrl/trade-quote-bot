@@ -44,10 +44,10 @@ export function extractAreaMeasurements(text: string): AreaMeasurementResult {
     if (areaContext) {
       const start = (areaContext.index ?? 0) + areaContext[0].length;
       const segment = source.slice(start, start + 500);
-      const contextualPairs = /(\d+(?:\.\d+)?)\s*(?:x|by)\s*(\d+(?:\.\d+)?)(?!\s*(?:x|by)\s*\d)/gi;
+      const contextualPairs = /(\d+(?:\.\d+)?)\s*(?:x|by)\s*(\d+(?:\.\d+)?)/gi;
       for (const match of segment.matchAll(contextualPairs)) {
-        const tail = segment.slice((match.index ?? 0) + match[0].length, (match.index ?? 0) + match[0].length + 12);
-        if (/^\s*mm\b/i.test(tail)) continue;
+        const tail = segment.slice((match.index ?? 0) + match[0].length, (match.index ?? 0) + match[0].length + 16);
+        if (/^\s*(?:x|by)\s*\d/i.test(tail) || /^\s*mm\b/i.test(tail)) continue;
         pushMeasurement(measurements, Number(match[1]), Number(match[2]));
       }
     }
