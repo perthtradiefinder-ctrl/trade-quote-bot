@@ -107,17 +107,38 @@ export function findApprovedMaterialMatch(items: PriceBookItem[], target: string
   };
 }
 
+function cleanPaverCandidate(value: string): string {
+  const clauses = value
+    .replace(/\bpavers?\b/gi, "")
+    .split(/[;|]/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const candidate = clauses.at(-1) ?? value;
+  return candidate
+    .replace(/^paver(?:\s+product)?\s*:\s*/i, "")
+    .replace(/^[,.;:\s]+|[,.;:\s]+$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export function inferPaverMaterialName(context: string): string {
   const lines = context.split(/\n+/).map((line) => line.trim()).filter(Boolean);
-  const paverLine = lines.find((line) => /\bpavers?\b/i.test(line) && !/remove\s+(?:existing\s+)?pavers?/i.test(line));
-  if (!paverLine) return "Pavers";
-  const cleaned = paverLine
-    .replace(/^.*?(?:pavers?\s*:\s*)/i, "")
-    .replace(/\bpavers?\b/gi, "")
-    .replace(/\s+/g, " ")
-    .replace(/[.;,\s]+$/, "")
-    .trim();
-  return cleaned || "Pavers";
+  const paverLine = lines.find((line) => /\bpavers?\b/i.test(line) && !/^\s*remove\s+(?:existing\s+)?pavers?/i.test(line));
+  if (paverLine) {
+    const cleaned = cleanPaverCandidate(paverLine);
+    if (cleaned && !/^pavers?$/i.test(cleaned)) return cleaned;
+  }
+
+  // Recover a named paver product even when the AI-confirmed context dropped the word
+  // "pavers" but retained the product line, e.g. "Flagstone 60 Charcoal Haz".
+  const productLine = lines.find((line) => /\b(?:flagstone|pave|paving|stone|brick)\b/i.test(line)
+    && !/\b(?:remove|existing|excavat|base|bedding|sand|dust|edging|supplier\s+notes?)\b/i.test(line));
+  if (productLine) {
+    const cleaned = cleanPaverCandidate(productLine);
+    if (cleaned) return cleaned;
+  }
+
+  return "Pavers";
 }
 
 export function extractSupplierPriceReference(context: string): SupplierPriceReference | null {
