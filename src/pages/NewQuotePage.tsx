@@ -59,6 +59,32 @@ function factorToBasisPoints(value: string, name: string): number {
   return Number(match[1]) * 10_000 + Number((match[2] ?? "").padEnd(4, "0") || "0");
 }
 
+function basisPointsToMultiplier(value: number): string {
+  return (value / 10_000).toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
+}
+
+function inferMaterialName(context: string, kind: "base" | "bedding"): string {
+  const source = context.trim();
+  if (!source) return kind === "base" ? "Base material" : "Bedding material";
+  const labelMatch = kind === "base"
+    ? /\bbase(?:\s+material)?\s*:\s*([^.;\n]+)/i.exec(source)
+    : /\bbedding(?:\s+material)?\s*:\s*([^.;\n]+)/i.exec(source);
+  if (labelMatch?.[1]?.trim()) {
+    const value = labelMatch[1].trim();
+    return value.charAt(0).toUpperCase() + value.slice(1);
+  }
+  if (kind === "base") {
+    if (/\bcracker\s+dust\b/i.test(source)) return "Cracker dust";
+    if (/\brecycled\s+roadbase\b/i.test(source)) return "Recycled roadbase";
+    if (/\broadbase\b/i.test(source)) return "Roadbase";
+    return "Base material";
+  }
+  if (/\byellow\s+sand\b/i.test(source)) return "Yellow sand";
+  if (/\bwashed\s+sand\b/i.test(source)) return "Washed sand";
+  if (/\bbedding\s+sand\b/i.test(source)) return "Bedding sand";
+  return "Bedding material";
+}
+
 function splitLines(value: string): string[] {
   return value.split("\n").map((item) => item.trim()).filter(Boolean);
 }
@@ -178,6 +204,7 @@ export function NewQuotePage() {
   const [jobId, setJobId] = useState(searchParams.get("job") ?? "");
   const [serviceType, setServiceType] = useState(SERVICE_TYPES[0]);
   const [measurements, setMeasurements] = useState<Measurements>(EMPTY_MEASUREMENTS);
+  const [overridePhysicalFactors, setOverridePhysicalFactors] = useState(false);
   const [quantities, setQuantities] = useState<PavingQuantityResult | null>(null);
   const [quantitiesConfirmed, setQuantitiesConfirmed] = useState(false);
   const [paverSupplyMethod, setPaverSupplyMethod] = useState<MaterialSupplyMethod>("business");
@@ -216,6 +243,12 @@ export function NewQuotePage() {
       setItems(nextItems);
       setProfile(context.profile);
       setSettings(context.settings);
+      const defaultFactors = {
+        roadbaseOrderFactor: basisPointsToMultiplier(context.settings.base_order_factor_basis_points),
+        roadbaseDensity: String(context.settings.base_loose_density_t_per_m3),
+        beddingOrderFactor: basisPointsToMultiplier(context.settings.bedding_order_factor_basis_points),
+      };
+      setMeasurements((current) => ({ ...current, ...defaultFactors }));
       const requestedJob = nextJobs.find((job) => job.id === (searchParams.get("job") ?? ""));
       if (!requestedJob) return;
 
@@ -238,6 +271,7 @@ export function NewQuotePage() {
         setServiceType(nextService);
         setMeasurements({
           ...EMPTY_MEASUREMENTS,
+          ...defaultFactors,
           areaM2: draft.areaM2?.trim() || "",
           excavationDepthMm: draft.excavationDepthMm?.trim() || "0",
           baseDepthMm: draft.baseDepthMm?.trim() || "0",
@@ -284,13 +318,15 @@ export function NewQuotePage() {
   const filteredJobs = customerId ? jobs.filter((job) => job.customer_id === customerId) : jobs;
   const itemById = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
   const pavers = items.filter((item) => item.item_type === "material" && item.unit_code === "m2");
-  const roadbase = items.filter((item) => item.item_type === "material" && item.unit_code === "tonne");
+  const baseMaterials = items.filter((item) => item.item_type === "material" && item.unit_code === "tonne");
   const bedding = items.filter((item) => item.item_type === "material" && item.unit_code === "m3");
   const edging = items.filter((item) => item.item_type === "material" && item.unit_code === "m");
   const workItems = useMemo(() => items.filter((item) => NON_MATERIAL_TYPES.has(item.item_type)).sort((left, right) => `${left.item_type}:${left.item_name}`.localeCompare(`${right.item_type}:${right.item_name}`)), [items]);
 
   const operationalContext = confirmedIntakeContext || [selectedJob?.description, selectedJob?.site_notes].filter(Boolean).join("\n");
   const operationalRequirements = useMemo(() => detectOperationalRequirements(operationalContext), [operationalContext]);
+  const baseMaterialName = inferMaterialName(operationalContext, "base");
+  const beddingMaterialName = inferMaterialName(operationalContext, "bedding");
 
   const customerPaverOrder = useMemo(() => {
     if (!quantities || paverSupplyMethod !== "customer") return { quantity: null as string | null, error: null as string | null };
@@ -314,9 +350,9 @@ export function NewQuotePage() {
     try {
       const hasBase = isPositive(measurements.baseDepthMm);
       const hasBedding = isPositive(measurements.beddingDepthMm);
-      if (hasBase && !measurements.roadbaseOrderFactor.trim()) throw new Error("Enter the business-approved roadbase order factor");
-      if (hasBase && !measurements.roadbaseDensity.trim()) throw new Error("Enter the business-approved roadbase loose density");
-      if (hasBedding && !measurements.beddingOrderFactor.trim()) throw new Error("Enter the business-approved bedding order factor");
+      if (hasBase && !measurements.roadbaseOrderFactor.trim()) throw new Error("Set the business base material order factor in Settings");
+      if (hasBase && !measurements.roadbaseDensity.trim()) throw new Error("Set the business base material loose density in Settings");
+      if (hasBedding && !measurements.beddingOrderFactor.trim()) throw new Error("Set the business bedding material order factor in Settings");
 
       const next = calculatePavingQuantities({
         areaM2: measurements.areaM2,
@@ -325,9 +361,9 @@ export function NewQuotePage() {
         beddingDepthMm: measurements.beddingDepthMm || "0",
         edgingM: measurements.edgingM || "0",
         factors: {
-          roadbaseCompactionFactorBasisPoints: hasBase ? factorToBasisPoints(measurements.roadbaseOrderFactor, "Roadbase order factor") : 10_000,
+          roadbaseCompactionFactorBasisPoints: hasBase ? factorToBasisPoints(measurements.roadbaseOrderFactor, "Base material order factor") : 10_000,
           roadbaseLooseDensityTonnesPerM3: hasBase ? measurements.roadbaseDensity : "1",
-          beddingCompactionFactorBasisPoints: hasBedding ? factorToBasisPoints(measurements.beddingOrderFactor, "Bedding order factor") : 10_000,
+          beddingCompactionFactorBasisPoints: hasBedding ? factorToBasisPoints(measurements.beddingOrderFactor, "Bedding material order factor") : 10_000,
         },
       });
       setQuantities(next);
@@ -348,7 +384,7 @@ export function NewQuotePage() {
     if (!settings || !quantities || !quantitiesConfirmed) throw new Error("Confirmed quantities are required before pricing");
     const lines: PricingLineInput[] = [];
     if (shouldPriceMaterial(paverSupplyMethod)) lines.push(makeLine(paverItemId, quantities.pavingAreaM2, "pavers", settings.default_markup_basis_points));
-    if (isPositive(quantities.roadbaseTonnes) && shouldPriceMaterial(roadbaseSupplyMethod)) lines.push(makeLine(roadbaseItemId, quantities.roadbaseTonnes, "roadbase", settings.default_markup_basis_points));
+    if (isPositive(quantities.roadbaseTonnes) && shouldPriceMaterial(roadbaseSupplyMethod)) lines.push(makeLine(roadbaseItemId, quantities.roadbaseTonnes, "base-material", settings.default_markup_basis_points));
     if (isPositive(quantities.beddingSandOrderVolumeM3) && shouldPriceMaterial(beddingSupplyMethod)) lines.push(makeLine(beddingItemId, quantities.beddingSandOrderVolumeM3, "bedding", settings.default_markup_basis_points));
     if (isPositive(quantities.edgingM) && shouldPriceMaterial(edgingSupplyMethod)) lines.push(makeLine(edgingItemId, quantities.edgingM, "edging", settings.default_markup_basis_points));
 
@@ -369,8 +405,8 @@ export function NewQuotePage() {
         : "";
       notes.push(`Pavers: ${materialSupplyLabel(paverSupplyMethod)}; measured ${quantities.pavingAreaM2} m²${wasteText}; no QuickQuote material supply charge.`);
     }
-    if (isPositive(quantities.roadbaseTonnes) && !shouldPriceMaterial(roadbaseSupplyMethod)) notes.push(`Roadbase: ${materialSupplyLabel(roadbaseSupplyMethod)}; ${quantities.roadbaseTonnes} t; no QuickQuote material supply charge.`);
-    if (isPositive(quantities.beddingSandOrderVolumeM3) && !shouldPriceMaterial(beddingSupplyMethod)) notes.push(`Bedding: ${materialSupplyLabel(beddingSupplyMethod)}; ${quantities.beddingSandOrderVolumeM3} m³; no QuickQuote material supply charge.`);
+    if (isPositive(quantities.roadbaseTonnes) && !shouldPriceMaterial(roadbaseSupplyMethod)) notes.push(`${baseMaterialName}: ${materialSupplyLabel(roadbaseSupplyMethod)}; ${quantities.roadbaseTonnes} t; no QuickQuote material supply charge.`);
+    if (isPositive(quantities.beddingSandOrderVolumeM3) && !shouldPriceMaterial(beddingSupplyMethod)) notes.push(`${beddingMaterialName}: ${materialSupplyLabel(beddingSupplyMethod)}; ${quantities.beddingSandOrderVolumeM3} m³; no QuickQuote material supply charge.`);
     if (isPositive(quantities.edgingM) && !shouldPriceMaterial(edgingSupplyMethod)) notes.push(`Edging: ${materialSupplyLabel(edgingSupplyMethod)}; ${quantities.edgingM} m; no QuickQuote material supply charge.`);
     return notes;
   }
@@ -440,6 +476,7 @@ export function NewQuotePage() {
         exclusions: splitLines(exclusions),
         internalNotes: [
           `Service template: ${serviceType}`,
+          `Quantity defaults: base order ${measurements.roadbaseOrderFactor}x, base loose density ${measurements.roadbaseDensity} t/m³, bedding order ${measurements.beddingOrderFactor}x${overridePhysicalFactors ? " (job override)" : " (business defaults)"}.`,
           ...materialAuditNotes(),
           ...operationalAuditNotes(),
           ...(confirmedIntakeContext ? [`Confirmed intake context: ${confirmedIntakeContext}`] : []),
@@ -496,16 +533,26 @@ export function NewQuotePage() {
       </div> : null}
 
       {step === 1 ? <div className="space-y-4">
-        {searchParams.get("intake") === "1" ? <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs leading-5 text-emerald-800"><Check size={16} className="mt-0.5 shrink-0" /> Confirmed AI intake has prefilled the measured fields it could safely extract. Physical order factors still require your approved values.</div> : null}
+        {searchParams.get("intake") === "1" ? <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs leading-5 text-emerald-800"><Check size={16} className="mt-0.5 shrink-0" /> Confirmed intake has prefilled the measured fields. Saved business quantity defaults are applied automatically.</div> : null}
         <Card className="space-y-4">
-          <div><h2 className="font-semibold text-slate-950">Measured site quantities</h2><p className="mt-1 text-sm leading-6 text-slate-500">Enter observed dimensions. QuickQuote asks for physical order factors only when they affect the calculated quantity.</p></div>
+          <div><h2 className="font-semibold text-slate-950">Measured site quantities</h2><p className="mt-1 text-sm leading-6 text-slate-500">Confirm the job measurements. QuickQuote uses your saved business calculation defaults unless this job needs an override.</p></div>
           <div className="grid grid-cols-2 gap-3"><Field label="Area m²"><Input inputMode="decimal" value={measurements.areaM2} onChange={(event) => updateMeasurement("areaM2", event.target.value)} /></Field><Field label="Edging m"><Input inputMode="decimal" value={measurements.edgingM} onChange={(event) => updateMeasurement("edgingM", event.target.value)} /></Field></div>
           <div className="grid grid-cols-3 gap-2"><Field label="Excav. mm"><Input inputMode="decimal" value={measurements.excavationDepthMm} onChange={(event) => updateMeasurement("excavationDepthMm", event.target.value)} /></Field><Field label="Base mm"><Input inputMode="decimal" value={measurements.baseDepthMm} onChange={(event) => updateMeasurement("baseDepthMm", event.target.value)} /></Field><Field label="Bedding mm"><Input inputMode="decimal" value={measurements.beddingDepthMm} onChange={(event) => updateMeasurement("beddingDepthMm", event.target.value)} /></Field></div>
-          {isPositive(measurements.baseDepthMm) ? <><Field label="Roadbase order factor" hint="Example: 1.2000 means order 1.2× compacted volume"><Input inputMode="decimal" value={measurements.roadbaseOrderFactor} onChange={(event) => updateMeasurement("roadbaseOrderFactor", event.target.value)} /></Field><Field label="Roadbase loose density t/m³"><Input inputMode="decimal" value={measurements.roadbaseDensity} onChange={(event) => updateMeasurement("roadbaseDensity", event.target.value)} /></Field></> : null}
-          {isPositive(measurements.beddingDepthMm) ? <Field label="Bedding order factor" hint="Example: 1.1000 means order 1.1× compacted volume"><Input inputMode="decimal" value={measurements.beddingOrderFactor} onChange={(event) => updateMeasurement("beddingOrderFactor", event.target.value)} /></Field> : null}
+          {(isPositive(measurements.baseDepthMm) || isPositive(measurements.beddingDepthMm)) ? <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div className="flex items-start justify-between gap-3"><div><div className="text-sm font-semibold text-slate-950">Calculation defaults</div><div className="mt-1 text-xs leading-5 text-slate-500">Saved once for the business. These are not re-entered on every quote.</div></div><Link to="/settings" className="text-xs font-semibold text-slate-600 underline">Settings</Link></div>
+            <div className="mt-3 space-y-1.5 text-xs text-slate-700">
+              {isPositive(measurements.baseDepthMm) ? <div><strong>{baseMaterialName}:</strong> order {measurements.roadbaseOrderFactor}× compacted volume · loose density {measurements.roadbaseDensity} t/m³</div> : null}
+              {isPositive(measurements.beddingDepthMm) ? <div><strong>{beddingMaterialName}:</strong> order {measurements.beddingOrderFactor}× compacted volume</div> : null}
+            </div>
+            <label className="mt-3 flex items-start gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" className="mt-0.5 h-4 w-4" checked={overridePhysicalFactors} onChange={(event) => setOverridePhysicalFactors(event.target.checked)} /> Override defaults for this quote</label>
+            {overridePhysicalFactors ? <div className="mt-3 space-y-3 border-t border-slate-200 pt-3">
+              {isPositive(measurements.baseDepthMm) ? <><Field label="Base material order factor" hint="Multiplier applied to compacted base volume"><Input inputMode="decimal" value={measurements.roadbaseOrderFactor} onChange={(event) => updateMeasurement("roadbaseOrderFactor", event.target.value)} /></Field><Field label="Base material loose density t/m³"><Input inputMode="decimal" value={measurements.roadbaseDensity} onChange={(event) => updateMeasurement("roadbaseDensity", event.target.value)} /></Field></> : null}
+              {isPositive(measurements.beddingDepthMm) ? <Field label="Bedding material order factor" hint="Multiplier applied to compacted bedding volume"><Input inputMode="decimal" value={measurements.beddingOrderFactor} onChange={(event) => updateMeasurement("beddingOrderFactor", event.target.value)} /></Field> : null}
+            </div> : null}
+          </div> : null}
           <Button type="button" variant="secondary" className="w-full" onClick={deriveQuantities}><Calculator size={17} className="mr-2 inline" /> Calculate physical quantities</Button>
         </Card>
-        {quantities ? <Card><h3 className="font-semibold text-slate-950">Calculated quantities</h3><dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">{[["Paving", `${quantities.pavingAreaM2} m²`],["Excavation", `${quantities.excavationVolumeM3} m³`],["Roadbase", `${quantities.roadbaseTonnes} t`],["Bedding sand", `${quantities.beddingSandOrderVolumeM3} m³`],["Edging", `${quantities.edgingM} m`]].map(([name, value]) => <div key={name}><dt className="text-xs text-slate-500">{name}</dt><dd className="mt-0.5 font-semibold text-slate-900">{value}</dd></div>)}</dl><label className="mt-5 flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm"><input className="mt-1 h-4 w-4" type="checkbox" checked={quantitiesConfirmed} onChange={(event) => setQuantitiesConfirmed(event.target.checked)} /><span><strong className="block text-slate-900">I confirm these site quantities</strong><span className="mt-1 block text-xs leading-5 text-slate-500">Price-book waste is applied later by pricing and has not been added here.</span></span></label></Card> : null}
+        {quantities ? <Card><h3 className="font-semibold text-slate-950">Calculated quantities</h3><dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">{[["Paving", `${quantities.pavingAreaM2} m²`],["Excavation", `${quantities.excavationVolumeM3} m³`],[baseMaterialName, `${quantities.roadbaseTonnes} t`],[beddingMaterialName, `${quantities.beddingSandOrderVolumeM3} m³`],["Edging", `${quantities.edgingM} m`]].map(([name, value]) => <div key={name}><dt className="text-xs text-slate-500">{name}</dt><dd className="mt-0.5 font-semibold text-slate-900">{value}</dd></div>)}</dl><label className="mt-5 flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm"><input className="mt-1 h-4 w-4" type="checkbox" checked={quantitiesConfirmed} onChange={(event) => setQuantitiesConfirmed(event.target.checked)} /><span><strong className="block text-slate-900">I confirm these site quantities</strong><span className="mt-1 block text-xs leading-5 text-slate-500">Price-book waste is applied later by pricing and has not been added here.</span></span></label></Card> : null}
         <div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setStep(0)}><ChevronLeft size={17} className="mr-1 inline" /> Back</Button><Button className="flex-1" disabled={!quantities || !quantitiesConfirmed} onClick={() => setStep(2)}>Materials <ChevronRight size={17} className="ml-1 inline" /></Button></div>
       </div> : null}
 
@@ -514,8 +561,8 @@ export function NewQuotePage() {
           <div><h2 className="font-semibold text-slate-950">Material supply</h2><p className="mt-1 text-sm leading-6 text-slate-500">Only business-supplied materials require an approved price-book item. Customer-supplied, included or excluded materials keep their measured quantity but add no material supply price.</p></div>
           <MaterialSupplyRow label={`Pavers · ${quantities.pavingAreaM2} m²`} supplyMethod={paverSupplyMethod} onSupplyMethodChange={(value) => { setPaverSupplyMethod(value); if (value !== "business") setPaverItemId(""); }} itemId={paverItemId} onItemChange={setPaverItemId} items={pavers} />
           {paverSupplyMethod === "customer" ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-3"><Field label="Customer paver waste %" hint="Optional. This is order guidance only and is not passed to the pricing engine."><Input inputMode="decimal" value={paverWastePercent} onChange={(event) => setPaverWastePercent(event.target.value)} placeholder="e.g. 7" /></Field>{customerPaverOrder.error ? <div className="mt-2 text-xs font-semibold text-red-700">{customerPaverOrder.error}</div> : <div className="mt-2 text-xs leading-5 text-amber-900">Customer paver quantity: <strong>{customerPaverOrder.quantity ?? quantities.pavingAreaM2} m²</strong>{paverWastePercent.trim() ? ` including ${paverWastePercent}% waste` : " before any waste allowance"}. Material supply charge remains $0.</div>}</div> : null}
-          {needsRoadbase ? <MaterialSupplyRow label={`Roadbase · ${quantities.roadbaseTonnes} t`} supplyMethod={roadbaseSupplyMethod} onSupplyMethodChange={(value) => { setRoadbaseSupplyMethod(value); if (value !== "business") setRoadbaseItemId(""); }} itemId={roadbaseItemId} onItemChange={setRoadbaseItemId} items={roadbase} /> : null}
-          {needsBedding ? <MaterialSupplyRow label={`Bedding · ${quantities.beddingSandOrderVolumeM3} m³`} supplyMethod={beddingSupplyMethod} onSupplyMethodChange={(value) => { setBeddingSupplyMethod(value); if (value !== "business") setBeddingItemId(""); }} itemId={beddingItemId} onItemChange={setBeddingItemId} items={bedding} /> : null}
+          {needsRoadbase ? <MaterialSupplyRow label={`${baseMaterialName} · ${quantities.roadbaseTonnes} t`} supplyMethod={roadbaseSupplyMethod} onSupplyMethodChange={(value) => { setRoadbaseSupplyMethod(value); if (value !== "business") setRoadbaseItemId(""); }} itemId={roadbaseItemId} onItemChange={setRoadbaseItemId} items={baseMaterials} /> : null}
+          {needsBedding ? <MaterialSupplyRow label={`${beddingMaterialName} · ${quantities.beddingSandOrderVolumeM3} m³`} supplyMethod={beddingSupplyMethod} onSupplyMethodChange={(value) => { setBeddingSupplyMethod(value); if (value !== "business") setBeddingItemId(""); }} itemId={beddingItemId} onItemChange={setBeddingItemId} items={bedding} /> : null}
           {needsEdging ? <MaterialSupplyRow label={`Edging · ${quantities.edgingM} m`} supplyMethod={edgingSupplyMethod} onSupplyMethodChange={(value) => { setEdgingSupplyMethod(value); if (value !== "business") setEdgingItemId(""); }} itemId={edgingItemId} onItemChange={setEdgingItemId} items={edging} /> : null}
         </Card>
         <div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setStep(1)}>Back</Button><Button className="flex-1" disabled={!materialsReady} onClick={() => setStep(3)}>Labour &amp; equipment</Button></div>
