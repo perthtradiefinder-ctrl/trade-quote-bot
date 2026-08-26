@@ -33,6 +33,16 @@ type PhotoDraft = {
   uploaded: boolean;
 };
 
+type IntakeMeasurement = {
+  lengthM: number;
+  widthM: number;
+  areaM2: number;
+};
+
+type IntakeSuggestionWithMeasurements = JobIntakeSuggestion & {
+  measurements?: IntakeMeasurement[];
+};
+
 function speechCtor(): SpeechRecognitionCtor | null {
   const scoped = window as typeof window & {
     SpeechRecognition?: SpeechRecognitionCtor;
@@ -88,6 +98,12 @@ function stringValue(value: number | null): string {
   return value === null ? "" : String(value);
 }
 
+function isMeasurementSummaryNote(value: string): boolean {
+  const text = value.trim();
+  if (/^measurements?:/i.test(text)) return true;
+  return /\b(?:areas?|sections?)\b/i.test(text) && /\d+(?:\.\d+)?\s*(?:x|×|by)\s*\d+(?:\.\d+)?\s*m\b/i.test(text);
+}
+
 export function DescribeJobPage() {
   const { business } = useBusiness();
   const navigate = useNavigate();
@@ -129,6 +145,8 @@ export function DescribeJobPage() {
 
   const filteredJobs = useMemo(() => customerId ? jobs.filter((job) => job.customer_id === customerId) : [], [jobs, customerId]);
   const selectedJob = jobs.find((job) => job.id === jobId);
+  const measurements = ((suggestion as IntakeSuggestionWithMeasurements | null)?.measurements ?? []);
+  const calculatedAreaM2 = measurements.reduce((sum, item) => sum + item.areaM2, 0);
 
   function startVoice() {
     setError(null);
@@ -211,7 +229,11 @@ export function DescribeJobPage() {
       setBaseDepthMm(stringValue(result.baseDepthMm));
       setBeddingDepthMm(stringValue(result.beddingDepthMm));
       setEdgingM(stringValue(result.edgingM));
-      setSiteNotes([result.accessNotes, result.materialNotes, result.demolitionNotes, ...result.otherNotes].filter(Boolean).join("\n"));
+      const notes = [result.accessNotes, result.materialNotes, result.demolitionNotes, ...result.otherNotes];
+      setSiteNotes(notes
+        .filter((value): value is string => typeof value === "string" && Boolean(value.trim()))
+        .filter((value) => !isMeasurementSummaryNote(value))
+        .join("\n"));
     } catch (cause) {
       setSuggestion(null);
       setError(cause instanceof Error ? cause.message : "AI extraction failed");
@@ -229,6 +251,7 @@ export function DescribeJobPage() {
       baseDepthMm,
       beddingDepthMm,
       edgingM,
+      measurements,
       notes: siteNotes,
       description: description.trim(),
     };
@@ -290,7 +313,12 @@ export function DescribeJobPage() {
           {suggestion.requiresConfirmation.length ? <div className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900"><strong>Check carefully:</strong> {suggestion.requiresConfirmation.join(", ")}</div> : null}
           <div className="mt-4 space-y-3">
             <Field label="Paving template"><Select value={serviceType} onChange={(event) => setServiceType(event.target.value as typeof SERVICE_TYPES[number])}>{SERVICE_TYPES.map((item) => <option key={item}>{item}</option>)}</Select></Field>
-            <div className="grid grid-cols-2 gap-3"><Field label="Area m²"><Input inputMode="decimal" value={areaM2} onChange={(event) => setAreaM2(event.target.value)} /></Field><Field label="Edging m"><Input inputMode="decimal" value={edgingM} onChange={(event) => setEdgingM(event.target.value)} /></Field></div>
+            <div className="grid grid-cols-2 gap-3"><Field label={measurements.length ? "Total area m²" : "Area m²"}><Input inputMode="decimal" value={areaM2} onChange={(event) => setAreaM2(event.target.value)} /></Field><Field label="Edging m"><Input inputMode="decimal" value={edgingM} onChange={(event) => setEdgingM(event.target.value)} /></Field></div>
+            {measurements.length ? <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <div className="flex items-start justify-between gap-3"><div><h3 className="text-sm font-black">Measurements</h3><p className="mt-0.5 text-[11px] text-slate-500">Calculated from the dimensions you supplied.</p></div><span className="rounded-full bg-white px-2 py-1 text-[10px] font-black text-slate-500">{measurements.length} AREAS</span></div>
+              <div className="mt-3 divide-y divide-slate-200">{measurements.map((item, index) => <div key={`${item.lengthM}-${item.widthM}-${index}`} className="grid grid-cols-[1fr_auto] gap-3 py-2 text-sm"><span><strong>Area {index + 1}</strong><span className="ml-2 text-slate-500">{item.lengthM} × {item.widthM} m</span></span><strong>{item.areaM2.toFixed(2)} m²</strong></div>)}</div>
+              <div className="mt-2 flex items-center justify-between border-t border-slate-300 pt-2 text-sm"><span className="font-black">Calculated total</span><strong className="text-base">{calculatedAreaM2.toFixed(2)} m²</strong></div>
+            </div> : null}
             <div className="grid grid-cols-3 gap-2"><Field label="Excav. mm"><Input inputMode="numeric" value={excavationDepthMm} onChange={(event) => setExcavationDepthMm(event.target.value)} /></Field><Field label="Base mm"><Input inputMode="numeric" value={baseDepthMm} onChange={(event) => setBaseDepthMm(event.target.value)} /></Field><Field label="Bedding mm"><Input inputMode="numeric" value={beddingDepthMm} onChange={(event) => setBeddingDepthMm(event.target.value)} /></Field></div>
             <Field label="Site / material notes"><Textarea value={siteNotes} onChange={(event) => setSiteNotes(event.target.value)} /></Field>
           </div>
