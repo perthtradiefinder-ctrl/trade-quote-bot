@@ -6,6 +6,7 @@ import { Button, Card, EmptyState, ErrorBanner, Field, Input, LoadingBlock, Page
 import { useBusiness } from "../features/business/BusinessProvider";
 import { addDaysIso, buildPricingInput, priceBookLine } from "../features/quotes/builder";
 import { inferExplicitWastePercent, inferPaverSupplyMethod, materialRequirementReady, materialSupplyLabel, percentToBasisPoints, shouldPriceMaterial, type MaterialSupplyMethod } from "../features/quotes/materials";
+import { extractSupplierPriceReference, findApprovedMaterialMatch, formatMaterialQuantity, formatSupplierPriceReference, inferPaverMaterialName, type ApprovedMaterialMatch } from "../features/quotes/material-matching";
 import { detectOperationalRequirements, newWorkCostLine, workCostLinesReady, type OperationalRequirement, type WorkCostLine } from "../features/quotes/work";
 import { calculateQuote, createQuoteVersion, formatBasisPoints, formatCents, listCustomers, listJobs, listPriceBookItems, loadBusinessPricingContext } from "../lib/data";
 import type { BusinessProfile, Customer, Job, PriceBookItem, PricingCalculation, PricingLineInput, PricingSettings } from "../lib/types";
@@ -100,14 +101,18 @@ function ItemSelect({ label, value, onChange, items, required = false }: { label
   );
 }
 
-function MaterialSupplyRow({ label, supplyMethod, onSupplyMethodChange, itemId, onItemChange, items }: {
+function MaterialSupplyRow({ label, supplyMethod, onSupplyMethodChange, itemId, onItemChange, items, match, supplierReference }: {
   label: string;
   supplyMethod: MaterialSupplyMethod;
   onSupplyMethodChange: (value: MaterialSupplyMethod) => void;
   itemId: string;
   onItemChange: (value: string) => void;
   items: PriceBookItem[];
+  match?: ApprovedMaterialMatch;
+  supplierReference?: string | null;
 }) {
+  const selected = items.find((item) => item.id === itemId);
+  const approvedRate = selected ? `$${(selected.unit_cost_cents_ex_gst / 100).toFixed(2)} ex GST / ${selected.unit_code}` : null;
   return (
     <div className="space-y-3 rounded-xl border border-slate-200 p-3">
       <div className="text-sm font-semibold text-slate-950">{label}</div>
@@ -120,7 +125,13 @@ function MaterialSupplyRow({ label, supplyMethod, onSupplyMethodChange, itemId, 
         </Select>
       </Field>
       {supplyMethod === "business" ? (
-        <ItemSelect label="Approved price-book item" value={itemId} onChange={onItemChange} items={items} required />
+        <>
+          {match?.itemId && itemId === match.itemId ? <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs leading-5 text-emerald-800"><strong>Matched approved item automatically:</strong> {match.matchedName}. You can change it before pricing.</div> : null}
+          {!itemId && match && !match.itemId ? <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900"><strong>No safe approved match for “{match.target}”.</strong>{match.closestName ? <> Closest approved item: <strong>{match.closestName}</strong>. Review it before selecting.</> : <> Add or review the material in the Price Book before pricing.</>}</div> : null}
+          {supplierReference ? <div className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs leading-5 text-sky-900"><strong>Supplier reference captured:</strong> {supplierReference}. This does not replace the approved price-book rate.</div> : null}
+          <ItemSelect label="Approved price-book item" value={itemId} onChange={onItemChange} items={items} required />
+          {selected ? <div className="rounded-lg bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600"><strong className="text-slate-900">Approved rate:</strong> {approvedRate}{selected.supplier_name ? ` · ${selected.supplier_name}` : ""}. Pricing still uses the approved item version.</div> : null}
+        </>
       ) : (
         <div className="rounded-lg bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600">
           <strong className="text-slate-900">{materialSupplyLabel(supplyMethod)}.</strong> The measured quantity is retained for audit, but no material supply price is added.
@@ -284,6 +295,19 @@ export function NewQuotePage() {
         if (inferredSupply) setPaverSupplyMethod(inferredSupply);
         const inferredWaste = inferExplicitWastePercent(intakeContext);
         if (inferredWaste) setPaverWastePercent(inferredWaste);
+
+        // Safe material matching can choose only an already-approved price-book item.
+        // Ambiguous matches remain blank for estimator review.
+        const paverTarget = inferPaverMaterialName(intakeContext);
+        const baseTarget = inferMaterialName(intakeContext, "base");
+        const beddingTarget = inferMaterialName(intakeContext, "bedding");
+        const paverMatch = findApprovedMaterialMatch(nextItems.filter((item) => item.item_type === "material" && item.unit_code === "m2"), paverTarget, "paver");
+        const baseMatch = findApprovedMaterialMatch(nextItems.filter((item) => item.item_type === "material" && item.unit_code === "tonne"), baseTarget, "base");
+        const beddingMatch = findApprovedMaterialMatch(nextItems.filter((item) => item.item_type === "material" && item.unit_code === "m3"), beddingTarget, "bedding");
+        if (paverMatch.itemId) setPaverItemId(paverMatch.itemId);
+        if (baseMatch.itemId) setRoadbaseItemId(baseMatch.itemId);
+        if (beddingMatch.itemId) setBeddingItemId(beddingMatch.itemId);
+
         setCustomerMessage(`${nextService} quote for ${requestedJob.label}.`);
         setStep(1);
       } catch {
@@ -327,6 +351,12 @@ export function NewQuotePage() {
   const operationalRequirements = useMemo(() => detectOperationalRequirements(operationalContext), [operationalContext]);
   const baseMaterialName = inferMaterialName(operationalContext, "base");
   const beddingMaterialName = inferMaterialName(operationalContext, "bedding");
+  const paverMaterialName = inferPaverMaterialName(operationalContext);
+  const paverMatch = useMemo(() => findApprovedMaterialMatch(pavers, paverMaterialName, "paver"), [items, paverMaterialName]);
+  const baseMatch = useMemo(() => findApprovedMaterialMatch(baseMaterials, baseMaterialName, "base"), [items, baseMaterialName]);
+  const beddingMatch = useMemo(() => findApprovedMaterialMatch(bedding, beddingMaterialName, "bedding"), [items, beddingMaterialName]);
+  const edgingMatch = useMemo(() => findApprovedMaterialMatch(edging, "Edging", "edging"), [items]);
+  const supplierPriceReference = useMemo(() => formatSupplierPriceReference(extractSupplierPriceReference(operationalContext)), [operationalContext]);
 
   const customerPaverOrder = useMemo(() => {
     if (!quantities || paverSupplyMethod !== "customer") return { quantity: null as string | null, error: null as string | null };
@@ -399,6 +429,7 @@ export function NewQuotePage() {
   function materialAuditNotes(): string[] {
     if (!quantities) return [];
     const notes: string[] = [];
+    if (supplierPriceReference) notes.push(`Supplier price reference captured from estimator: ${supplierPriceReference}. Reference only; approved price-book pricing remains authoritative.`);
     if (!shouldPriceMaterial(paverSupplyMethod)) {
       const wasteText = paverSupplyMethod === "customer" && paverWastePercent.trim() && customerPaverOrder.quantity
         ? `; confirmed waste ${paverWastePercent}% => ${customerPaverOrder.quantity} m² customer order guidance`
@@ -552,18 +583,18 @@ export function NewQuotePage() {
           </div> : null}
           <Button type="button" variant="secondary" className="w-full" onClick={deriveQuantities}><Calculator size={17} className="mr-2 inline" /> Calculate physical quantities</Button>
         </Card>
-        {quantities ? <Card><h3 className="font-semibold text-slate-950">Calculated quantities</h3><dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">{[["Paving", `${quantities.pavingAreaM2} m²`],["Excavation", `${quantities.excavationVolumeM3} m³`],[baseMaterialName, `${quantities.roadbaseTonnes} t`],[beddingMaterialName, `${quantities.beddingSandOrderVolumeM3} m³`],["Edging", `${quantities.edgingM} m`]].map(([name, value]) => <div key={name}><dt className="text-xs text-slate-500">{name}</dt><dd className="mt-0.5 font-semibold text-slate-900">{value}</dd></div>)}</dl><label className="mt-5 flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm"><input className="mt-1 h-4 w-4" type="checkbox" checked={quantitiesConfirmed} onChange={(event) => setQuantitiesConfirmed(event.target.checked)} /><span><strong className="block text-slate-900">I confirm these site quantities</strong><span className="mt-1 block text-xs leading-5 text-slate-500">Price-book waste is applied later by pricing and has not been added here.</span></span></label></Card> : null}
+        {quantities ? <Card><h3 className="font-semibold text-slate-950">Calculated quantities</h3><dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">{[["Paving", `${quantities.pavingAreaM2} m²`],["Excavation", `${quantities.excavationVolumeM3} m³`],[baseMaterialName, `${formatMaterialQuantity(quantities.roadbaseTonnes)} t`],[beddingMaterialName, `${formatMaterialQuantity(quantities.beddingSandOrderVolumeM3)} m³`],["Edging", `${quantities.edgingM} m`]].map(([name, value]) => <div key={name}><dt className="text-xs text-slate-500">{name}</dt><dd className="mt-0.5 font-semibold text-slate-900">{value}</dd></div>)}</dl><label className="mt-5 flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm"><input className="mt-1 h-4 w-4" type="checkbox" checked={quantitiesConfirmed} onChange={(event) => setQuantitiesConfirmed(event.target.checked)} /><span><strong className="block text-slate-900">I confirm these site quantities</strong><span className="mt-1 block text-xs leading-5 text-slate-500">Price-book waste is applied later by pricing and has not been added here.</span></span></label></Card> : null}
         <div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setStep(0)}><ChevronLeft size={17} className="mr-1 inline" /> Back</Button><Button className="flex-1" disabled={!quantities || !quantitiesConfirmed} onClick={() => setStep(2)}>Materials <ChevronRight size={17} className="ml-1 inline" /></Button></div>
       </div> : null}
 
       {step === 2 && quantities ? <div className="space-y-4">
         <Card className="space-y-4">
           <div><h2 className="font-semibold text-slate-950">Material supply</h2><p className="mt-1 text-sm leading-6 text-slate-500">Only business-supplied materials require an approved price-book item. Customer-supplied, included or excluded materials keep their measured quantity but add no material supply price.</p></div>
-          <MaterialSupplyRow label={`Pavers · ${quantities.pavingAreaM2} m²`} supplyMethod={paverSupplyMethod} onSupplyMethodChange={(value) => { setPaverSupplyMethod(value); if (value !== "business") setPaverItemId(""); }} itemId={paverItemId} onItemChange={setPaverItemId} items={pavers} />
+          <MaterialSupplyRow label={`Pavers · ${formatMaterialQuantity(quantities.pavingAreaM2)} m²`} supplyMethod={paverSupplyMethod} onSupplyMethodChange={(value) => { setPaverSupplyMethod(value); if (value !== "business") setPaverItemId(""); }} itemId={paverItemId} onItemChange={setPaverItemId} items={pavers} match={paverMatch} supplierReference={supplierPriceReference} />
           {paverSupplyMethod === "customer" ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-3"><Field label="Customer paver waste %" hint="Optional. This is order guidance only and is not passed to the pricing engine."><Input inputMode="decimal" value={paverWastePercent} onChange={(event) => setPaverWastePercent(event.target.value)} placeholder="e.g. 7" /></Field>{customerPaverOrder.error ? <div className="mt-2 text-xs font-semibold text-red-700">{customerPaverOrder.error}</div> : <div className="mt-2 text-xs leading-5 text-amber-900">Customer paver quantity: <strong>{customerPaverOrder.quantity ?? quantities.pavingAreaM2} m²</strong>{paverWastePercent.trim() ? ` including ${paverWastePercent}% waste` : " before any waste allowance"}. Material supply charge remains $0.</div>}</div> : null}
-          {needsRoadbase ? <MaterialSupplyRow label={`${baseMaterialName} · ${quantities.roadbaseTonnes} t`} supplyMethod={roadbaseSupplyMethod} onSupplyMethodChange={(value) => { setRoadbaseSupplyMethod(value); if (value !== "business") setRoadbaseItemId(""); }} itemId={roadbaseItemId} onItemChange={setRoadbaseItemId} items={baseMaterials} /> : null}
-          {needsBedding ? <MaterialSupplyRow label={`${beddingMaterialName} · ${quantities.beddingSandOrderVolumeM3} m³`} supplyMethod={beddingSupplyMethod} onSupplyMethodChange={(value) => { setBeddingSupplyMethod(value); if (value !== "business") setBeddingItemId(""); }} itemId={beddingItemId} onItemChange={setBeddingItemId} items={bedding} /> : null}
-          {needsEdging ? <MaterialSupplyRow label={`Edging · ${quantities.edgingM} m`} supplyMethod={edgingSupplyMethod} onSupplyMethodChange={(value) => { setEdgingSupplyMethod(value); if (value !== "business") setEdgingItemId(""); }} itemId={edgingItemId} onItemChange={setEdgingItemId} items={edging} /> : null}
+          {needsRoadbase ? <MaterialSupplyRow label={`${baseMaterialName} · ${formatMaterialQuantity(quantities.roadbaseTonnes)} t`} supplyMethod={roadbaseSupplyMethod} onSupplyMethodChange={(value) => { setRoadbaseSupplyMethod(value); if (value !== "business") setRoadbaseItemId(""); }} itemId={roadbaseItemId} onItemChange={setRoadbaseItemId} items={baseMaterials} match={baseMatch} /> : null}
+          {needsBedding ? <MaterialSupplyRow label={`${beddingMaterialName} · ${formatMaterialQuantity(quantities.beddingSandOrderVolumeM3)} m³`} supplyMethod={beddingSupplyMethod} onSupplyMethodChange={(value) => { setBeddingSupplyMethod(value); if (value !== "business") setBeddingItemId(""); }} itemId={beddingItemId} onItemChange={setBeddingItemId} items={bedding} match={beddingMatch} /> : null}
+          {needsEdging ? <MaterialSupplyRow label={`Edging · ${formatMaterialQuantity(quantities.edgingM)} m`} supplyMethod={edgingSupplyMethod} onSupplyMethodChange={(value) => { setEdgingSupplyMethod(value); if (value !== "business") setEdgingItemId(""); }} itemId={edgingItemId} onItemChange={setEdgingItemId} items={edging} match={edgingMatch} /> : null}
         </Card>
         <div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setStep(1)}>Back</Button><Button className="flex-1" disabled={!materialsReady} onClick={() => setStep(3)}>Labour &amp; equipment</Button></div>
       </div> : null}
