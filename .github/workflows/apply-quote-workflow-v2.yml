@@ -1,0 +1,32 @@
+name: Apply quote workflow v2
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/apply-quote-workflow-v2-patch.mjs"
+      - ".github/workflows/apply-quote-workflow-v2.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/apply-quote-workflow-v2-patch.mjs
+      - name: Commit patched source
+        run: |
+          if git diff --quiet; then
+            echo "No source patch required"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/pages/NewQuotePage.tsx
+          git commit -m "Fix material review, pack purchasing and customer scope"
+          git push
