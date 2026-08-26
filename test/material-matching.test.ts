@@ -45,13 +45,22 @@ test("does not silently substitute brickies sand for explicitly stated yellow sa
   assert.equal(match.closestName, "Brickies sand for paving bedding");
 });
 
+test("extracts the actual Flagstone product from a semicolon product line", () => {
+  const target = inferPaverMaterialName("Flagstone Classic; Flagstone 60 Charcoal Haz pavers.\nBase: 50mm cracker dust.");
+  assert.equal(target, "Flagstone 60 Charcoal Haz");
+});
+
+test("recovers a named paver product even when the word pavers is missing", () => {
+  const target = inferPaverMaterialName("Flagstone Classic; Flagstone 60 Charcoal Haz\nSupplier notes 53.00 per sqm including GST.");
+  assert.equal(target, "Flagstone 60 Charcoal Haz");
+});
+
 test("does not invent an approved paver match when Flagstone is absent", () => {
   const items = [
     item("atlas1", "Atlas Nuovo Pave 190x190x60mm", "m2"),
     item("atlas2", "Atlas Easi Pave 230x115x60mm", "m2"),
   ];
   const target = inferPaverMaterialName("Flagstone Classic; Flagstone 60 Charcoal Haz pavers.\nBase: 50mm cracker dust.");
-  assert.match(target, /Flagstone 60 Charcoal Haz/i);
   const match = findApprovedMaterialMatch(items, target, "paver");
   assert.equal(match.itemId, null);
 });
