@@ -180,19 +180,26 @@ export async function loadBusinessPricingContext(businessId: string): Promise<{
       .eq("business_id", businessId)
       .single(),
     supabase.from("business_pricing_settings")
-      .select("business_id, default_markup_basis_points, material_deposit_basis_points")
+      .select("business_id, default_markup_basis_points, material_deposit_basis_points, base_order_factor_basis_points, base_loose_density_t_per_m3, bedding_order_factor_basis_points")
       .eq("business_id", businessId)
       .maybeSingle(),
   ]);
   fail(profileResult.error);
   fail(settingsResult.error);
+  const rawSettings = settingsResult.data ?? {
+    business_id: businessId,
+    default_markup_basis_points: 3000,
+    material_deposit_basis_points: 0,
+    base_order_factor_basis_points: 12000,
+    base_loose_density_t_per_m3: 1.8,
+    bedding_order_factor_basis_points: 11000,
+  };
   return {
     profile: profileResult.data as BusinessProfile,
-    settings: (settingsResult.data ?? {
-      business_id: businessId,
-      default_markup_basis_points: 3000,
-      material_deposit_basis_points: 0,
-    }) as PricingSettings,
+    settings: {
+      ...rawSettings,
+      base_loose_density_t_per_m3: Number(rawSettings.base_loose_density_t_per_m3),
+    } as PricingSettings,
   };
 }
 
