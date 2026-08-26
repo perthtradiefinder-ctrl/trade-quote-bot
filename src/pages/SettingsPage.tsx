@@ -18,12 +18,32 @@ function percentToBasisPoints(value: string): number {
   return Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0") || "0");
 }
 
+function basisPointsToMultiplier(value: number): string {
+  return (value / 10_000).toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
+}
+
+function multiplierToBasisPoints(value: string, name: string): number {
+  const match = /^(1|2|3|4|5)(?:\.([0-9]{1,4}))?$/.exec(value.trim());
+  if (!match) throw new Error(`${name} must be between 1.0000 and 5.0000`);
+  return Number(match[1]) * 10_000 + Number((match[2] ?? "").padEnd(4, "0") || "0");
+}
+
+function parseDensity(value: string): number {
+  if (!/^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,4})?$/.test(value.trim())) throw new Error("Base loose density must be a number with up to four decimal places");
+  const result = Number(value);
+  if (result <= 0 || result > 10) throw new Error("Base loose density must be greater than 0 and no more than 10 t/m³");
+  return result;
+}
+
 export function SettingsPage() {
   const { business } = useBusiness();
   const canManage = business?.role === "owner" || business?.role === "admin";
   const [profile, setProfile] = useState<BusinessProfile | null>(null);
   const [markup, setMarkup] = useState("30");
   const [deposit, setDeposit] = useState("0");
+  const [baseOrderFactor, setBaseOrderFactor] = useState("1.2");
+  const [baseDensity, setBaseDensity] = useState("1.8");
+  const [beddingOrderFactor, setBeddingOrderFactor] = useState("1.1");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -37,6 +57,9 @@ export function SettingsPage() {
       setProfile(nextProfile);
       setMarkup(basisPointsToPercent(settings.default_markup_basis_points));
       setDeposit(basisPointsToPercent(settings.material_deposit_basis_points));
+      setBaseOrderFactor(basisPointsToMultiplier(settings.base_order_factor_basis_points));
+      setBaseDensity(String(settings.base_loose_density_t_per_m3));
+      setBeddingOrderFactor(basisPointsToMultiplier(settings.bedding_order_factor_basis_points));
     }).catch((cause) => setError(cause instanceof Error ? cause.message : "Settings failed to load"))
       .finally(() => setLoading(false));
   }, [business?.businessId]);
@@ -50,9 +73,19 @@ export function SettingsPage() {
     try {
       const defaultMarkupBasisPoints = percentToBasisPoints(markup);
       const materialDepositBasisPoints = percentToBasisPoints(deposit);
+      const baseOrderFactorBasisPoints = multiplierToBasisPoints(baseOrderFactor, "Base order factor");
+      const baseLooseDensityTonnesPerM3 = parseDensity(baseDensity);
+      const beddingOrderFactorBasisPoints = multiplierToBasisPoints(beddingOrderFactor, "Bedding order factor");
       if (defaultMarkupBasisPoints < 0 || defaultMarkupBasisPoints > 100_000) throw new Error("Markup must be between 0% and 1000%");
       if (materialDepositBasisPoints < 0 || materialDepositBasisPoints > 10_000) throw new Error("Deposit must be between 0% and 100%");
-      await savePricingSettings({ businessId: business.businessId, defaultMarkupBasisPoints, materialDepositBasisPoints });
+      await savePricingSettings({
+        businessId: business.businessId,
+        defaultMarkupBasisPoints,
+        materialDepositBasisPoints,
+        baseOrderFactorBasisPoints,
+        baseLooseDensityTonnesPerM3,
+        beddingOrderFactorBasisPoints,
+      });
       setSaved(true);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Settings could not be saved");
@@ -63,7 +96,7 @@ export function SettingsPage() {
 
   return (
     <Page>
-      <PageHeader title="Settings" description="Approved business pricing rules used by the deterministic quote engine." />
+      <PageHeader title="Settings" description="Approved business pricing and quantity rules used by QuickQuote." />
       {error ? <ErrorBanner message={error} /> : null}
       {loading ? <LoadingBlock /> : (
         <div className="space-y-4">
@@ -77,17 +110,28 @@ export function SettingsPage() {
             </dl>
           </Card>
 
-          <form onSubmit={submit}>
+          <form onSubmit={submit} className="space-y-4">
             <Card className="space-y-4">
               <div>
                 <h2 className="text-sm font-semibold text-slate-950">Pricing defaults</h2>
-                <p className="mt-1 text-xs leading-5 text-slate-500">These settings are stored as integer basis points. Markup and margin are not interchangeable.</p>
+                <p className="mt-1 text-xs leading-5 text-slate-500">Markup and deposit are applied by the deterministic pricing engine.</p>
               </div>
               <Field label="Default markup %"><Input inputMode="decimal" value={markup} onChange={(event) => setMarkup(event.target.value)} required disabled={!canManage} /></Field>
               <Field label="Material deposit %"><Input inputMode="decimal" value={deposit} onChange={(event) => setDeposit(event.target.value)} required disabled={!canManage} /></Field>
-              {canManage ? <Button type="submit" className="w-full" disabled={saving}>{saving ? "Saving…" : "Save pricing settings"}</Button> : <p className="rounded-xl bg-slate-100 p-3 text-sm text-slate-600">Owner or admin access is required to change pricing settings.</p>}
-              {saved ? <p className="text-center text-sm font-medium text-emerald-700">Pricing settings saved.</p> : null}
             </Card>
+
+            <Card className="space-y-4">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-950">Quantity calculation defaults</h2>
+                <p className="mt-1 text-xs leading-5 text-slate-500">Set these once for the business. New quotes use them automatically; an estimator can override them for an unusual job.</p>
+              </div>
+              <Field label="Base material order factor" hint="Example: 1.2 orders 1.2× the compacted base volume"><Input inputMode="decimal" value={baseOrderFactor} onChange={(event) => setBaseOrderFactor(event.target.value)} required disabled={!canManage} /></Field>
+              <Field label="Base material loose density t/m³"><Input inputMode="decimal" value={baseDensity} onChange={(event) => setBaseDensity(event.target.value)} required disabled={!canManage} /></Field>
+              <Field label="Bedding material order factor" hint="Example: 1.1 orders 1.1× the compacted bedding volume"><Input inputMode="decimal" value={beddingOrderFactor} onChange={(event) => setBeddingOrderFactor(event.target.value)} required disabled={!canManage} /></Field>
+            </Card>
+
+            {canManage ? <Button type="submit" className="w-full" disabled={saving}>{saving ? "Saving…" : "Save settings"}</Button> : <p className="rounded-xl bg-slate-100 p-3 text-sm text-slate-600">Owner or admin access is required to change settings.</p>}
+            {saved ? <p className="text-center text-sm font-medium text-emerald-700">Settings saved.</p> : null}
           </form>
         </div>
       )}
