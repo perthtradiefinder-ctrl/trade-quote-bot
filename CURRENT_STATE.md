@@ -4,118 +4,109 @@ Last verified: 2026-08-27
 
 ## CURRENT GATE
 
-Gate 3 — Production security: PASS.
+Gate 4 — Customer quote delivery: IN PROGRESS.
 
 Gate 1 — Source-of-truth reconciliation: PASS.
 Gate 2 — CI/CD and production deployment: PASS.
-Gate 4 — Customer quote delivery: NOT STARTED.
+Gate 3 — Production security: PASS.
+Gate 5 — Customer response: NOT STARTED.
 
 ## SOURCE BASELINE
 
 - Repository: `perthtradiefinder-ctrl/trade-quote-bot`.
-- Gate 3 security hardening PR #14: merged.
-- Gate 3 merge SHA: `bec14aef064b9f75e02fa0ef2fd303cbdcd1f154`.
-- PR #14 was merged with `[skip ci]` after its exact head candidate passed CI and clean database replay, so the database-only security merge did not trigger an unnecessary Netlify production deployment.
+- Gate 4 implementation PR: #15 `Gate 4: customer quote delivery`.
+- Gate 4 branch: `gate4/customer-quote-delivery-20260827`.
+- Current verified Gate 4 candidate head: `f53fd0fb5ecdd792eb40f2bbbf759a0a6da75ba3`.
+- Gate 4 candidate is not merged or deployed yet.
 - Live Supabase project: `pijkrcctijgzyatysltt`.
-- Live migration history: 35 entries.
-- Source contains the exact live Gate 3 migration `20260827122411_gate3_revoke_public_pricing_settings_v3` with the same migration statement applied to production.
-- QUICKQUOTE_V1_MASTER was formally amended on 2026-08-27 to defer Supabase leaked-password protection to the `Final Version ready for Pavers` milestone. It is no longer a Gate 3 blocker and does not block Gate 4.
+- Live migration history remains source-controlled and aligned at 35 entries; Gate 4 has required no database schema change so far.
 
-## GATE 3 FINDINGS AND CHANGES
+## GATE 4 VERIFIED EXISTING FOUNDATION
 
-### SECURITY DEFINER grants
+- Immutable quote versions and pricing snapshots already exist.
+- `quickquote-quote-pdfs` is a private Storage bucket.
+- `quote_documents`, `quote_email_deliveries`, and `quote_acceptance_tokens` already exist in production.
+- Existing RPCs already provide the required transactional contracts for immutable quote document bundles, PDF registration, delivery preparation/completion/failure, and tokenized public quote reads.
+- Before Gate 4 implementation, live counts were: 4 quote versions, 0 quote documents, 0 email deliveries, and 0 acceptance tokens. This confirmed that database scaffolding existed but the intended customer-delivery workflow had not been completed.
 
-- Supabase Security Advisor identified `public.upsert_business_pricing_settings_v3(...)` as executable by `anon` because the function inherited `EXECUTE` from `PUBLIC`.
-- Production migration `20260827122411_gate3_revoke_public_pricing_settings_v3` revoked PUBLIC/anon execute and explicitly retained only `authenticated` and `service_role` execute.
-- Post-change live ACL verification: anon execute false; PUBLIC execute false; authenticated execute true; service_role execute true.
-- Post-change Security Advisor no longer reports the anonymous SECURITY DEFINER warning.
-- Other authenticated-callable SECURITY DEFINER functions were reviewed as intended application RPCs; targeted inspection confirmed hardened empty `search_path` configuration and application authentication and/or business-role checks.
+## GATE 4 IMPLEMENTATION CANDIDATE
 
-### RLS
+PR #15 adds the smallest release-critical delivery lane without starting Gate 5:
 
-- All reviewed public application tables have RLS enabled.
-- No public application table has direct anon DML privilege.
-- RLS-enabled/no-policy findings for `private.api_rate_limit_buckets`, `public.quote_acceptance_tokens`, `public.xero_connections`, and `public.xero_oauth_states` were confirmed as intentional deny-by-default/service-only tables.
-- No RLS weakening was performed.
-
-### Storage
-
-- All four QuickQuote storage buckets remain private: AI intake, job files, quote PDFs, and supplier imports.
-- Storage object policies are granted to authenticated users only; no anon/public object policy was found.
-- Tenant-aware path helper functions are SECURITY DEFINER with hardened empty `search_path` and authenticated user/business-role checks.
-- Gate 3 regression tests prove own-business access and deny cross-business/other-user path substitution for the tested storage helpers.
-
-### Audit visibility
-
-- `public.business_audit_events` has RLS enabled and forced.
-- Authenticated users have SELECT only; no authenticated write access.
-- A rollback-only live test proved an owner can see their own business audit event and sees zero audit events from another business.
-
-### Server-only secrets
-
-- Netlify exposes only the browser-safe Supabase URL and publishable key through `VITE_` variables.
-- `OPENAI_API_KEY` remains a Netlify secret consumed only by the server-side `extract-job` function.
-- No Supabase service-role/secret key is configured in Netlify and no service-role key reference was found in repository application code.
-- Resend and Xero production secrets are not configured yet; they belong to later release gates.
-
-### Supabase Auth deferred item
-
-- Security Advisor still reports leaked-password protection disabled.
-- The Supabase organization is on the Free plan; the feature requires a supporting paid plan.
-- By explicit product-owner decision, QUICKQUOTE_V1_MASTER now classifies this as `DEFERRED` to the `Final Version ready for Pavers` milestone.
-- It must remain recorded as deferred until enabled and re-verified at that milestone.
-- No plan upgrade or billing change was made.
+- Server-side deterministic PDF rendering from the exact saved immutable quote-version bundle.
+- Customer PDF grouping fails closed if grouped customer-safe lines do not equal the immutable saved total.
+- Generated PDF contains saved customer-visible scope/totals/assumptions/exclusions and does not consume internal cost/profit fields.
+- Existing saved PDFs are checksum/byte-size verified before reuse.
+- PDFs are stored only in the private `quickquote-quote-pdfs` bucket and registered against the immutable quote version.
+- Authenticated estimator send flow uses the existing delivery-preparation RPC.
+- Email transport is implemented through Resend with provider idempotency keyed to the saved delivery attempt.
+- Secure raw customer tokens are server-secret-derived; only the token hash is stored in Supabase.
+- Delivery completion/failure uses existing service-only RPCs.
+- Public customer route `/q/:token` reads through the service-only token RPC and returns an explicitly sanitized customer payload, not the raw internal quote bundle.
+- Public PDF access uses a short-lived signed URL to the private PDF object.
+- Customer Accept / Decline / Question remain disabled/not implemented because they belong to Gate 5.
 
 ## VERIFICATION
 
-Final aligned Gate 3 PR head `c785439ce1ee6ef77e2e4764b081e6eac583fa17`:
+Final Gate 4 candidate `f53fd0fb5ecdd792eb40f2bbbf759a0a6da75ba3`:
 
-- QuickQuote CI/CD run `33071783757`: PASS.
+- QuickQuote CI/CD run `33075979470`: PASS.
 - `npm ci --no-audit --no-fund`: PASS.
-- `npm test`: PASS.
+- Full `npm test`: PASS.
+- New Gate 4 deterministic PDF tests: PASS.
+- New Gate 4 delivery safety verifier: PASS.
+- Existing frontend safety verifier: PASS.
 - `npm run build`: PASS.
-- Netlify function prebuild: PASS.
-- Production deploy during PR verification: SKIPPED.
-- Gate 1 Database Replay run `33071783705`: PASS.
-- Fresh local Supabase startup: PASS.
-- Full source-controlled migration replay: PASS.
-- pgTAP database tests including Gate 3 security regressions: PASS.
+- Netlify function prebuild including `send-quote` and `public-quote`: PASS.
+- Production deployment in PR verification: SKIPPED as intended.
+- Gate 1 Database Replay run `33075979624`: PASS.
+- Fresh local Supabase startup, complete migration replay and pgTAP suite: PASS.
 
-No implementation, database, or deployment change was made when the leaked-password item was formally deferred; therefore the already-passed Gate 3 implementation tests were not rerun for the scope-only checkpoint change.
+Initial PR candidate run `33075811685` had all tests pass but TypeScript build failed because the quote page had not narrowed the nullable business context before rendering delivery controls. That defect was corrected in the final candidate above; no workaround or type suppression was used.
+
+## PRODUCTION CONFIGURATION REQUIRED BEFORE MERGE/DEPLOY
+
+Netlify production currently has the existing browser-safe Supabase URL/publishable key and server-side OpenAI secret, but Gate 4 delivery cannot be production-proven until the following server-side configuration exists:
+
+- `SUPABASE_SECRET_KEY` (preferred modern Supabase server secret; legacy `SUPABASE_SERVICE_ROLE_KEY` is supported only as a compatibility fallback). This must remain server-only and must never use a `VITE_` prefix.
+- `RESEND_API_KEY` as a server-only secret.
+- `QUOTE_EMAIL_FROM` using a sender/domain verified in Resend.
+- `QUOTE_PUBLIC_BASE_URL` may be set explicitly to the production site URL; the function can otherwise use Netlify's production URL environment value.
+
+Do not place any of these secret values in GitHub source, CURRENT_STATE, screenshots, or chat messages.
 
 ## SUPABASE PRODUCTION
 
 - Project: `pijkrcctijgzyatysltt`.
-- Project remains ACTIVE_HEALTHY based on the Gate 3 verification.
-- Production data was not deleted or rewritten.
-- One Gate 3 privilege-only migration was applied: `20260827122411_gate3_revoke_public_pricing_settings_v3`.
-- Migration history is source-controlled and aligned at 35 entries.
-- Material anonymous SECURITY DEFINER exposure found in Gate 3 is fixed.
-- Leaked-password protection remains disabled and is formally deferred to `Final Version ready for Pavers`.
+- No Gate 4 production DDL has been applied.
+- No production quote/email/token records were created during implementation verification.
+- Existing private bucket and Stage 15/16 delivery contracts remain unchanged.
 
 ## NETLIFY PRODUCTION
 
 - Site ID: `5b1061cd-057a-4dfe-a24e-54d8c76c698c`.
 - Production URL: `https://quickquote-paving-hardscapes.netlify.app`.
-- Production application remains the Gate 2 verified deploy `6a900ea10243459227ff0f39` at application SHA `54dc13e44db5941d2334c1b96cd108feedc3c601`.
-- Gate 3 merge and checkpoint changes use `[skip ci]`; no application redeploy is required for the database privilege/scope-only changes.
+- Production remains the Gate 2 verified deploy `6a900ea10243459227ff0f39` at application SHA `54dc13e44db5941d2334c1b96cd108feedc3c601`.
+- PR #15 has not changed production yet.
 
-## GATE 3 STATUS
+## GATE 4 STATUS
 
-Gate 3: PASS.
+Gate 4 is NOT YET PASS.
 
-Acceptance basis:
-- RLS reviewed without weakening tenant isolation.
-- SECURITY DEFINER grants reviewed and the material anonymous exposure fixed.
-- Storage access and cross-tenant path behavior reviewed/tested.
-- Server-only secrets reviewed.
-- Security/performance advisors rerun after the production DDL.
-- Owner-facing audit visibility verified.
-- Gate 3 database change is source-controlled and replay-tested.
-- Leaked-password protection is an explicitly documented deferred item in QUICKQUOTE_V1_MASTER and is not a current Gate 3 blocker.
+Completed in the verified candidate:
+- immutable saved-version PDF renderer;
+- private PDF persistence/verification path;
+- idempotent email transport implementation;
+- expiring secure customer-link implementation;
+- customer-safe public web quote implementation;
+- estimator send UI;
+- automated Gate 4 safety coverage.
 
-No remaining Gate 3 blocker.
+Remaining blockers:
+- production server credentials/email sender are not configured;
+- PR #15 is not yet merged/deployed;
+- an actual production workflow has not yet proven `saved quote version → private immutable PDF → Resend email → delivery row sent → secure public web quote → signed PDF download`.
 
 ## NEXT EXACT ACTION
 
-Gate 4 — Customer quote delivery. Inspect the existing quote-version, customer-safe web quote, PDF, email-delivery and secure-link workflow; confirm what is already implemented; then make only the smallest changes required to complete the intended V1 workflow. Do not start Gate 5 or later gates until Gate 4 passes.
+Configure the required server-only Supabase secret and Resend production sender/API key in Netlify without exposing the values. Then re-check PR #15, merge and deploy the exact verified candidate, and run one controlled real quote-delivery test that proves the immutable PDF, email-delivery record, secure customer link and PDF download all reference the exact saved quote version. Do not start Gate 5 until that production workflow passes.
