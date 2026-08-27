@@ -1,6 +1,3 @@
--- QuickQuote quantity defaults: store physical ordering assumptions once per business.
--- Existing businesses receive visible starter defaults that can be changed in Settings.
-
 alter table public.business_pricing_settings
   add column if not exists base_order_factor_basis_points integer not null default 12000
     check (base_order_factor_basis_points between 10000 and 50000),

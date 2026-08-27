@@ -14,26 +14,8 @@ create table if not exists public.material_purchase_rules (
     references public.price_book_item_versions (business_id, item_id, version_number)
     on delete restrict
 );
-
 alter table public.material_purchase_rules enable row level security;
-
 revoke all on public.material_purchase_rules from public, anon;
 grant select on public.material_purchase_rules to authenticated;
-
-drop policy if exists material_purchase_rules_select_business_member on public.material_purchase_rules;
-create policy material_purchase_rules_select_business_member
-on public.material_purchase_rules
-for select
-to authenticated
-using (
-  exists (
-    select 1
-    from public.business_members member
-    where member.business_id = material_purchase_rules.business_id
-      and member.user_id = auth.uid()
-      and member.status = 'active'
-  )
-);
-
-comment on table public.material_purchase_rules is
-'Deterministic purchasing rules attached to immutable price-book versions. Rules affect purchase quantity only; pricing rates remain sourced from the approved price-book version.';
+create policy material_purchase_rules_select_business_member on public.material_purchase_rules for select to authenticated using (exists (select 1 from public.business_members member where member.business_id = material_purchase_rules.business_id and member.user_id = auth.uid() and member.status = 'active'));
+comment on table public.material_purchase_rules is 'Deterministic purchasing rules attached to immutable price-book versions. Rules affect purchase quantity only; pricing rates remain sourced from the approved price-book version.';
