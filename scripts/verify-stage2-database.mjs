@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises';
 
-const migrationPath = 'supabase/migrations/20260823204110_stage2_multi_business_security.sql';
-const grantsMigrationPath = 'supabase/migrations/20260823210121_stage2_private_rls_helper_grants.sql';
-const authenticatedGrantsMigrationPath = 'supabase/migrations/20260823210545_stage2_restrict_authenticated_table_grants.sql';
+const migrationPath = 'supabase/migrations/20260823204119_stage2_multi_business_security.sql';
+const grantsMigrationPath = 'supabase/migrations/20260823204219_stage2_private_rls_helper_grants.sql';
+const authenticatedGrantsMigrationPath = 'supabase/migrations/20260823204532_stage2_restrict_authenticated_table_grants.sql';
 const testPath = 'supabase/tests/202608240001_stage2_multi_business_security.test.sql';
 
 const migration = await readFile(migrationPath, 'utf8');
@@ -33,7 +33,6 @@ const checks = [
   ['policies target authenticated role', /for select to authenticated/i],
   ['update policy has using and with check', /for update to authenticated\s+using[\s\S]+with check/i],
   ['anon grants are revoked', /revoke all on table public\.businesses from anon;/i],
-  ['authenticated table grants are reset', /revoke all on table public\.businesses from authenticated;/i],
   ['create_business is granted to authenticated', /grant execute on function public\.create_business\(text\) to authenticated;/i],
   ['business status is not broadly client-editable', /grant update\s*\(\s*display_name\s*\) on table public\.businesses to authenticated;/i],
 ];

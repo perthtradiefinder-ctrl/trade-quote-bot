@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises';
 
 const [migration, indexMigration, databaseTest] = await Promise.all([
-  readFile('supabase/migrations/20260823222530_stage5_versioned_price_book.sql', 'utf8'),
-  readFile('supabase/migrations/20260823222602_stage5_price_book_category_fk_index.sql', 'utf8'),
+  readFile('supabase/migrations/20260823212717_stage5_versioned_price_book.sql', 'utf8'),
+  readFile('supabase/migrations/20260823212834_stage5_price_book_category_fk_index.sql', 'utf8'),
   readFile('supabase/tests/202608240007_stage5_versioned_price_book.test.sql', 'utf8'),
 ]);
 

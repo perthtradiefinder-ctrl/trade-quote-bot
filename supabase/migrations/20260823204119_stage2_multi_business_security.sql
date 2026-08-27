@@ -175,9 +175,6 @@ using ((select private.is_active_business_member(business_id)));
 revoke all on table public.businesses from anon;
 revoke all on table public.business_members from anon;
 revoke all on table public.business_audit_events from anon;
-revoke all on table public.businesses from authenticated;
-revoke all on table public.business_members from authenticated;
-revoke all on table public.business_audit_events from authenticated;
 
 grant select on table public.businesses to authenticated;
 grant update (display_name) on table public.businesses to authenticated;
