@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 
 const [migration, indexMigration, databaseTest, repository, repositoryTest, state, webhook, specification] = await Promise.all([
-  readFile("supabase/migrations/202608240011_stage7_quote_domain.sql", "utf8"),
-  readFile("supabase/migrations/202608240012_stage7_quote_fk_indexes.sql", "utf8"),
+  readFile("supabase/migrations/20260824012137_stage7_quote_domain.sql", "utf8"),
+  readFile("supabase/migrations/20260824012150_stage7_quote_fk_indexes.sql", "utf8"),
   readFile("supabase/tests/202608240011_stage7_quote_domain.test.sql", "utf8"),
   readFile("lib/quote-repository.ts", "utf8"),
   readFile("test/quote-repository.test.ts", "utf8"),

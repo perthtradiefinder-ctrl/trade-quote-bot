@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 
-const migration = await readFile('supabase/migrations/202608240006_stage4_business_profiles.sql', 'utf8');
+const migration = await readFile('supabase/migrations/20260823221548_stage4_business_profiles.sql', 'utf8');
 const databaseTest = await readFile('supabase/tests/202608240006_stage4_business_profiles.test.sql', 'utf8');
 
 const migrationChecks = [

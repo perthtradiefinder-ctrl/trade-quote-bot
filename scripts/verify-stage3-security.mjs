@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 
-const migrationPath = 'supabase/migrations/202608240004_stage3_tenant_security_contract.sql';
-const extensionMigrationPath = 'supabase/migrations/202608240005_stage3_move_pgtap_extension.sql';
+const migrationPath = 'supabase/migrations/20260823215153_stage3_tenant_security_contract.sql';
+const extensionMigrationPath = 'supabase/migrations/20260823215534_stage3_move_pgtap_extension.sql';
 const testPath = 'supabase/tests/202608240004_stage3_tenant_security_contract.test.sql';
 const standardPath = 'docs/quote-agent/04-stage-3-tenant-security-standard.md';
 

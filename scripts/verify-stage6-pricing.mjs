@@ -3,9 +3,9 @@ import { readFile } from 'node:fs/promises';
 const [engine, tests, migration, databaseTest, settingsMigration, settingsTest, webhook, specification] = await Promise.all([
   readFile('lib/pricing.ts', 'utf8'),
   readFile('test/pricing.test.ts', 'utf8'),
-  readFile('supabase/migrations/202608240009_stage6_pricing_calculation_snapshots.sql', 'utf8'),
+  readFile('supabase/migrations/20260823223418_stage6_pricing_calculation_snapshots.sql', 'utf8'),
   readFile('supabase/tests/202608240009_stage6_pricing_calculation_snapshots.test.sql', 'utf8'),
-  readFile('supabase/migrations/202608240010_stage6_business_pricing_settings.sql', 'utf8'),
+  readFile('supabase/migrations/20260823223450_stage6_business_pricing_settings.sql', 'utf8'),
   readFile('supabase/tests/202608240010_stage6_business_pricing_settings.test.sql', 'utf8'),
   readFile('netlify/functions/telegram-webhook.mts', 'utf8'),
   readFile('docs/quote-agent/07-stage-6-pricing-engine.md', 'utf8'),
