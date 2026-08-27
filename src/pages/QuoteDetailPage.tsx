@@ -28,7 +28,7 @@ export function QuoteDetailPage() {
   }, [business?.businessId, quoteId]);
 
   if (loading) return <Page><LoadingBlock label="Loading quote…" /></Page>;
-  if (error || !detail) return <Page>{error ? <ErrorBanner message={error} /> : null}</Page>;
+  if (error || !detail || !business) return <Page>{error ? <ErrorBanner message={error} /> : null}</Page>;
 
   return (
     <Page>
