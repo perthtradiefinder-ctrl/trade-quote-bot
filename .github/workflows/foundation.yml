@@ -34,6 +34,8 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm test
       - run: npm run build
+      - name: Build verified Netlify functions
+        run: npx --yes netlify-cli@23.11.1 functions:build --src=netlify/quickquote-functions --functions=netlify-built-functions
       - name: Stamp verified commit
         if: github.event_name != 'pull_request'
         run: echo "$GITHUB_SHA" > dist/build-sha.txt
@@ -45,7 +47,7 @@ jobs:
           if-no-files-found: error
           path: |
             dist
-            netlify/quickquote-functions
+            netlify-built-functions
             netlify.toml
 
   deploy-production:
@@ -63,6 +65,7 @@ jobs:
       - name: Verify artifact SHA
         run: |
           test "$(cat dist/build-sha.txt)" = "$GITHUB_SHA"
+          test -d netlify-built-functions
           echo "Deploying verified commit $GITHUB_SHA"
       - name: Require Netlify credentials
         run: |
@@ -76,7 +79,7 @@ jobs:
             --no-build \
             --json \
             --dir=dist \
-            --functions=netlify/quickquote-functions \
+            --functions=netlify-built-functions \
             --site "$NETLIFY_SITE_ID" \
             --auth "$NETLIFY_AUTH_TOKEN" \
             --message "QuickQuote $GITHUB_SHA" > netlify-deploy.json
