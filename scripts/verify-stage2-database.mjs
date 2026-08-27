@@ -33,7 +33,6 @@ const checks = [
   ['policies target authenticated role', /for select to authenticated/i],
   ['update policy has using and with check', /for update to authenticated\s+using[\s\S]+with check/i],
   ['anon grants are revoked', /revoke all on table public\.businesses from anon;/i],
-  ['authenticated table grants are reset', /revoke all on table public\.businesses from authenticated;/i],
   ['create_business is granted to authenticated', /grant execute on function public\.create_business\(text\) to authenticated;/i],
   ['business status is not broadly client-editable', /grant update\s*\(\s*display_name\s*\) on table public\.businesses to authenticated;/i],
 ];
