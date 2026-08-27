@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises';
 
-const migrationPath = 'supabase/migrations/202608240001_stage2_multi_business_security.sql';
-const grantsMigrationPath = 'supabase/migrations/202608240002_stage2_private_rls_helper_grants.sql';
-const authenticatedGrantsMigrationPath = 'supabase/migrations/202608240003_stage2_restrict_authenticated_table_grants.sql';
+const migrationPath = 'supabase/migrations/20260823204110_stage2_multi_business_security.sql';
+const grantsMigrationPath = 'supabase/migrations/20260823210121_stage2_private_rls_helper_grants.sql';
+const authenticatedGrantsMigrationPath = 'supabase/migrations/20260823210545_stage2_restrict_authenticated_table_grants.sql';
 const testPath = 'supabase/tests/202608240001_stage2_multi_business_security.test.sql';
 
 const migration = await readFile(migrationPath, 'utf8');

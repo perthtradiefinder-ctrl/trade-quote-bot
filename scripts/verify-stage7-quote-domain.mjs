@@ -1,13 +1,12 @@
 import { readFile } from "node:fs/promises";
 
-const [migration, indexMigration, databaseTest, repository, repositoryTest, state, webhook, specification] = await Promise.all([
-  readFile("supabase/migrations/202608240011_stage7_quote_domain.sql", "utf8"),
-  readFile("supabase/migrations/202608240012_stage7_quote_fk_indexes.sql", "utf8"),
+const [migration, indexMigration, databaseTest, repository, repositoryTest, quoteUi, specification] = await Promise.all([
+  readFile("supabase/migrations/20260824012137_stage7_quote_domain.sql", "utf8"),
+  readFile("supabase/migrations/20260824012150_stage7_quote_fk_indexes.sql", "utf8"),
   readFile("supabase/tests/202608240011_stage7_quote_domain.test.sql", "utf8"),
   readFile("lib/quote-repository.ts", "utf8"),
   readFile("test/quote-repository.test.ts", "utf8"),
-  readFile("lib/state.ts", "utf8"),
-  readFile("netlify/functions/telegram-webhook.mts", "utf8"),
+  readFile("src/pages/NewQuotePage.tsx", "utf8"),
   readFile("docs/quote-agent/08-stage-7-quote-domain.md", "utf8"),
 ]);
 
@@ -79,14 +78,14 @@ if (!/tests 7|test\(/i.test(repositoryTest)) {
   throw new Error("Stage 7 quote repository tests are missing.");
 }
 
-if (!/awaiting_pricing_confirmation/.test(state)
-  || !/quote:confirm/.test(webhook)
-  || !/Confirm & Calculate/.test(webhook)) {
-  throw new Error("Telegram must require contractor confirmation before trusted calculation.");
-}
-
-if (/quantityFromObservations/.test(webhook)) {
-  throw new Error("AI photo quantity hints must not enter the pricing engine automatically.");
+for (const [description, pattern] of [
+  ["confirmed quantities gate exists", /quantitiesConfirmed/],
+  ["deterministic pricing API is called", /await calculateQuote\(input\)/],
+  ["pricing version is checked before persistence", /calculationVersion !== "pricing-v2"/],
+  ["quote version persistence is called", /createQuoteVersion\(\{/],
+  ["verified calculation is passed to persistence", /createQuoteVersion\(\{[\s\S]+calculation,/],
+]) {
+  if (!pattern.test(quoteUi)) throw new Error(`Current quote workflow check failed: ${description}`);
 }
 
 for (const phrase of [

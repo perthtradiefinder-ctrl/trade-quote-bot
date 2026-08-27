@@ -1,0 +1,29 @@
+name: Gate 1 Database Replay
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fresh-database-replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.116.0
+      - name: Initialize local Supabase config
+        run: test -f supabase/config.toml || supabase init
+      - name: Start clean local database
+        run: supabase db start
+      - name: Rebuild from source-controlled migrations
+        run: supabase db reset --local --no-seed
+      - name: Run pgTAP database tests
+        run: supabase test db --local
+      - name: Stop local Supabase
+        if: always()
+        run: supabase stop --no-backup || true
