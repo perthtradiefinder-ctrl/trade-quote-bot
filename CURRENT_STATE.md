@@ -4,14 +4,15 @@ Last verified: 2026-08-27
 
 ## CURRENT GATE
 
-Gate 1 — Source-of-truth reconciliation: PASS candidate verified for merge to `main`.
+Gate 1 — Source-of-truth reconciliation: PASS.
 
 ## SOURCE BASELINE
 
 - Repository: `perthtradiefinder-ctrl/trade-quote-bot`
-- Gate 1 PR: #10
-- Verified code/database candidate before this checkpoint: `08fa789d56bdb50a70be26f07ff3e53b6852d6a6`
-- Live Supabase project: `pijkrcctijgzyatysltt`
+- Gate 1 PR: #10 — merged.
+- Gate 1 merge SHA: `7ff4ed2306194f11d5698e3520510213585cae00`.
+- Verified Gate 1 checkpoint candidate: `2537dc655330b89637bffc29abc9f6ef07bb7fd3`.
+- Live Supabase project: `pijkrcctijgzyatysltt`.
 - Live migration history: 34 entries.
 - Source migration history: reconciled to the same 34 production migration versions and names.
 - Nineteen migrations that existed only in live Supabase were recovered exactly from `supabase_migrations.schema_migrations.statements` and added to source control.
@@ -20,14 +21,17 @@ Gate 1 — Source-of-truth reconciliation: PASS candidate verified for merge to 
 
 ## VERIFICATION
 
-- QuickQuote CI/CD run `33056922201`: PASS.
+Final pre-merge Gate 1 verification on checkpoint `2537dc655330b89637bffc29abc9f6ef07bb7fd3`:
+
+- QuickQuote CI/CD run `33059311631`: PASS.
 - `npm test`: PASS.
 - `npm run build`: PASS.
-- Gate 1 Database Replay run `33056922183`: PASS.
+- Gate 1 Database Replay run `33059311545`: PASS.
 - Fresh local Supabase startup: PASS.
 - `supabase db reset --local --no-seed`: PASS from source-controlled migrations.
 - `supabase test db --local`: PASS.
 - Production deploy job was skipped during PR verification.
+- PR #10 was merged with `[skip ci]` so closing Gate 1 did not start the Gate 2 production deployment workflow.
 
 ## SUPABASE PRODUCTION
 
@@ -47,8 +51,8 @@ No Netlify production change was made during Gate 1. The last verified productio
 
 ## BLOCKERS
 
-No remaining Gate 1 blocker after the verified PR is merged to `main` without starting production deployment work.
+No remaining Gate 1 blocker.
 
 ## NEXT EXACT ACTION
 
-Gate 2 — CI/CD and production deployment. Do not start until Gate 1 reconciliation is merged and the resulting `main` SHA is recorded.
+Gate 2 — CI/CD and production deployment. Confirm GitHub-to-Netlify production deployment, require tests/build to pass, deploy the exact verified GitHub commit, and make the production SHA identifiable. Do not start any later gate until Gate 2 passes.
