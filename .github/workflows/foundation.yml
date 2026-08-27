@@ -19,6 +19,10 @@ jobs:
   verify:
     if: github.event_name != 'issues' || github.event.issue.title == 'QuickQuote production release'
     runs-on: ubuntu-latest
+    env:
+      # Browser-safe production values only. Never place service-role or private API keys in VITE_ variables.
+      VITE_SUPABASE_URL: https://pijkrcctijgzyatysltt.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_490YexxEsziUFBzDXJ8njA_Rt4WfWtY
     steps:
       - uses: actions/checkout@v4
         with:
@@ -65,4 +69,40 @@ jobs:
           test -n "$NETLIFY_AUTH_TOKEN" || { echo "NETLIFY_AUTH_TOKEN is missing"; exit 1; }
           test -n "$NETLIFY_SITE_ID" || { echo "NETLIFY_SITE_ID is missing"; exit 1; }
       - name: Deploy exact verified artifact
-        run: npx --yes netlify-cli@23.11.1 deploy --prod --dir=dist --functions=netlify/quickquote-functions --site "$NETLIFY_SITE_ID" --auth "$NETLIFY_AUTH_TOKEN" --message "QuickQuote $GITHUB_SHA"
+        id: netlify_deploy
+        run: |
+          npx --yes netlify-cli@23.11.1 deploy \
+            --prod \
+            --no-build \
+            --json \
+            --dir=dist \
+            --functions=netlify/quickquote-functions \
+            --site "$NETLIFY_SITE_ID" \
+            --auth "$NETLIFY_AUTH_TOKEN" \
+            --message "QuickQuote $GITHUB_SHA" > netlify-deploy.json
+          node <<'NODE'
+          const fs = require('node:fs');
+          const deploy = JSON.parse(fs.readFileSync('netlify-deploy.json', 'utf8'));
+          if (!deploy.url || !deploy.deploy_url) {
+            throw new Error('Netlify deploy output is missing production or deploy URL');
+          }
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `production_url=${deploy.url}\ndeploy_url=${deploy.deploy_url}\n`);
+          console.log(`Production URL: ${deploy.url}`);
+          console.log(`Deploy URL: ${deploy.deploy_url}`);
+          NODE
+      - name: Verify production serves exact GitHub SHA
+        env:
+          PRODUCTION_URL: ${{ steps.netlify_deploy.outputs.production_url }}
+        run: |
+          test -n "$PRODUCTION_URL"
+          for attempt in $(seq 1 12); do
+            ACTUAL_SHA="$(curl --fail --silent --show-error --max-time 15 "$PRODUCTION_URL/build-sha.txt" 2>/dev/null || true)"
+            if [ "$ACTUAL_SHA" = "$GITHUB_SHA" ]; then
+              echo "Production serves verified commit $GITHUB_SHA"
+              curl --fail --silent --show-error --max-time 15 "$PRODUCTION_URL/" >/dev/null
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Production SHA verification failed" >&2
+          exit 1
