@@ -79,7 +79,7 @@ export default async function handler(request: Request): Promise<Response> {
   if (!/^[0-9a-f]{64}$/.test(rawToken)) return unavailable();
 
   const supabaseUrl = cleanUrl(env("VITE_SUPABASE_URL"));
-  const secretKey = env("SUPABASE_SECRET_KEY") || env("SUPABASE_SERVICE_ROLE_KEY");
+  const secretKey = env("SUPABASE_SECRET_KEY") || env("SUPABASE_SECTET_KEY") || env("SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !secretKey) {
     return new Response(JSON.stringify({ error: "Quote access is temporarily unavailable" }), { status: 503, headers: jsonHeaders });
   }
