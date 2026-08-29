@@ -162,7 +162,7 @@ export default async function handler(request: Request): Promise<Response> {
 
     const supabaseUrl = cleanUrl(env("VITE_SUPABASE_URL"));
     const publishableKey = env("VITE_SUPABASE_PUBLISHABLE_KEY");
-    const secretKey = env("SUPABASE_SECRET_KEY") || env("SUPABASE_SERVICE_ROLE_KEY");
+    const secretKey = env("SUPABASE_SECRET_KEY") || env("SUPABASE_SECTET_KEY") || env("SUPABASE_SERVICE_ROLE_KEY");
     const resendApiKey = env("RESEND_API_KEY");
     const fromAddress = env("QUOTE_EMAIL_FROM");
     const publicBaseUrl = cleanUrl(env("QUOTE_PUBLIC_BASE_URL") || env("URL"));
