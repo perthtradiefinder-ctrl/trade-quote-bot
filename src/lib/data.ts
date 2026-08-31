@@ -17,6 +17,8 @@ function fail(error: { message: string } | null): void {
 export type JobIntakeSuggestion = {
   serviceType: string | null;
   areaM2: number | null;
+  excavationAreaM2?: number | null;
+  existingPaversRemovalAreaM2?: number | null;
   excavationDepthMm: number | null;
   baseDepthMm: number | null;
   beddingDepthMm: number | null;

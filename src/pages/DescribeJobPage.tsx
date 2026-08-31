@@ -119,6 +119,8 @@ export function DescribeJobPage() {
   const [suggestion, setSuggestion] = useState<JobIntakeSuggestion | null>(null);
   const [serviceType, setServiceType] = useState<typeof SERVICE_TYPES[number]>(SERVICE_TYPES[0]);
   const [areaM2, setAreaM2] = useState("");
+  const [existingPaversRemovalAreaM2, setExistingPaversRemovalAreaM2] = useState("");
+  const [excavationAreaM2, setExcavationAreaM2] = useState("");
   const [excavationDepthMm, setExcavationDepthMm] = useState("");
   const [baseDepthMm, setBaseDepthMm] = useState("");
   const [beddingDepthMm, setBeddingDepthMm] = useState("");
@@ -225,6 +227,8 @@ export function DescribeJobPage() {
       setSuggestion(result);
       setServiceType(normalizeService(result.serviceType));
       setAreaM2(stringValue(result.areaM2));
+      setExistingPaversRemovalAreaM2(stringValue(result.existingPaversRemovalAreaM2 ?? null));
+      setExcavationAreaM2(stringValue(result.excavationAreaM2 ?? null));
       setExcavationDepthMm(stringValue(result.excavationDepthMm));
       setBaseDepthMm(stringValue(result.baseDepthMm));
       setBeddingDepthMm(stringValue(result.beddingDepthMm));
@@ -247,6 +251,8 @@ export function DescribeJobPage() {
     const payload = {
       serviceType,
       areaM2,
+      existingPaversRemovalAreaM2,
+      excavationAreaM2,
       excavationDepthMm,
       baseDepthMm,
       beddingDepthMm,
@@ -313,7 +319,8 @@ export function DescribeJobPage() {
           {suggestion.requiresConfirmation.length ? <div className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900"><strong>Check carefully:</strong> {suggestion.requiresConfirmation.join(", ")}</div> : null}
           <div className="mt-4 space-y-3">
             <Field label="Paving template"><Select value={serviceType} onChange={(event) => setServiceType(event.target.value as typeof SERVICE_TYPES[number])}>{SERVICE_TYPES.map((item) => <option key={item}>{item}</option>)}</Select></Field>
-            <div className="grid grid-cols-2 gap-3"><Field label={measurements.length ? "Total area m²" : "Area m²"}><Input inputMode="decimal" value={areaM2} onChange={(event) => setAreaM2(event.target.value)} /></Field><Field label="Edging m"><Input inputMode="decimal" value={edgingM} onChange={(event) => setEdgingM(event.target.value)} /></Field></div>
+            <div className="grid grid-cols-2 gap-3"><Field label={measurements.length ? "Paving total m²" : "Paving area m²"}><Input inputMode="decimal" value={areaM2} onChange={(event) => setAreaM2(event.target.value)} /></Field><Field label="Edging m"><Input inputMode="decimal" value={edgingM} onChange={(event) => setEdgingM(event.target.value)} /></Field></div>
+            <div className="grid grid-cols-2 gap-3"><Field label="Existing paver removal m²" hint="Leave blank only when removal covers the full paving area."><Input inputMode="decimal" value={existingPaversRemovalAreaM2} onChange={(event) => setExistingPaversRemovalAreaM2(event.target.value)} /></Field><Field label="Excavation area m²" hint="Leave blank only when excavation covers the full paving area."><Input inputMode="decimal" value={excavationAreaM2} onChange={(event) => setExcavationAreaM2(event.target.value)} /></Field></div>
             {measurements.length ? <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
               <div className="flex items-start justify-between gap-3"><div><h3 className="text-sm font-black">Measurements</h3><p className="mt-0.5 text-[11px] text-slate-500">Calculated from the dimensions you supplied.</p></div><span className="rounded-full bg-white px-2 py-1 text-[10px] font-black text-slate-500">{measurements.length} AREAS</span></div>
               <div className="mt-3 divide-y divide-slate-200">{measurements.map((item, index) => <div key={`${item.lengthM}-${item.widthM}-${index}`} className="grid grid-cols-[1fr_auto] gap-3 py-2 text-sm"><span><strong>Area {index + 1}</strong><span className="ml-2 text-slate-500">{item.lengthM} × {item.widthM} m</span></span><strong>{item.areaM2.toFixed(2)} m²</strong></div>)}</div>

@@ -180,4 +180,19 @@ Remaining blockers:
 
 ## NEXT EXACT ACTION
 
-Run one final signed-in iPhone extraction-quality retest against production deploy `6a95accc6691700008faa429` using the same job but state `3 areas in metres` before the three dimension pairs. Expected deterministic area is `46.38 m²`. Confirm the extracted notes do not contain a numeric access width unless that width was explicitly supplied in the transcript. If this passes, resume Gate 4 by publishing the required Resend DNS records for `pocketquote.mooo.com`, re-running Resend domain verification, setting `QUOTE_EMAIL_FROM`, then re-checking PR #15 before merge/deploy. Do not start Gate 5 until Gate 4 passes.
+Merge and deploy targeted PR #23 only while its QuickQuote CI/CD and Gate 1 Database Replay checks remain green, then verify production serves the exact resulting main SHA. After that production verification, run the outstanding signed-in iPhone extraction-quality retest and resume the existing Gate 4 Resend/PR #15 work. Do not start Gate 5 until Gate 4 passes.
+
+### Targeted separate-scope regression candidate — 1 September 2026
+
+PR #23 fixes the confirmed collapse of separate paving, existing-paver-removal and excavation scope areas:
+
+- Candidate code SHA: `d3a89622cb0473975d60337934ffcaa9c62fc944`.
+- Exact regression: paving `38.42 m²`; existing-paver removal `18 m²`; excavation `25 m²` at `50 mm` = `1.25 m³`.
+- Extraction guards now preserve deterministic `existingPaversRemovalAreaM2`, `excavationAreaM2` and `excavationDepthMm` fields.
+- Estimator confirmation and quote-session restoration retain all three areas separately.
+- The paving quantity engine applies excavation depth to the confirmed excavation area only; base and bedding still use paving area.
+- Customer Review scope and immutable quote audit notes use the separate confirmed areas.
+- Local verification: 79 tests PASS; foundation, database stages 2–7 and frontend safety verifiers PASS.
+- QuickQuote CI/CD run `33444917481`: PASS, including `npm ci`, full `npm test`, TypeScript/Vite build and Netlify function validation.
+- Gate 1 Database Replay run `33444917443`: PASS, including fresh local Supabase startup, all source-controlled migrations and pgTAP tests.
+- Production remains unchanged at this checkpoint. PR #23 must not merge if the checkpoint documentation commit causes either required workflow to fail.

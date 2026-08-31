@@ -44,13 +44,16 @@ export function sanitizePhotoNumericNotes(
     )
     : [];
 
-  // excavationDepthMm is a whole-paving-area input to the deterministic quantity engine.
-  // If the estimator explicitly scopes a depth to only part of the job, never allow the
-  // AI value to masquerade as a whole-job depth. Preserve the partial scope as a factual note.
+  // Keep an explicitly partial excavation area separate from the paving area. The
+  // deterministic quantity engine consumes both fields and never expands this depth
+  // across the whole paving job.
   const excavationScope = detectPartialExcavationScope(estimatorText);
   if (!excavationScope.appliesToWholePavingArea && excavationScope.partialAreaM2 !== null && excavationScope.depthMm !== null) {
-    next.excavationDepthMm = null;
-    const partialNote = `Partial excavation: ${excavationScope.partialAreaM2} m² at ${excavationScope.depthMm} mm; not applied as whole-job excavation depth.`;
+    next.excavationAreaM2 = excavationScope.partialAreaM2;
+    next.excavationDepthMm = excavationScope.depthMm;
+    confirmationSet.delete("excavationAreaM2");
+    confirmationSet.delete("excavationDepthMm");
+    const partialNote = `Partial excavation: ${excavationScope.partialAreaM2} m² at ${excavationScope.depthMm} mm; limited to this scope area.`;
     next.otherNotes = [partialNote, ...safeOtherNotes.filter((item) => !/^Partial excavation:/i.test(item))].slice(0, 12);
   } else {
     next.otherNotes = safeOtherNotes;

@@ -10,7 +10,7 @@ export type ExcavationScopeGuard = {
  */
 export function detectPartialExcavationScope(text: string): ExcavationScopeGuard {
   const patterns = [
-    /\b(?:remove|excavat(?:e|ion)|dig(?:\s+out)?)\s+(\d+(?:\.\d+)?)\s*mm\s+(?:from|over|across)\s+(\d+(?:\.\d+)?)\s*(?:m2|m²|sqm|square\s*met(?:re|er)s?)\b/i,
+    /\b(?:remove|excavat(?:e|ion)|dig(?:\s+out)?)\s+(\d+(?:\.\d+)?)\s*mm\s+(?:of\s+(?:soil|sand|material)\s+)?(?:from|over|across)\s+(\d+(?:\.\d+)?)\s*(?:m2|m²|sqm|square\s*met(?:re|er)s?)\b/i,
     /\b(\d+(?:\.\d+)?)\s*(?:m2|m²|sqm|square\s*met(?:re|er)s?)\b[^\n]{0,40}\b(?:remove|excavat(?:e|ion)|dig(?:\s+out)?)\b[^\n]{0,30}\b(\d+(?:\.\d+)?)\s*mm\b/i,
   ];
 

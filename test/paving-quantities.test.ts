@@ -25,6 +25,7 @@ test("derives the 65 m2 driveway quantities from depths and explicit physical fa
 
   assert.deepEqual(result, {
     pavingAreaM2: "65",
+    excavationAreaM2: "65",
     excavationVolumeM3: "9.75",
     compactedBaseVolumeM3: "6.5",
     roadbaseOrderVolumeM3: "7.8",
@@ -40,6 +41,21 @@ test("does not apply price-book waste to measured paving area or edging", () => 
 
   assert.equal(result.pavingAreaM2, "65");
   assert.equal(result.edgingM, "14");
+});
+
+test("uses the separate confirmed excavation area for the 38.42/18/25 m² regression", () => {
+  const result = calculatePavingQuantities(pavingInput({
+    areaM2: "38.42",
+    excavationAreaM2: "25",
+    excavationDepthMm: "50",
+    baseDepthMm: "0",
+    beddingDepthMm: "0",
+    edgingM: "0",
+  }));
+
+  assert.equal(result.pavingAreaM2, "38.42");
+  assert.equal(result.excavationAreaM2, "25");
+  assert.equal(result.excavationVolumeM3, "1.25");
 });
 
 test("price-book waste is applied exactly once after the quantity engine", () => {
