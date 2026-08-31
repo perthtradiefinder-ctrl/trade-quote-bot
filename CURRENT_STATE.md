@@ -1,6 +1,6 @@
 # CURRENT_STATE
 
-Last verified: 2026-08-31
+Last verified: 2026-09-01
 
 ## CURRENT GATE
 
@@ -65,7 +65,7 @@ Final Gate 4 candidate `13fc2d6848f86b0be23c3f39035a5634a1b5829f`:
 
 Initial PR candidate run `33075811685` had all tests pass but TypeScript build failed because the quote page had not narrowed the nullable business context before rendering delivery controls. That defect was corrected in the final candidate above; no workaround or type suppression was used.
 
-### Production job-extraction/API hotfix — 31 August 2026
+### Production job-extraction/API hotfix — 31 August / 1 September 2026
 
 A real authenticated iPhone test exposed a production defect in the existing `extract-job` AI intake path. The estimator transcript and three uploaded photos were present, but extraction did not return the confirmation workflow.
 
@@ -84,20 +84,31 @@ Further live endpoint testing showed the production problem was broader than the
 - Main hotfix SHA `08b8efb3439e8d9d661fe62d74bf21009d5dd536` fixed the production API lane by adding the explicit `/api/extract-job` redirect, deploying function source with shared `lib` imports instead of the bad prebuilt function artifact, adding production API smoke tests, and returning Lambda-compatible JSON objects from both `calculate-quote` and `extract-job`.
 - Intermediate CI/CD runs `33407871777` and `33408519451` correctly failed the new production API smoke test while production still returned `502`.
 - QuickQuote CI/CD run `33409066081`: verify PASS; production deployment PASS; exact production SHA verification PASS; production API route smoke PASS.
-- Production deploy `6a959f1bf44e573aaf49d741` is READY and stamped `QuickQuote 08b8efb3439e8d9d661fe62d74bf21009d5dd536`.
-- Independent live checks confirmed production `/build-sha.txt` returns `08b8efb3439e8d9d661fe62d74bf21009d5dd536`, `/api/calculate-quote` returns expected `400` JSON for missing input, and `/api/extract-job` returns expected `401` JSON before authentication.
-- The unauthenticated production route/runtime is now proven healthy without consuming OpenAI tokens. The authenticated extraction path still requires one real iPhone retest to prove Supabase auth plus OpenAI extraction end to end.
+- Production deploy `6a959f1bf44e573aaf49d741` was READY and stamped `QuickQuote 08b8efb3439e8d9d661fe62d74bf21009d5dd536`.
+- Independent live checks confirmed production `/build-sha.txt` returned `08b8efb3439e8d9d661fe62d74bf21009d5dd536`, `/api/calculate-quote` returned expected `400` JSON for missing input, and `/api/extract-job` returned expected `401` JSON before authentication.
+
+The required real authenticated iPhone retest then exposed the remaining runtime defect: the regular Lambda handler used `Netlify.env.get(...)` after authentication entered the function, producing `Netlify is not defined`.
+
+PR #17 fixed only this runtime environment access and strengthened the production smoke test:
+
+- `extract-job` now reads the existing Supabase URL, Supabase publishable key, and OpenAI key through Node `process.env`, which is supported by the deployed Netlify Lambda runtime.
+- The production API smoke test now sends an invalid Bearer token with a valid-shaped business UUID and requires `403 Business access denied`. This forces the deployed function through environment lookup and Supabase auth verification without reaching OpenAI or consuming AI credits.
+- PR #17 candidate SHA `ca6fb4134814b93261c0cdd79336e9ca0d74067e`: QuickQuote CI/CD run `33412570777` PASS; Gate 1 Database Replay run `33412570832` PASS.
+- PR #17 was squash-merged as application SHA `da86aa4fe1fd89428e3e5d8a08c6d3810b7d9b42`.
+- Main QuickQuote CI/CD run `33412791675`: verify PASS; `npm test` PASS; `npm run build` PASS; Netlify function validation PASS; production deployment PASS; exact production SHA verification PASS; enhanced production API runtime smoke PASS.
+- Current Netlify production deploy `6a95a86d9dbf9a8c7a232e17` is READY at application SHA `da86aa4fe1fd89428e3e5d8a08c6d3810b7d9b42`.
+- The deployed authenticated runtime path is now proven through Supabase rejection without OpenAI usage. One real valid-user iPhone retest is still required to prove the complete Supabase-authenticated OpenAI extraction response and confirmation workflow end to end.
 
 ## LIVE ACCOUNT/CREDIT CHECK
 
 - Supabase project `pijkrcctijgzyatysltt`: `ACTIVE_HEALTHY`; publishable keys are enabled. No evidence of Supabase credit/resource exhaustion was found.
-- Netlify project `quickquote-paving-hardscapes`: plan `nf_team_dev`; current production deploy `6a959f1bf44e573aaf49d741` is READY. No evidence of Netlify credit/resource exhaustion was found.
+- Netlify project `quickquote-paving-hardscapes`: plan `nf_team_dev`; current production deploy `6a95a86d9dbf9a8c7a232e17` is READY. No evidence of Netlify credit/resource exhaustion was found.
 - Resend account: API and logs are reachable. The configured sending domain `pocketquote.mooo.com` is still `not_started`, so the email blocker is DNS/domain verification, not proven credits.
-- OpenAI Platform connector: API key target lookup is rejected by the connector, so the connected Platform billing/credit balance could not be verified from here. No `insufficient_quota`, rate-limit, or billing-quota API error has been observed in the QuickQuote production tests; the fixed production failure occurred before the extraction path could consume OpenAI tokens.
+- OpenAI Platform connector: API key target lookup is rejected by the connector, so the connected Platform billing/credit balance could not be verified from here. No `insufficient_quota`, rate-limit, or billing-quota API error has been observed in the QuickQuote production tests; the fixed production failures occurred before the successful extraction path could consume OpenAI tokens.
 
 ## PRODUCTION CONFIGURATION REQUIRED BEFORE MERGE/DEPLOY
 
-Netlify production currently has the existing browser-safe Supabase URL/publishable key, server-side OpenAI secret, server-side Resend API key, a masked Supabase server secret under the misspelled key `SUPABASE_SECTET_KEY`, and `AWS_LAMBDA_JS_RUNTIME=nodejs22.x` configured through Netlify environment management. The latest deploy metadata still reports the functions as `nodejs24.x`, but the Lambda-compatible response hotfix is production-proven on that runtime.
+Netlify production currently has the existing browser-safe Supabase URL/publishable key, server-side OpenAI secret, server-side Resend API key, a masked Supabase server secret under the misspelled key `SUPABASE_SECTET_KEY`, and `AWS_LAMBDA_JS_RUNTIME=nodejs22.x` configured through Netlify environment management. The latest deploy metadata still reports the functions as `nodejs24.x`, but the Lambda-compatible response and `process.env` hotfixes are production-proven on that runtime.
 
 Gate 4 delivery cannot be production-proven until the following server-side configuration is fully verified:
 
@@ -120,9 +131,10 @@ Do not place any of these secret values in GitHub source, CURRENT_STATE, screens
 
 - Site ID: `5b1061cd-057a-4dfe-a24e-54d8c76c698c`.
 - Production URL: `https://quickquote-paving-hardscapes.netlify.app`.
-- Production deploy `6a959f1bf44e573aaf49d741` is READY at application SHA `08b8efb3439e8d9d661fe62d74bf21009d5dd536`.
+- Production deploy `6a95a86d9dbf9a8c7a232e17` is READY at application SHA `da86aa4fe1fd89428e3e5d8a08c6d3810b7d9b42`.
 - `calculate-quote` and `extract-job` are deployed with fresh function digests and production API smoke coverage.
-- The deployment contains only the production extraction/API hotfixes relative to the previously deployed application path; Gate 4 PR #15 remains unmerged and undeployed.
+- The production smoke now exercises both the unauthenticated route and the authenticated-runtime environment/Supabase verification path for `extract-job` without consuming OpenAI credits.
+- The deployment contains only production extraction/API hotfixes relative to the previously deployed application path; Gate 4 PR #15 remains unmerged and undeployed.
 
 ## GATE 4 STATUS
 
@@ -138,12 +150,13 @@ Completed in the verified candidate:
 - automated Gate 4 safety coverage.
 
 Completed in production hotfix path:
-- extraction and pricing API routes now return valid production JSON responses instead of Netlify `502`;
+- extraction and pricing API routes return valid production JSON responses instead of Netlify `502`;
 - `/api/extract-job` is explicitly routed before the SPA fallback;
-- CI/CD now fails production deployment if either core API route is unhealthy.
+- the regular Netlify Lambda handler uses supported `process.env` access instead of the unavailable `Netlify` global;
+- CI/CD now fails production deployment if either core API route is unhealthy or if the extraction runtime cannot reach Supabase auth verification.
 
 Remaining blockers:
-- real authenticated iPhone retest of the production job-extraction/API hotfix;
+- one real valid-user iPhone retest of production `Extract job details` to prove Supabase-authenticated OpenAI extraction and the confirmation workflow end to end;
 - production email sender is not configured because Resend domain verification is still pending/not started;
 - `pocketquote.mooo.com` DNS records required by Resend are absent at the expected names: `resend._domainkey.pocketquote.mooo.com`, `rsend.pocketquote.mooo.com`, and `send.pocketquote.mooo.com`;
 - PR #15 is not yet merged/deployed;
@@ -151,4 +164,4 @@ Remaining blockers:
 
 ## NEXT EXACT ACTION
 
-Run one real authenticated iPhone retest of `Extract job details` against production deploy `6a959f1bf44e573aaf49d741`. If extraction succeeds and shows the confirmation workflow, resume Gate 4 by publishing the required Resend DNS records for `pocketquote.mooo.com`, re-running Resend domain verification, setting `QUOTE_EMAIL_FROM`, then re-checking PR #15 before merge/deploy. If the authenticated retest fails, inspect Netlify function logs for a concrete Supabase auth/OpenAI API error before making any further code change. Do not start Gate 5 until Gate 4 passes.
+Run one real valid-user iPhone retest of `Extract job details` against production deploy `6a95a86d9dbf9a8c7a232e17`. If extraction succeeds and shows the confirmation workflow, resume Gate 4 by publishing the required Resend DNS records for `pocketquote.mooo.com`, re-running Resend domain verification, setting `QUOTE_EMAIL_FROM`, then re-checking PR #15 before merge/deploy. If the authenticated retest fails, inspect the resulting concrete Supabase/OpenAI error before making any further code change. Do not start Gate 5 until Gate 4 passes.
