@@ -1,6 +1,8 @@
 export type CustomerScopeInput = {
   serviceType: string;
   areaM2: string;
+  existingPaversRemovalAreaM2?: string;
+  excavationAreaM2?: string;
   excavationDepthMm: string;
   baseDepthMm: string;
   beddingDepthMm: string;
@@ -32,15 +34,19 @@ function sentence(value: string): string {
 export function buildCustomerScopeDraft(input: CustomerScopeInput): CustomerScopeDraft {
   const parts: string[] = [];
   const area = Number(input.areaM2);
+  const explicitRemovalArea = Number(input.existingPaversRemovalAreaM2);
+  const explicitExcavationArea = Number(input.excavationAreaM2);
+  const removalArea = Number.isFinite(explicitRemovalArea) && explicitRemovalArea > 0 ? explicitRemovalArea : area;
+  const excavationArea = Number.isFinite(explicitExcavationArea) && explicitExcavationArea > 0 ? explicitExcavationArea : area;
   const excavation = Number(input.excavationDepthMm);
   const base = Number(input.baseDepthMm);
   const bedding = Number(input.beddingDepthMm);
   const edging = Number(input.edgingM);
 
   if (/remove\s+and\s+replace|remove\s+(?:existing\s+)?pav/i.test(`${input.serviceType}\n${input.operationalContext}`)) {
-    parts.push(`Remove existing paving${Number.isFinite(area) && area > 0 ? ` over approximately ${displayNumber(input.areaM2)} m²` : ""}`);
+    parts.push(`Remove existing paving${Number.isFinite(removalArea) && removalArea > 0 ? ` over approximately ${displayNumber(String(removalArea))} m²` : ""}`);
   }
-  if (Number.isFinite(excavation) && excavation > 0) parts.push(`Excavate and prepare the paving area to approximately ${displayNumber(input.excavationDepthMm)} mm depth`);
+  if (Number.isFinite(excavation) && excavation > 0) parts.push(`Excavate and prepare approximately ${displayNumber(String(excavationArea))} m² to ${displayNumber(input.excavationDepthMm)} mm depth`);
   if (Number.isFinite(base) && base > 0) parts.push(`Install and compact approximately ${displayNumber(input.baseDepthMm)} mm of ${input.baseMaterialName.toLowerCase()}`);
   if (Number.isFinite(bedding) && bedding > 0) parts.push(`Install approximately ${displayNumber(input.beddingDepthMm)} mm of ${input.beddingMaterialName.toLowerCase()} bedding`);
 
@@ -56,6 +62,8 @@ export function buildCustomerScopeDraft(input: CustomerScopeInput): CustomerScop
 
   const assumptions: string[] = [];
   if (Number.isFinite(area) && area > 0) assumptions.push(`Quoted paving quantities are based on a confirmed measured area of ${displayNumber(input.areaM2)} m².`);
+  if (Number.isFinite(removalArea) && removalArea > 0 && removalArea !== area) assumptions.push(`Existing-paver removal is limited to the confirmed ${displayNumber(String(removalArea))} m² scope area.`);
+  if (Number.isFinite(excavationArea) && excavationArea > 0 && excavationArea !== area) assumptions.push(`Excavation is limited to the confirmed ${displayNumber(String(excavationArea))} m² scope area.`);
   if (accessLine) assumptions.push(sentence(accessLine));
   if (input.paverWasteBasisPoints > 0) assumptions.push(`Paver supply allows ${(input.paverWasteBasisPoints / 100).toFixed(0)}% waste; full-pack products are rounded up to complete packs for purchasing.`);
 

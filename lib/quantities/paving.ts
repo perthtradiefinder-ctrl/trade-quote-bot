@@ -23,6 +23,8 @@ export type PavingQuantityFactors = {
 export type PavingQuantityInput = {
   /** Measured paving area before any price-book waste. */
   areaM2: string;
+  /** Explicit excavation scope area. Omit only when excavation applies to the whole paving area. */
+  excavationAreaM2?: string;
   /** Total excavation depth below existing/finished surface. */
   excavationDepthMm: string;
   /** Finished compacted roadbase depth. */
@@ -37,6 +39,7 @@ export type PavingQuantityInput = {
 export type PavingQuantityResult = {
   /** Base measured paving quantity. Price-book waste must be applied later by pricing. */
   pavingAreaM2: string;
+  excavationAreaM2: string;
   excavationVolumeM3: string;
   compactedBaseVolumeM3: string;
   roadbaseOrderVolumeM3: string;
@@ -137,6 +140,9 @@ export function calculateQuantityWithWasteBasisPoints(quantity: string, wasteBas
  */
 export function calculatePavingQuantities(input: PavingQuantityInput): PavingQuantityResult {
   const area = parseDecimal(input.areaM2, "areaM2");
+  const excavationArea = input.excavationAreaM2?.trim()
+    ? parseDecimal(input.excavationAreaM2, "excavationAreaM2")
+    : area;
   const excavationDepth = parseDecimal(input.excavationDepthMm, "excavationDepthMm", true);
   const baseDepth = parseDecimal(input.baseDepthMm, "baseDepthMm", true);
   const beddingDepth = parseDecimal(input.beddingDepthMm, "beddingDepthMm", true);
@@ -155,7 +161,7 @@ export function calculatePavingQuantities(input: PavingQuantityInput): PavingQua
     "factors.roadbaseLooseDensityTonnesPerM3"
   );
 
-  const excavationVolume = areaDepthToVolume(area.scaled, excavationDepth.scaled);
+  const excavationVolume = areaDepthToVolume(excavationArea.scaled, excavationDepth.scaled);
   const compactedBaseVolume = areaDepthToVolume(area.scaled, baseDepth.scaled);
   const roadbaseOrderVolume = applyBasisPointFactor(compactedBaseVolume, roadbaseCompactionFactor);
   const roadbaseTonnes = multiplyScaled(roadbaseOrderVolume, roadbaseLooseDensity.scaled);
@@ -165,6 +171,7 @@ export function calculatePavingQuantities(input: PavingQuantityInput): PavingQua
 
   return Object.freeze({
     pavingAreaM2: area.canonical,
+    excavationAreaM2: excavationArea.canonical,
     excavationVolumeM3: formatScaled(excavationVolume),
     compactedBaseVolumeM3: formatScaled(compactedBaseVolume),
     roadbaseOrderVolumeM3: formatScaled(roadbaseOrderVolume),

@@ -40,3 +40,30 @@ test("customer pricing groups hide labour and equipment detail while preserving 
   assert.equal(groups.reduce((sum, group) => sum + group.totalCentsIncGst, 0), 470000);
   assert.equal(groups.some((group) => /casual|compactor/i.test(group.title)), false);
 });
+
+test("review scope preserves the separate 38.42/18/25 m² areas", () => {
+  const draft = buildCustomerScopeDraft({
+    serviceType: "Remove and replace paving",
+    areaM2: "38.42",
+    existingPaversRemovalAreaM2: "18",
+    excavationAreaM2: "25",
+    excavationDepthMm: "50",
+    baseDepthMm: "0",
+    beddingDepthMm: "0",
+    edgingM: "0",
+    baseMaterialName: "Base material",
+    beddingMaterialName: "Bedding material",
+    paverMaterialName: "Flagstone 60 Charcoal",
+    paverWasteBasisPoints: 500,
+    operationalContext: "Remove 18 sqm of existing pavers. Remove 50mm of soil from 25 sqm.",
+  });
+
+  assert.match(draft.message, /Remove existing paving over approximately 18 m²/);
+  assert.match(draft.message, /Excavate and prepare approximately 25 m² to 50 mm depth/);
+  assert.match(draft.message, /Flagstone 60 Charcoal to approximately 38\.42 m²/);
+  assert.deepEqual(draft.assumptions.slice(0, 3), [
+    "Quoted paving quantities are based on a confirmed measured area of 38.42 m².",
+    "Existing-paver removal is limited to the confirmed 18 m² scope area.",
+    "Excavation is limited to the confirmed 25 m² scope area.",
+  ]);
+});

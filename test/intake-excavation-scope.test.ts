@@ -3,11 +3,11 @@ import test from "node:test";
 import { detectPartialExcavationScope } from "../lib/intake-excavation-scope.ts";
 import { sanitizePhotoNumericNotes } from "../lib/intake-photo-safety.ts";
 
-const partialText = `Removal:\nRemove 23.5 sqm of Existing pavers\nRemove 50mm from 20 sqm`;
+const partialText = `Removal:\nRemove 18 sqm of Existing pavers\nRemove 50mm from 25 sqm`;
 
 test("detects exact iPhone UAT partial excavation instruction", () => {
   const result = detectPartialExcavationScope(partialText);
-  assert.deepEqual(result, { appliesToWholePavingArea: false, partialAreaM2: 20, depthMm: 50 });
+  assert.deepEqual(result, { appliesToWholePavingArea: false, partialAreaM2: 25, depthMm: 50 });
 });
 
 test("does not block ordinary whole-job excavation wording", () => {
@@ -18,13 +18,15 @@ test("does not block ordinary whole-job excavation wording", () => {
 test("partial-area depth cannot become the whole-job excavation depth", () => {
   const result = sanitizePhotoNumericNotes({
     excavationDepthMm: 50,
-    demolitionNotes: "Remove 23.5 sqm of existing pavers and remove 50mm from 20 sqm.",
+    demolitionNotes: "Remove 18 sqm of existing pavers and remove 50mm from 25 sqm.",
     otherNotes: [],
-    requiresConfirmation: [],
+    requiresConfirmation: ["excavationDepthMm"],
   }, partialText);
 
-  assert.equal(result.excavationDepthMm, null);
-  assert.deepEqual(result.otherNotes, ["Partial excavation: 20 m² at 50 mm; not applied as whole-job excavation depth."]);
+  assert.equal(result.excavationAreaM2, 25);
+  assert.equal(result.excavationDepthMm, 50);
+  assert.deepEqual(result.otherNotes, ["Partial excavation: 25 m² at 50 mm; limited to this scope area."]);
+  assert.deepEqual(result.requiresConfirmation, []);
 });
 
 test("whole-job excavation remains available to deterministic quantities", () => {

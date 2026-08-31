@@ -19,7 +19,7 @@
     "test:pricing": "node --test test/pricing.test.ts",
     "test:quantities": "node --test test/paving-quantities.test.ts",
     "test:edging": "node --test test/edging-haunching.test.ts",
-    "test:intake": "node --test test/intake-measurements.test.ts",
+    "test:intake": "node --test test/intake-measurements.test.ts test/intake-excavation-scope.test.ts test/intake-paving-facts.test.ts test/separate-scope-areas.test.ts",
     "test:materials": "node --test test/material-matching.test.ts",
     "test:purchasing": "node --test test/paver-purchasing.test.ts",
     "test:customer-scope": "node --test test/customer-scope.test.ts",
