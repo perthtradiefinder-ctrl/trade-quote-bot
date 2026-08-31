@@ -1,3 +1,5 @@
+import { detectPartialExcavationScope } from "./intake-excavation-scope.ts";
+
 const MEASUREMENT_TOKEN = /\b\d+(?:\.\d+)?\s*(?:mm|cm|m(?:2|²)?|metres?|meters?|sqm|square\s+metres?|square\s+meters?)\b/gi;
 
 function canonicalMeasurementTokens(value: string): string[] {
@@ -36,10 +38,22 @@ export function sanitizePhotoNumericNotes(
     }
   }
 
-  if (Array.isArray(result.otherNotes)) {
-    next.otherNotes = result.otherNotes.filter(
+  const safeOtherNotes = Array.isArray(result.otherNotes)
+    ? result.otherNotes.filter(
       (item): item is string => typeof item === "string" && !hasUnsupportedNumericMeasurement(item, estimatorText),
-    );
+    )
+    : [];
+
+  // excavationDepthMm is a whole-paving-area input to the deterministic quantity engine.
+  // If the estimator explicitly scopes a depth to only part of the job, never allow the
+  // AI value to masquerade as a whole-job depth. Preserve the partial scope as a factual note.
+  const excavationScope = detectPartialExcavationScope(estimatorText);
+  if (!excavationScope.appliesToWholePavingArea && excavationScope.partialAreaM2 !== null && excavationScope.depthMm !== null) {
+    next.excavationDepthMm = null;
+    const partialNote = `Partial excavation: ${excavationScope.partialAreaM2} m² at ${excavationScope.depthMm} mm; not applied as whole-job excavation depth.`;
+    next.otherNotes = [partialNote, ...safeOtherNotes.filter((item) => !/^Partial excavation:/i.test(item))].slice(0, 12);
+  } else {
+    next.otherNotes = safeOtherNotes;
   }
 
   next.requiresConfirmation = Array.from(confirmationSet).slice(0, 12);
