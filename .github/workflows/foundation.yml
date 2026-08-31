@@ -23,6 +23,7 @@ jobs:
       # Browser-safe production values only. Never place service-role or private API keys in VITE_ variables.
       VITE_SUPABASE_URL: https://pijkrcctijgzyatysltt.supabase.co
       VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_490YexxEsziUFBzDXJ8njA_Rt4WfWtY
+      AWS_LAMBDA_JS_RUNTIME: nodejs22.x
     steps:
       - uses: actions/checkout@v4
         with:
@@ -61,6 +62,7 @@ jobs:
     env:
       NETLIFY_SITE_ID: 5b1061cd-057a-4dfe-a24e-54d8c76c698c
       NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      AWS_LAMBDA_JS_RUNTIME: nodejs22.x
     steps:
       - uses: actions/download-artifact@v4
         with:
