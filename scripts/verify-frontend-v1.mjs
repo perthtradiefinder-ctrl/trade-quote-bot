@@ -54,11 +54,14 @@ if (!data.includes('/api/extract-job')) throw new Error("Browser intake extracti
 if (!pricingFunction.includes('from "../../lib/pricing.ts"') || !pricingFunction.includes("calculateQuote")) {
   throw new Error("Netlify pricing endpoint must use the canonical deterministic engine");
 }
+if (!pricingFunction.includes("export async function handler") || !pricingFunction.includes("statusCode") || !pricingFunction.includes("JSON.stringify")) {
+  throw new Error("Netlify pricing endpoint must return Lambda-compatible JSON responses");
+}
 if (!extractFunction.includes('from "../../lib/intake-measurements.ts"') || !extractFunction.includes('from "../../lib/intake-service.ts"')) {
   throw new Error("Netlify intake endpoint must use the canonical deterministic extraction helpers");
 }
-if (!extractFunction.includes("OPENAI_API_KEY") || !extractFunction.includes('path: "/api/extract-job"')) {
-  throw new Error("Netlify intake endpoint must keep its authenticated AI extraction route");
+if (!extractFunction.includes("OPENAI_API_KEY") || !extractFunction.includes("export async function handler") || !extractFunction.includes("statusCode")) {
+  throw new Error("Netlify intake endpoint must keep its authenticated AI extraction route with Lambda-compatible responses");
 }
 if (!netlify.includes('directory = "netlify/quickquote-functions"') || !netlify.includes('publish = "dist"') || !netlify.includes('command = "npm run build"')) {
   throw new Error("Netlify must deploy the QuickQuote build and channel-neutral functions");
