@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { extractAreaMeasurements, formatAreaMeasurements } from "../lib/intake-measurements.ts";
+import { sanitizePhotoNumericNotes } from "../lib/intake-photo-safety.ts";
 import { classifyPavingService } from "../lib/intake-service.ts";
 
 test("calculates Mum's three explicitly measured paving areas", () => {
@@ -34,6 +35,17 @@ test("supports dimensions listed under an areas-in-metres heading", () => {
   assert.equal(result.measurements.length, 3);
 });
 
+test("does not assume metres when the live transcript omits the unit", () => {
+  const result = extractAreaMeasurements(`
+3 areas to pave and match:
+6.9 x 1.9
+6.5 x 1.5
+16.8 x 1.4
+`);
+  assert.equal(result.totalAreaM2, null);
+  assert.deepEqual(result.measurements, []);
+});
+
 test("does not treat paver millimetre product dimensions as paving area", () => {
   const result = extractAreaMeasurements("Flagstone 60 Charcoal Haze, dimensions 330 x 165 x 60 mm.");
   assert.equal(result.totalAreaM2, null);
@@ -44,6 +56,32 @@ test("counts two identically sized areas separately", () => {
   const result = extractAreaMeasurements("Areas: 5 x 2 m and 5 x 2 m.");
   assert.equal(result.totalAreaM2, 20);
   assert.equal(result.measurements.length, 2);
+});
+
+test("drops photo-inferred numeric access width that is absent from estimator text", () => {
+  const result = sanitizePhotoNumericNotes({
+    accessNotes: "1.5m-wide access along side of house, with garage entry to backyard.",
+    materialNotes: "FLAGSTONE 60 CHARCOAL pavers; 5m haunching.",
+    demolitionNotes: "Remove existing pavers and 100mm of soil.",
+    otherNotes: [],
+    requiresConfirmation: ["serviceType", "demolitionNotes", "materialNotes"],
+  }, "Good access for brick barrow. Remove pavers also 100mm of soil over job. 5m edging. FLAGSTONE 60 CHARCOAL.");
+
+  assert.equal(result.accessNotes, null);
+  assert.equal(result.materialNotes, "FLAGSTONE 60 CHARCOAL pavers; 5m haunching.");
+  assert.equal(result.demolitionNotes, "Remove existing pavers and 100mm of soil.");
+  assert.deepEqual(result.requiresConfirmation, ["serviceType", "demolitionNotes", "materialNotes", "accessNotes"]);
+});
+
+test("keeps numeric notes when the estimator supplied the same measurement", () => {
+  const result = sanitizePhotoNumericNotes({
+    accessNotes: "1.5m-wide access along side of house.",
+    otherNotes: [],
+    requiresConfirmation: [],
+  }, "Access is 1.5 m wide along side of house.");
+
+  assert.equal(result.accessNotes, "1.5m-wide access along side of house.");
+  assert.deepEqual(result.requiresConfirmation, []);
 });
 
 test("explicit removal of existing pavers overrides an AI new-installation guess", () => {

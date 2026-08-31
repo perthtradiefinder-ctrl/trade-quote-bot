@@ -1,6 +1,7 @@
 import { Buffer } from "node:buffer";
 
 import { extractAreaMeasurements, formatAreaMeasurements } from "../../lib/intake-measurements.ts";
+import { sanitizePhotoNumericNotes } from "../../lib/intake-photo-safety.ts";
 import { classifyPavingService } from "../../lib/intake-service.ts";
 
 const jsonHeaders = {
@@ -180,7 +181,12 @@ export async function handler(event: LambdaEvent): Promise<LambdaResponse> {
 
     const outputText = getOutputText(responseBody);
     if (!outputText) throw new Error("AI extraction returned no structured result");
-    const result = JSON.parse(outputText) as Record<string, unknown>;
+    let result = JSON.parse(outputText) as Record<string, unknown>;
+
+    // AI/photo notes may describe visible conditions, but numeric measurements are
+    // only allowed when the estimator text contains the same measurement token.
+    // This deterministically blocks photo-inferred dimensions such as access width.
+    result = sanitizePhotoNumericNotes(result, text);
 
     // Explicit removal instructions are deterministic business logic, not an AI guess.
     // They must select the remove-and-replace template so demolition work is not omitted.
