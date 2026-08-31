@@ -1,3 +1,5 @@
+import { Buffer } from "node:buffer";
+
 import { calculateQuote } from "../../lib/pricing.ts";
 
 const jsonHeaders = {
@@ -5,38 +7,62 @@ const jsonHeaders = {
   "cache-control": "no-store",
 };
 
-export default async function handler(request: Request): Promise<Response> {
-  if (request.method !== "POST") {
-    return new Response(JSON.stringify({ error: "Method not allowed" }), {
-      status: 405,
-      headers: { ...jsonHeaders, allow: "POST" },
-    });
+type LambdaEvent = {
+  httpMethod?: string;
+  headers?: Record<string, string | undefined>;
+  body?: string | null;
+  isBase64Encoded?: boolean;
+};
+
+type LambdaResponse = {
+  statusCode: number;
+  headers: Record<string, string>;
+  body: string;
+};
+
+function jsonResponse(statusCode: number, body: unknown, headers: Record<string, string> = {}): LambdaResponse {
+  return {
+    statusCode,
+    headers: { ...jsonHeaders, ...headers },
+    body: JSON.stringify(body),
+  };
+}
+
+function getHeader(event: LambdaEvent, name: string): string {
+  const headers = event.headers ?? {};
+  const wanted = name.toLowerCase();
+  for (const [key, value] of Object.entries(headers)) {
+    if (key.toLowerCase() === wanted) return value ?? "";
+  }
+  return "";
+}
+
+function parseJsonBody(event: LambdaEvent): unknown {
+  const rawBody = event.body ?? "";
+  const bodyText = event.isBase64Encoded ? Buffer.from(rawBody, "base64").toString("utf8") : rawBody;
+  return bodyText.trim() ? JSON.parse(bodyText) : {};
+}
+
+export async function handler(event: LambdaEvent): Promise<LambdaResponse> {
+  if (event.httpMethod !== "POST") {
+    return jsonResponse(405, { error: "Method not allowed" }, { allow: "POST" });
   }
 
-  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  const contentLength = Number(getHeader(event, "content-length") || "0");
   if (Number.isFinite(contentLength) && contentLength > 250_000) {
-    return new Response(JSON.stringify({ error: "Pricing request is too large" }), {
-      status: 413,
-      headers: jsonHeaders,
-    });
+    return jsonResponse(413, { error: "Pricing request is too large" });
   }
 
   try {
-    const payload = await request.json() as { input?: unknown };
+    const payload = parseJsonBody(event) as { input?: unknown };
     if (!payload || typeof payload !== "object" || !payload.input) {
-      return new Response(JSON.stringify({ error: "Pricing input is required" }), {
-        status: 400,
-        headers: jsonHeaders,
-      });
+      return jsonResponse(400, { error: "Pricing input is required" });
     }
 
     const result = calculateQuote(payload.input as Parameters<typeof calculateQuote>[0]);
-    return new Response(JSON.stringify(result), { status: 200, headers: jsonHeaders });
+    return jsonResponse(200, result);
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : "Pricing calculation failed";
-    return new Response(JSON.stringify({ error: message.slice(0, 300) }), {
-      status: 400,
-      headers: jsonHeaders,
-    });
+    return jsonResponse(400, { error: message.slice(0, 300) });
   }
 }
