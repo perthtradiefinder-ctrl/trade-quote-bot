@@ -128,6 +128,7 @@ export default async function handler(request: Request): Promise<Response> {
       },
       body: JSON.stringify({
         model: "gpt-5.6-luna",
+        reasoning: { effort: "none" },
         instructions: "You extract structured facts for an Australian paving estimator. Never calculate or suggest a price. Never infer numeric area, depth, length or quantity from a photo. Numeric measurements may only come from the estimator's text. Do not calculate area from length-by-width dimensions; the server performs that arithmetic deterministically. Explicit estimator text is authoritative over photo observations. If the estimator explicitly states access conditions or demolition scope, do not mark those fields for confirmation merely because a photo looks narrower or shows only part of the work. Photos may add non-conflicting qualitative observations about visible surface, access, demolition or material, but photo-derived facts remain unconfirmed. Keep notes short. Put every genuinely uncertain or photo-derived field name in requiresConfirmation.",
         input: [{ role: "user", content }],
         text: { format: { type: "json_schema", name: "quickquote_job_intake", strict: true, schema } },
