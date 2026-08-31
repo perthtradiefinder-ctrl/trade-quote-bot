@@ -9,11 +9,12 @@ const files = await Promise.all([
   readFile("src/pages/QuoteDetailPage.tsx", "utf8"),
   readFile("src/lib/data.ts", "utf8"),
   readFile("netlify/quickquote-functions/calculate-quote.mts", "utf8"),
+  readFile("netlify/quickquote-functions/extract-job.mts", "utf8"),
   readFile("netlify.toml", "utf8"),
   readFile("src/App.tsx", "utf8"),
 ]);
 
-const [pkg, supabaseClient, auth, business, wizard, quoteDetail, data, pricingFunction, netlify, app] = files;
+const [pkg, supabaseClient, auth, business, wizard, quoteDetail, data, pricingFunction, extractFunction, netlify, app] = files;
 
 for (const dependency of ["react", "vite", "@supabase/supabase-js", "tailwindcss"]) {
   if (!pkg.includes(`\"${dependency}\"`)) throw new Error(`Frontend dependency missing: ${dependency}`);
@@ -49,11 +50,21 @@ if (!data.includes("api_upsert_customer") || !data.includes("api_upsert_job") ||
   throw new Error("Frontend writes must use the secured Supabase RPCs");
 }
 if (!data.includes('/api/calculate-quote')) throw new Error("Browser pricing must use the deterministic server endpoint");
+if (!data.includes('/api/extract-job')) throw new Error("Browser intake extraction must use the authenticated server endpoint");
 if (!pricingFunction.includes('from "../../lib/pricing.ts"') || !pricingFunction.includes("calculateQuote")) {
   throw new Error("Netlify pricing endpoint must use the canonical deterministic engine");
 }
-if (!netlify.includes('functions = "netlify/quickquote-functions"') || !netlify.includes('publish = "dist"') || !netlify.includes('command = "npm run build"')) {
+if (!extractFunction.includes('from "../../lib/intake-measurements.ts"') || !extractFunction.includes('from "../../lib/intake-service.ts"')) {
+  throw new Error("Netlify intake endpoint must use the canonical deterministic extraction helpers");
+}
+if (!extractFunction.includes("OPENAI_API_KEY") || !extractFunction.includes('path: "/api/extract-job"')) {
+  throw new Error("Netlify intake endpoint must keep its authenticated AI extraction route");
+}
+if (!netlify.includes('directory = "netlify/quickquote-functions"') || !netlify.includes('publish = "dist"') || !netlify.includes('command = "npm run build"')) {
   throw new Error("Netlify must deploy the QuickQuote build and channel-neutral functions");
+}
+if (!netlify.includes('from = "/api/calculate-quote"') || !netlify.includes('from = "/api/extract-job"')) {
+  throw new Error("Netlify must route QuickQuote API paths to their functions before the SPA fallback");
 }
 if (/telegram-webhook/.test(netlify)) throw new Error("Legacy Telegram function must not be deployed");
 
