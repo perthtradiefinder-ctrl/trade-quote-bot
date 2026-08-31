@@ -1,9 +1,24 @@
+import { Buffer } from "node:buffer";
+
 import { extractAreaMeasurements, formatAreaMeasurements } from "../../lib/intake-measurements.ts";
 import { classifyPavingService } from "../../lib/intake-service.ts";
 
 const jsonHeaders = {
   "content-type": "application/json; charset=utf-8",
   "cache-control": "no-store",
+};
+
+type LambdaEvent = {
+  httpMethod?: string;
+  headers?: Record<string, string | undefined>;
+  body?: string | null;
+  isBase64Encoded?: boolean;
+};
+
+type LambdaResponse = {
+  statusCode: number;
+  headers: Record<string, string>;
+  body: string;
 };
 
 type IntakeRequest = {
@@ -14,6 +29,29 @@ type IntakeRequest = {
 
 type OpenAIContent = { type?: string; text?: string };
 type OpenAIOutput = { content?: OpenAIContent[] };
+
+function jsonResponse(statusCode: number, body: unknown, headers: Record<string, string> = {}): LambdaResponse {
+  return {
+    statusCode,
+    headers: { ...jsonHeaders, ...headers },
+    body: JSON.stringify(body),
+  };
+}
+
+function getHeader(event: LambdaEvent, name: string): string {
+  const headers = event.headers ?? {};
+  const wanted = name.toLowerCase();
+  for (const [key, value] of Object.entries(headers)) {
+    if (key.toLowerCase() === wanted) return value ?? "";
+  }
+  return "";
+}
+
+function parseJsonBody(event: LambdaEvent): unknown {
+  const rawBody = event.body ?? "";
+  const bodyText = event.isBase64Encoded ? Buffer.from(rawBody, "base64").toString("utf8") : rawBody;
+  return bodyText.trim() ? JSON.parse(bodyText) : {};
+}
 
 function cleanUrl(value: string | undefined): string {
   return (value ?? "").trim().replace(/\/$/, "");
@@ -58,25 +96,22 @@ async function verifyUser(accessToken: string, businessId: string): Promise<bool
   return memberships.length === 1;
 }
 
-export default async function handler(request: Request): Promise<Response> {
-  if (request.method !== "POST") {
-    return new Response(JSON.stringify({ error: "Method not allowed" }), {
-      status: 405,
-      headers: { ...jsonHeaders, allow: "POST" },
-    });
+export async function handler(event: LambdaEvent): Promise<LambdaResponse> {
+  if (event.httpMethod !== "POST") {
+    return jsonResponse(405, { error: "Method not allowed" }, { allow: "POST" });
   }
 
-  const authorization = request.headers.get("authorization") ?? "";
+  const authorization = getHeader(event, "authorization");
   const accessToken = authorization.replace(/^Bearer\s+/i, "").trim();
-  if (!accessToken) return new Response(JSON.stringify({ error: "Authentication required" }), { status: 401, headers: jsonHeaders });
+  if (!accessToken) return jsonResponse(401, { error: "Authentication required" });
 
-  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  const contentLength = Number(getHeader(event, "content-length") || "0");
   if (Number.isFinite(contentLength) && contentLength > 4_500_000) {
-    return new Response(JSON.stringify({ error: "Job intake is too large" }), { status: 413, headers: jsonHeaders });
+    return jsonResponse(413, { error: "Job intake is too large" });
   }
 
   try {
-    const body = await request.json() as IntakeRequest;
+    const body = parseJsonBody(event) as IntakeRequest;
     const businessId = body.businessId?.trim() ?? "";
     const text = body.text?.trim() ?? "";
     const images = Array.isArray(body.images) ? body.images.slice(0, 3) : [];
@@ -87,12 +122,12 @@ export default async function handler(request: Request): Promise<Response> {
       throw new Error("One or more photos are not supported");
     }
     if (!(await verifyUser(accessToken, businessId))) {
-      return new Response(JSON.stringify({ error: "Business access denied" }), { status: 403, headers: jsonHeaders });
+      return jsonResponse(403, { error: "Business access denied" });
     }
 
     const apiKey = (Netlify.env.get("OPENAI_API_KEY") ?? "").trim();
     if (!apiKey) {
-      return new Response(JSON.stringify({ error: "AI intake is not configured yet" }), { status: 503, headers: jsonHeaders });
+      return jsonResponse(503, { error: "AI intake is not configured yet" });
     }
 
     const content: Array<Record<string, unknown>> = [{
@@ -140,7 +175,7 @@ export default async function handler(request: Request): Promise<Response> {
     if (!openAIResponse.ok) {
       const detail = responseBody.error?.message ?? "OpenAI request failed";
       console.error("QuickQuote AI intake failed", openAIResponse.status, detail.slice(0, 240));
-      return new Response(JSON.stringify({ error: "AI extraction failed. Try again or use manual entry." }), { status: 502, headers: jsonHeaders });
+      return jsonResponse(502, { error: "AI extraction failed. Try again or use manual entry." });
     }
 
     const outputText = getOutputText(responseBody);
@@ -172,11 +207,9 @@ export default async function handler(request: Request): Promise<Response> {
       result.requiresConfirmation = confirmations.filter((item) => !/^areaM2\b/i.test(item.trim()));
     }
 
-    return new Response(JSON.stringify({ result }), { status: 200, headers: jsonHeaders });
+    return jsonResponse(200, { result });
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : "AI intake failed";
-    return new Response(JSON.stringify({ error: message.slice(0, 300) }), { status: 400, headers: jsonHeaders });
+    return jsonResponse(400, { error: message.slice(0, 300) });
   }
 }
-
-export const config = { path: "/api/extract-job" };
