@@ -96,19 +96,32 @@ PR #17 fixed only this runtime environment access and strengthened the productio
 - PR #17 candidate SHA `ca6fb4134814b93261c0cdd79336e9ca0d74067e`: QuickQuote CI/CD run `33412570777` PASS; Gate 1 Database Replay run `33412570832` PASS.
 - PR #17 was squash-merged as application SHA `da86aa4fe1fd89428e3e5d8a08c6d3810b7d9b42`.
 - Main QuickQuote CI/CD run `33412791675`: verify PASS; `npm test` PASS; `npm run build` PASS; Netlify function validation PASS; production deployment PASS; exact production SHA verification PASS; enhanced production API runtime smoke PASS.
-- Current Netlify production deploy `6a95a86d9dbf9a8c7a232e17` is READY at application SHA `da86aa4fe1fd89428e3e5d8a08c6d3810b7d9b42`.
-- The deployed authenticated runtime path is now proven through Supabase rejection without OpenAI usage. One real valid-user iPhone retest is still required to prove the complete Supabase-authenticated OpenAI extraction response and confirmation workflow end to end.
+- Production deploy `6a95a86d9dbf9a8c7a232e17` was READY at application SHA `da86aa4fe1fd89428e3e5d8a08c6d3810b7d9b42`.
+
+A subsequent valid-user iPhone test successfully reached the extracted-details confirmation screen. This proves the Supabase-authenticated OpenAI extraction path now executes end to end. The same test also exposed two data-quality observations:
+
+- The transcript contained `6.9 x 1.9`, `6.5 x 1.5`, and `16.8 x 1.4` but did not state a metre unit. The deterministic area parser therefore correctly left `Area m²` blank rather than guessing a physical unit. When supplied as metres, the existing deterministic parser calculates the three rectangles as 13.11 m², 9.75 m², and 23.52 m², total 46.38 m².
+- AI returned a `1.5m` access width from the photos even though that numeric measurement was not present in estimator text. This violated the AI intake rule that photos may not create numeric measurements.
+
+PR #18 fixed the photo-numeric safety issue without weakening the measurement rule:
+
+- AI note fields are now deterministically checked for numeric measurement tokens; a numeric note is rejected unless the estimator text contains the same measurement token.
+- Rejected fields are added to `requiresConfirmation`.
+- Regression coverage includes the exact `1.5m-wide access` live case and confirms naked dimension pairs remain uncalculated when the transcript omits metre units.
+- PR #18 candidate SHA `4b823ef2ad66968546235b96012023a22d292b82`: QuickQuote CI/CD run `33414459306` PASS; Gate 1 Database Replay run `33414459304` PASS.
+- PR #18 was squash-merged as application SHA `8de6979aeaaca09c72c8780379d3d6859c164884`.
+- Netlify production deploy `6a95accc6691700008faa429` is READY and identifies commit `8de6979aeaaca09c72c8780379d3d6859c164884`; `extract-job` and `calculate-quote` are deployed and Netlify secret scanning reported no matches.
 
 ## LIVE ACCOUNT/CREDIT CHECK
 
 - Supabase project `pijkrcctijgzyatysltt`: `ACTIVE_HEALTHY`; publishable keys are enabled. No evidence of Supabase credit/resource exhaustion was found.
-- Netlify project `quickquote-paving-hardscapes`: plan `nf_team_dev`; current production deploy `6a95a86d9dbf9a8c7a232e17` is READY. No evidence of Netlify credit/resource exhaustion was found.
+- Netlify project `quickquote-paving-hardscapes`: plan `nf_team_dev`; current production deploy `6a95accc6691700008faa429` is READY. No evidence of Netlify credit/resource exhaustion was found.
 - Resend account: API and logs are reachable. The configured sending domain `pocketquote.mooo.com` is still `not_started`, so the email blocker is DNS/domain verification, not proven credits.
-- OpenAI Platform connector: API key target lookup is rejected by the connector, so the connected Platform billing/credit balance could not be verified from here. No `insufficient_quota`, rate-limit, or billing-quota API error has been observed in the QuickQuote production tests; the fixed production failures occurred before the successful extraction path could consume OpenAI tokens.
+- OpenAI Platform connector: API key target lookup is rejected by the connector, so the connected Platform billing/credit balance could not be verified from here. No `insufficient_quota`, rate-limit, or billing-quota API error has been observed in the QuickQuote production tests.
 
 ## PRODUCTION CONFIGURATION REQUIRED BEFORE MERGE/DEPLOY
 
-Netlify production currently has the existing browser-safe Supabase URL/publishable key, server-side OpenAI secret, server-side Resend API key, a masked Supabase server secret under the misspelled key `SUPABASE_SECTET_KEY`, and `AWS_LAMBDA_JS_RUNTIME=nodejs22.x` configured through Netlify environment management. The latest deploy metadata still reports the functions as `nodejs24.x`, but the Lambda-compatible response and `process.env` hotfixes are production-proven on that runtime.
+Netlify production currently has the existing browser-safe Supabase URL/publishable key, server-side OpenAI secret, server-side Resend API key, a masked Supabase server secret under the misspelled key `SUPABASE_SECTET_KEY`, and `AWS_LAMBDA_JS_RUNTIME=nodejs22.x` configured through Netlify environment management. Deploy metadata reports the functions as `nodejs24.x`, but the Lambda-compatible response and `process.env` hotfixes are production-proven on that runtime.
 
 Gate 4 delivery cannot be production-proven until the following server-side configuration is fully verified:
 
@@ -124,17 +137,18 @@ Do not place any of these secret values in GitHub source, CURRENT_STATE, screens
 - Project: `pijkrcctijgzyatysltt`.
 - Current status: `ACTIVE_HEALTHY`.
 - No Gate 4 production DDL has been applied.
-- No production quote/email/token records were created during implementation verification.
+- No production quote/email/token records were created during extraction hotfix verification.
 - Existing private bucket and Stage 15/16 delivery contracts remain unchanged.
 
 ## NETLIFY PRODUCTION
 
 - Site ID: `5b1061cd-057a-4dfe-a24e-54d8c76c698c`.
 - Production URL: `https://quickquote-paving-hardscapes.netlify.app`.
-- Production deploy `6a95a86d9dbf9a8c7a232e17` is READY at application SHA `da86aa4fe1fd89428e3e5d8a08c6d3810b7d9b42`.
+- Production deploy `6a95accc6691700008faa429` is READY at application SHA `8de6979aeaaca09c72c8780379d3d6859c164884`.
 - `calculate-quote` and `extract-job` are deployed with fresh function digests and production API smoke coverage.
-- The production smoke now exercises both the unauthenticated route and the authenticated-runtime environment/Supabase verification path for `extract-job` without consuming OpenAI credits.
-- The deployment contains only production extraction/API hotfixes relative to the previously deployed application path; Gate 4 PR #15 remains unmerged and undeployed.
+- The authenticated OpenAI extraction workflow has now been reached successfully by a real signed-in iPhone user.
+- Numeric measurements from photos are now independently constrained by deterministic server code rather than model instructions alone.
+- Gate 4 PR #15 remains unmerged and undeployed.
 
 ## GATE 4 STATUS
 
@@ -153,10 +167,12 @@ Completed in production hotfix path:
 - extraction and pricing API routes return valid production JSON responses instead of Netlify `502`;
 - `/api/extract-job` is explicitly routed before the SPA fallback;
 - the regular Netlify Lambda handler uses supported `process.env` access instead of the unavailable `Netlify` global;
-- CI/CD now fails production deployment if either core API route is unhealthy or if the extraction runtime cannot reach Supabase auth verification.
+- CI/CD fails production deployment if either core API route is unhealthy or if the extraction runtime cannot reach Supabase auth verification;
+- a valid signed-in iPhone extraction reaches the confirmation workflow;
+- photo-derived numeric measurements are rejected unless grounded in estimator text.
 
 Remaining blockers:
-- one real valid-user iPhone retest of production `Extract job details` to prove Supabase-authenticated OpenAI extraction and the confirmation workflow end to end;
+- one final iPhone extraction-quality retest is required after PR #18: include the phrase `3 areas in metres` so the deterministic area total is exercised, and confirm that no photo-derived numeric access width appears;
 - production email sender is not configured because Resend domain verification is still pending/not started;
 - `pocketquote.mooo.com` DNS records required by Resend are absent at the expected names: `resend._domainkey.pocketquote.mooo.com`, `rsend.pocketquote.mooo.com`, and `send.pocketquote.mooo.com`;
 - PR #15 is not yet merged/deployed;
@@ -164,4 +180,4 @@ Remaining blockers:
 
 ## NEXT EXACT ACTION
 
-Run one real valid-user iPhone retest of `Extract job details` against production deploy `6a95a86d9dbf9a8c7a232e17`. If extraction succeeds and shows the confirmation workflow, resume Gate 4 by publishing the required Resend DNS records for `pocketquote.mooo.com`, re-running Resend domain verification, setting `QUOTE_EMAIL_FROM`, then re-checking PR #15 before merge/deploy. If the authenticated retest fails, inspect the resulting concrete Supabase/OpenAI error before making any further code change. Do not start Gate 5 until Gate 4 passes.
+Run one final signed-in iPhone extraction-quality retest against production deploy `6a95accc6691700008faa429` using the same job but state `3 areas in metres` before the three dimension pairs. Expected deterministic area is `46.38 m²`. Confirm the extracted notes do not contain a numeric access width unless that width was explicitly supplied in the transcript. If this passes, resume Gate 4 by publishing the required Resend DNS records for `pocketquote.mooo.com`, re-running Resend domain verification, setting `QUOTE_EMAIL_FROM`, then re-checking PR #15 before merge/deploy. Do not start Gate 5 until Gate 4 passes.
