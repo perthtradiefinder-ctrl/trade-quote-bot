@@ -67,8 +67,8 @@ function getOutputText(payload: { output?: OpenAIOutput[] }): string | null {
 }
 
 async function verifyUser(accessToken: string, businessId: string): Promise<boolean> {
-  const supabaseUrl = cleanUrl(Netlify.env.get("VITE_SUPABASE_URL"));
-  const publishableKey = (Netlify.env.get("VITE_SUPABASE_PUBLISHABLE_KEY") ?? "").trim();
+  const supabaseUrl = cleanUrl(process.env.VITE_SUPABASE_URL);
+  const publishableKey = (process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "").trim();
   if (!supabaseUrl || !publishableKey) throw new Error("Supabase server configuration is unavailable");
 
   const userResponse = await fetch(`${supabaseUrl}/auth/v1/user`, {
@@ -125,7 +125,7 @@ export async function handler(event: LambdaEvent): Promise<LambdaResponse> {
       return jsonResponse(403, { error: "Business access denied" });
     }
 
-    const apiKey = (Netlify.env.get("OPENAI_API_KEY") ?? "").trim();
+    const apiKey = (process.env.OPENAI_API_KEY ?? "").trim();
     if (!apiKey) {
       return jsonResponse(503, { error: "AI intake is not configured yet" });
     }

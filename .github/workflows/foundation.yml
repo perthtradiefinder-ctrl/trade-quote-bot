@@ -132,11 +132,11 @@ jobs:
           node <<'NODE'
           const base = process.env.PRODUCTION_URL.replace(/\/$/, '');
 
-          async function expectJson(path, expectedStatus, expectedText) {
+          async function expectJson(path, expectedStatus, expectedText, request = {}) {
             const response = await fetch(`${base}${path}`, {
               method: 'POST',
-              headers: { 'content-type': 'application/json' },
-              body: '{}',
+              headers: { 'content-type': 'application/json', ...(request.headers ?? {}) },
+              body: request.body ?? '{}',
             });
             const contentType = response.headers.get('content-type') ?? '';
             const body = await response.text();
@@ -154,4 +154,11 @@ jobs:
 
           await expectJson('/api/calculate-quote', 400, 'Pricing input is required');
           await expectJson('/api/extract-job', 401, 'Authentication required');
+          await expectJson('/api/extract-job', 403, 'Business access denied', {
+            headers: { authorization: 'Bearer quickquote-runtime-smoke-invalid-token' },
+            body: JSON.stringify({
+              businessId: '00000000-0000-0000-0000-000000000000',
+              text: 'runtime smoke test',
+            }),
+          });
           NODE
