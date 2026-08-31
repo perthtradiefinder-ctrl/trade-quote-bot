@@ -1,12 +1,12 @@
 [build]
   command = "npm run build"
   publish = "dist"
-  functions = "netlify/quickquote-functions"
 
 [build.environment]
   NODE_VERSION = "24"
 
 [functions]
+  directory = "netlify/quickquote-functions"
   node_bundler = "esbuild"
 
 [[headers]]
@@ -33,6 +33,11 @@
 [[redirects]]
   from = "/api/calculate-quote"
   to = "/.netlify/functions/calculate-quote"
+  status = 200
+
+[[redirects]]
+  from = "/api/extract-job"
+  to = "/.netlify/functions/extract-job"
   status = 200
 
 [[redirects]]
