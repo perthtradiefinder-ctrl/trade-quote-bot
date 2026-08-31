@@ -180,7 +180,7 @@ Remaining blockers:
 
 ## NEXT EXACT ACTION
 
-Merge and deploy targeted PR #23 only while its QuickQuote CI/CD and Gate 1 Database Replay checks remain green, then verify production serves the exact resulting main SHA. After that production verification, run the outstanding signed-in iPhone extraction-quality retest and resume the existing Gate 4 Resend/PR #15 work. Do not start Gate 5 until Gate 4 passes.
+Run the outstanding signed-in iPhone extraction-quality retest against production using the exact separate-scope case: paving `38.42 m²`, existing-paver removal `18 m²`, and excavation `25 m²` at `50 mm`. Confirm the extraction screen, measured quantities and Review scope retain those three values separately. Then resume the existing Gate 4 Resend/PR #15 work. Do not start Gate 5 until Gate 4 passes.
 
 ### Targeted separate-scope regression candidate — 1 September 2026
 
@@ -195,4 +195,8 @@ PR #23 fixes the confirmed collapse of separate paving, existing-paver-removal a
 - Local verification: 79 tests PASS; foundation, database stages 2–7 and frontend safety verifiers PASS.
 - QuickQuote CI/CD run `33444917481`: PASS, including `npm ci`, full `npm test`, TypeScript/Vite build and Netlify function validation.
 - Gate 1 Database Replay run `33444917443`: PASS, including fresh local Supabase startup, all source-controlled migrations and pgTAP tests.
-- Production remains unchanged at this checkpoint. PR #23 must not merge if the checkpoint documentation commit causes either required workflow to fail.
+- Final checkpoint head `efdfb046f0f4fe58ed79ec2db988a74de556cf4f`: QuickQuote CI/CD run `33445227353` PASS; Gate 1 Database Replay run `33445227366` PASS.
+- PR #23 was squash-merged as application SHA `95254c5aea850b01be0404f125bc30f0ab514199` only after both final-head workflows passed.
+- Main QuickQuote CI/CD run `33445473156`: verify PASS; production deployment PASS; exact production SHA verification PASS; production API route smoke PASS.
+- Netlify production deploy `6a95fdc94bcd59c300c116ea` is READY and titled `QuickQuote 95254c5aea850b01be0404f125bc30f0ab514199`.
+- Independent production checks confirmed `/build-sha.txt` returns `95254c5aea850b01be0404f125bc30f0ab514199`, the production homepage returns HTTP 200, `/api/calculate-quote` returns expected 400 JSON for missing input, and `/api/extract-job` returns expected 401 JSON before authentication.
