@@ -65,26 +65,45 @@ Final Gate 4 candidate `13fc2d6848f86b0be23c3f39035a5634a1b5829f`:
 
 Initial PR candidate run `33075811685` had all tests pass but TypeScript build failed because the quote page had not narrowed the nullable business context before rendering delivery controls. That defect was corrected in the final candidate above; no workaround or type suppression was used.
 
-### Production job-extraction hotfix — 31 August 2026
+### Production job-extraction/API hotfix — 31 August 2026
 
 A real authenticated iPhone test exposed a production defect in the existing `extract-job` AI intake path. The estimator transcript and three uploaded photos were present, but extraction did not return the confirmation workflow.
 
-- PR #16 `Fix production job extraction response budget` changed only the OpenAI request in `netlify/quickquote-functions/extract-job.mts`.
+PR #16 first changed only the OpenAI request in `netlify/quickquote-functions/extract-job.mts`:
+
 - The GPT-5.6 Luna structured extraction call now explicitly uses `reasoning: { effort: "none" }`, preserving the existing 900-token response budget for the required JSON output rather than the model's default reasoning allocation.
 - No pricing formula, paving quantity formula, database schema, RLS policy, Storage rule or Gate 4 delivery behavior changed.
 - PR #16 candidate SHA `47fb041626f5ccbc589fc9e2cc3a2ceffeccf38f`: QuickQuote CI/CD run `33404042628` PASS; Gate 1 Database Replay run `33404042658` PASS.
 - PR #16 was squash-merged as application SHA `10fc846c1ea5164755728a233366a522382612aa`.
 - Main QuickQuote CI/CD run `33404358873`: verify PASS; production deployment PASS; exact production SHA verification PASS.
-- Production deploy `6a9593a4d39478a7f811dba4` is READY and stamped `QuickQuote 10fc846c1ea5164755728a233366a522382612aa`.
-- The live authenticated extraction workflow still requires one real iPhone retest before the defect can be marked operationally resolved.
+
+Further live endpoint testing showed the production problem was broader than the OpenAI response budget:
+
+- `/api/extract-job` was missing an explicit Netlify redirect and could fall through to the SPA/404 path.
+- `/.netlify/functions/extract-job`, `/api/calculate-quote`, and `/.netlify/functions/calculate-quote` returned Netlify `502` with `error decoding lambda response`, proving the blocker was Netlify function response/runtime compatibility and not Supabase uploads or OpenAI credits.
+- Main hotfix SHA `08b8efb3439e8d9d661fe62d74bf21009d5dd536` fixed the production API lane by adding the explicit `/api/extract-job` redirect, deploying function source with shared `lib` imports instead of the bad prebuilt function artifact, adding production API smoke tests, and returning Lambda-compatible JSON objects from both `calculate-quote` and `extract-job`.
+- Intermediate CI/CD runs `33407871777` and `33408519451` correctly failed the new production API smoke test while production still returned `502`.
+- QuickQuote CI/CD run `33409066081`: verify PASS; production deployment PASS; exact production SHA verification PASS; production API route smoke PASS.
+- Production deploy `6a959f1bf44e573aaf49d741` is READY and stamped `QuickQuote 08b8efb3439e8d9d661fe62d74bf21009d5dd536`.
+- Independent live checks confirmed production `/build-sha.txt` returns `08b8efb3439e8d9d661fe62d74bf21009d5dd536`, `/api/calculate-quote` returns expected `400` JSON for missing input, and `/api/extract-job` returns expected `401` JSON before authentication.
+- The unauthenticated production route/runtime is now proven healthy without consuming OpenAI tokens. The authenticated extraction path still requires one real iPhone retest to prove Supabase auth plus OpenAI extraction end to end.
+
+## LIVE ACCOUNT/CREDIT CHECK
+
+- Supabase project `pijkrcctijgzyatysltt`: `ACTIVE_HEALTHY`; publishable keys are enabled. No evidence of Supabase credit/resource exhaustion was found.
+- Netlify project `quickquote-paving-hardscapes`: plan `nf_team_dev`; current production deploy `6a959f1bf44e573aaf49d741` is READY. No evidence of Netlify credit/resource exhaustion was found.
+- Resend account: API and logs are reachable. The configured sending domain `pocketquote.mooo.com` is still `not_started`, so the email blocker is DNS/domain verification, not proven credits.
+- OpenAI Platform connector: API key target lookup is rejected by the connector, so the connected Platform billing/credit balance could not be verified from here. No `insufficient_quota`, rate-limit, or billing-quota API error has been observed in the QuickQuote production tests; the fixed production failure occurred before the extraction path could consume OpenAI tokens.
 
 ## PRODUCTION CONFIGURATION REQUIRED BEFORE MERGE/DEPLOY
 
-Netlify production currently has the existing browser-safe Supabase URL/publishable key, server-side OpenAI secret, server-side Resend API key, and a masked Supabase server secret under the misspelled key `SUPABASE_SECTET_KEY`. Gate 4 delivery cannot be production-proven until the following server-side configuration is fully verified:
+Netlify production currently has the existing browser-safe Supabase URL/publishable key, server-side OpenAI secret, server-side Resend API key, a masked Supabase server secret under the misspelled key `SUPABASE_SECTET_KEY`, and `AWS_LAMBDA_JS_RUNTIME=nodejs22.x` configured through Netlify environment management. The latest deploy metadata still reports the functions as `nodejs24.x`, but the Lambda-compatible response hotfix is production-proven on that runtime.
+
+Gate 4 delivery cannot be production-proven until the following server-side configuration is fully verified:
 
 - `SUPABASE_SECRET_KEY` (preferred modern Supabase server secret; legacy `SUPABASE_SERVICE_ROLE_KEY` and temporary typo fallback `SUPABASE_SECTET_KEY` are supported only for compatibility). This must remain server-only and must never use a `VITE_` prefix.
 - `RESEND_API_KEY` as a server-only secret: present in Netlify production.
-- `QUOTE_EMAIL_FROM` using a sender/domain verified in Resend: not configured because `pocketquote.mooo.com` remains pending and required DNS records are absent.
+- `QUOTE_EMAIL_FROM` using a sender/domain verified in Resend: not configured because `pocketquote.mooo.com` remains pending/not started and required DNS records are absent.
 - `QUOTE_PUBLIC_BASE_URL` may be set explicitly to the production site URL; the function can otherwise use Netlify's production URL environment value. An upsert was attempted for the production URL, but the variable did not appear in the follow-up Netlify environment listing, so it is not yet treated as verified.
 
 Do not place any of these secret values in GitHub source, CURRENT_STATE, screenshots, or chat messages.
@@ -92,6 +111,7 @@ Do not place any of these secret values in GitHub source, CURRENT_STATE, screens
 ## SUPABASE PRODUCTION
 
 - Project: `pijkrcctijgzyatysltt`.
+- Current status: `ACTIVE_HEALTHY`.
 - No Gate 4 production DDL has been applied.
 - No production quote/email/token records were created during implementation verification.
 - Existing private bucket and Stage 15/16 delivery contracts remain unchanged.
@@ -100,8 +120,9 @@ Do not place any of these secret values in GitHub source, CURRENT_STATE, screens
 
 - Site ID: `5b1061cd-057a-4dfe-a24e-54d8c76c698c`.
 - Production URL: `https://quickquote-paving-hardscapes.netlify.app`.
-- Production deploy `6a9593a4d39478a7f811dba4` is READY at application SHA `10fc846c1ea5164755728a233366a522382612aa`.
-- The deployment contains the job-extraction hotfix only relative to the previously deployed application path; Gate 4 PR #15 remains unmerged and undeployed.
+- Production deploy `6a959f1bf44e573aaf49d741` is READY at application SHA `08b8efb3439e8d9d661fe62d74bf21009d5dd536`.
+- `calculate-quote` and `extract-job` are deployed with fresh function digests and production API smoke coverage.
+- The deployment contains only the production extraction/API hotfixes relative to the previously deployed application path; Gate 4 PR #15 remains unmerged and undeployed.
 
 ## GATE 4 STATUS
 
@@ -116,13 +137,18 @@ Completed in the verified candidate:
 - estimator send UI;
 - automated Gate 4 safety coverage.
 
+Completed in production hotfix path:
+- extraction and pricing API routes now return valid production JSON responses instead of Netlify `502`;
+- `/api/extract-job` is explicitly routed before the SPA fallback;
+- CI/CD now fails production deployment if either core API route is unhealthy.
+
 Remaining blockers:
-- real authenticated iPhone retest of the production job-extraction hotfix;
-- production email sender is not configured because Resend domain verification is still pending;
+- real authenticated iPhone retest of the production job-extraction/API hotfix;
+- production email sender is not configured because Resend domain verification is still pending/not started;
 - `pocketquote.mooo.com` DNS records required by Resend are absent at the expected names: `resend._domainkey.pocketquote.mooo.com`, `rsend.pocketquote.mooo.com`, and `send.pocketquote.mooo.com`;
 - PR #15 is not yet merged/deployed;
 - an actual production workflow has not yet proven `saved quote version → private immutable PDF → Resend email → delivery row sent → secure public web quote → signed PDF download`.
 
 ## NEXT EXACT ACTION
 
-Retest `Extract job details` on the same authenticated iPhone job against production deploy `6a9593a4d39478a7f811dba4`. If extraction succeeds, resume Gate 4 by publishing the required Resend DNS records for `pocketquote.mooo.com`, re-running Resend domain verification, setting `QUOTE_EMAIL_FROM`, then re-checking PR #15 before merge/deploy. Do not start Gate 5 until Gate 4 passes.
+Run one real authenticated iPhone retest of `Extract job details` against production deploy `6a959f1bf44e573aaf49d741`. If extraction succeeds and shows the confirmation workflow, resume Gate 4 by publishing the required Resend DNS records for `pocketquote.mooo.com`, re-running Resend domain verification, setting `QUOTE_EMAIL_FROM`, then re-checking PR #15 before merge/deploy. If the authenticated retest fails, inspect Netlify function logs for a concrete Supabase auth/OpenAI API error before making any further code change. Do not start Gate 5 until Gate 4 passes.
