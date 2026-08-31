@@ -1,6 +1,6 @@
 # CURRENT_STATE
 
-Last verified: 2026-08-30
+Last verified: 2026-08-31
 
 ## CURRENT GATE
 
@@ -65,6 +65,19 @@ Final Gate 4 candidate `13fc2d6848f86b0be23c3f39035a5634a1b5829f`:
 
 Initial PR candidate run `33075811685` had all tests pass but TypeScript build failed because the quote page had not narrowed the nullable business context before rendering delivery controls. That defect was corrected in the final candidate above; no workaround or type suppression was used.
 
+### Production job-extraction hotfix — 31 August 2026
+
+A real authenticated iPhone test exposed a production defect in the existing `extract-job` AI intake path. The estimator transcript and three uploaded photos were present, but extraction did not return the confirmation workflow.
+
+- PR #16 `Fix production job extraction response budget` changed only the OpenAI request in `netlify/quickquote-functions/extract-job.mts`.
+- The GPT-5.6 Luna structured extraction call now explicitly uses `reasoning: { effort: "none" }`, preserving the existing 900-token response budget for the required JSON output rather than the model's default reasoning allocation.
+- No pricing formula, paving quantity formula, database schema, RLS policy, Storage rule or Gate 4 delivery behavior changed.
+- PR #16 candidate SHA `47fb041626f5ccbc589fc9e2cc3a2ceffeccf38f`: QuickQuote CI/CD run `33404042628` PASS; Gate 1 Database Replay run `33404042658` PASS.
+- PR #16 was squash-merged as application SHA `10fc846c1ea5164755728a233366a522382612aa`.
+- Main QuickQuote CI/CD run `33404358873`: verify PASS; production deployment PASS; exact production SHA verification PASS.
+- Production deploy `6a9593a4d39478a7f811dba4` is READY and stamped `QuickQuote 10fc846c1ea5164755728a233366a522382612aa`.
+- The live authenticated extraction workflow still requires one real iPhone retest before the defect can be marked operationally resolved.
+
 ## PRODUCTION CONFIGURATION REQUIRED BEFORE MERGE/DEPLOY
 
 Netlify production currently has the existing browser-safe Supabase URL/publishable key, server-side OpenAI secret, server-side Resend API key, and a masked Supabase server secret under the misspelled key `SUPABASE_SECTET_KEY`. Gate 4 delivery cannot be production-proven until the following server-side configuration is fully verified:
@@ -87,8 +100,8 @@ Do not place any of these secret values in GitHub source, CURRENT_STATE, screens
 
 - Site ID: `5b1061cd-057a-4dfe-a24e-54d8c76c698c`.
 - Production URL: `https://quickquote-paving-hardscapes.netlify.app`.
-- Production remains the Gate 2 verified deploy `6a900ea10243459227ff0f39` at application SHA `54dc13e44db5941d2334c1b96cd108feedc3c601`.
-- PR #15 has not changed production yet.
+- Production deploy `6a9593a4d39478a7f811dba4` is READY at application SHA `10fc846c1ea5164755728a233366a522382612aa`.
+- The deployment contains the job-extraction hotfix only relative to the previously deployed application path; Gate 4 PR #15 remains unmerged and undeployed.
 
 ## GATE 4 STATUS
 
@@ -104,6 +117,7 @@ Completed in the verified candidate:
 - automated Gate 4 safety coverage.
 
 Remaining blockers:
+- real authenticated iPhone retest of the production job-extraction hotfix;
 - production email sender is not configured because Resend domain verification is still pending;
 - `pocketquote.mooo.com` DNS records required by Resend are absent at the expected names: `resend._domainkey.pocketquote.mooo.com`, `rsend.pocketquote.mooo.com`, and `send.pocketquote.mooo.com`;
 - PR #15 is not yet merged/deployed;
@@ -111,4 +125,4 @@ Remaining blockers:
 
 ## NEXT EXACT ACTION
 
-Publish the required Resend DNS records for `pocketquote.mooo.com`, re-run Resend domain verification, then set `QUOTE_EMAIL_FROM` in Netlify to the verified sender address without exposing secrets. After that, re-check PR #15, merge and deploy the exact verified candidate, and run one controlled real quote-delivery test that proves the immutable PDF, email-delivery record, secure customer link and PDF download all reference the exact saved quote version. Do not start Gate 5 until that production workflow passes.
+Retest `Extract job details` on the same authenticated iPhone job against production deploy `6a9593a4d39478a7f811dba4`. If extraction succeeds, resume Gate 4 by publishing the required Resend DNS records for `pocketquote.mooo.com`, re-running Resend domain verification, setting `QUOTE_EMAIL_FROM`, then re-checking PR #15 before merge/deploy. Do not start Gate 5 until Gate 4 passes.
