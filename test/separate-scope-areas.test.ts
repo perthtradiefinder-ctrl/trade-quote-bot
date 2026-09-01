@@ -5,19 +5,19 @@ import { sanitizePhotoNumericNotes } from "../lib/intake-photo-safety.ts";
 import { calculatePavingQuantities } from "../lib/quantities/paving.ts";
 import { buildCustomerScopeDraft } from "../src/features/quotes/customer-scope.ts";
 
-const exactCase = `Paving area: 38.42 m²
-Removal:
-Remove 18 sqm of existing pavers
-Remove 50mm of soil from 25 sqm`;
+const exactCase = `1.5 metre wide access down the side of the house and through the garage to the backyard.
+New paving area is 38.42 m².
+Remove existing pavers from 18 m² only.
+Remove 50 mm of soil from 25 m² only.`;
 
-test("preserves the exact 38.42/18/25 m² scope from extraction through review", () => {
+test("preserves the exact live 38.42/18/25 m² wording from extraction through review", () => {
   const sanitized = sanitizePhotoNumericNotes({
     serviceType: "Remove and replace paving",
     areaM2: 38.42,
     excavationDepthMm: 18,
-    demolitionNotes: "Remove 18 sqm of existing pavers and remove 50mm of soil from 25 sqm.",
+    demolitionNotes: "Remove existing pavers from 18 m²; remove 50 mm of soil from 25 m².",
     otherNotes: [],
-    requiresConfirmation: ["excavationDepthMm", "demolitionNotes"],
+    requiresConfirmation: ["excavationAreaM2", "excavationDepthMm", "existingPaversRemovalAreaM2", "demolitionNotes"],
   }, exactCase);
   const intake = applyPavingIntakeFacts(sanitized, exactCase);
 
@@ -25,6 +25,7 @@ test("preserves the exact 38.42/18/25 m² scope from extraction through review",
   assert.equal(intake.existingPaversRemovalAreaM2, 18);
   assert.equal(intake.excavationAreaM2, 25);
   assert.equal(intake.excavationDepthMm, 50);
+  assert.deepEqual(intake.requiresConfirmation, []);
 
   const quantities = calculatePavingQuantities({
     areaM2: String(intake.areaM2),
@@ -61,4 +62,3 @@ test("preserves the exact 38.42/18/25 m² scope from extraction through review",
   assert.match(review.message, /25 m² to 50 mm/);
   assert.match(review.message, /38\.42 m²/);
 });
-
