@@ -48,15 +48,14 @@ test("preserves explicit partial existing-paver demolition area separately", () 
   assert.deepEqual(result.requiresConfirmation, []);
 });
 
-test("extracts natural iPhone wording: remove existing pavers from 18 m²", () => {
-  const text = "Remove existing pavers from 18 m² only.";
-  const facts = extractPavingIntakeFacts(text);
-  assert.equal(facts.existingPaversRemovalAreaM2, 18);
+test("extracts natural estimator wording with sqm and msq", () => {
+  assert.equal(extractPavingIntakeFacts("Remove existing pavers from 18 sqm only.").existingPaversRemovalAreaM2, 18);
+  assert.equal(extractPavingIntakeFacts("Remove existing pavers from 18 msq only.").existingPaversRemovalAreaM2, 18);
 
   const result = applyPavingIntakeFacts({
     demolitionNotes: null,
     requiresConfirmation: ["existingPaversRemovalAreaM2", "demolitionNotes"],
-  }, text);
+  }, "Remove existing pavers from 18 msq only.");
   assert.equal(result.existingPaversRemovalAreaM2, 18);
   assert.deepEqual(result.requiresConfirmation, []);
 });
@@ -64,6 +63,7 @@ test("extracts natural iPhone wording: remove existing pavers from 18 m²", () =
 test("accepts common paver-removal synonyms without changing the field meaning", () => {
   assert.equal(extractPavingIntakeFacts("Lift existing paving over 12 sqm").existingPaversRemovalAreaM2, 12);
   assert.equal(extractPavingIntakeFacts("Take up 9 m2 of pavers").existingPaversRemovalAreaM2, 9);
+  assert.equal(extractPavingIntakeFacts("Pull up paving across 7 m sq").existingPaversRemovalAreaM2, 7);
 });
 
 test("does not invent bedding or demolition quantities when not explicitly supplied", () => {
