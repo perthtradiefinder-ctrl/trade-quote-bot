@@ -6,11 +6,13 @@ function canonicalMeasurementTokens(value: string): string[] {
   return Array.from(value.matchAll(MEASUREMENT_TOKEN), (match) => match[0]
     .toLowerCase()
     .replace(/\s+/g, "")
-    .replace(/meters?/g, "metres")
     .replace(/squaremetres?/g, "m2")
+    .replace(/squaremeters?/g, "m2")
     .replace(/msq/g, "m2")
     .replace(/sqm/g, "m2")
-    .replace(/m²/g, "m2"));
+    .replace(/m²/g, "m2")
+    .replace(/metres?/g, "m")
+    .replace(/meters?/g, "m"));
 }
 
 export function hasUnsupportedNumericMeasurement(note: string, estimatorText: string): boolean {
