@@ -1,25 +1,24 @@
+import { extractExistingPaverRemovalAreaM2 } from "./intake-scope-lexicon.ts";
+
 export type PavingIntakeFacts = {
   baseDepthMm: number | null;
   beddingDepthMm: number | null;
   existingPaversRemovalAreaM2: number | null;
 };
 
-const AREA_UNIT = String.raw`(?:m2|m²|sqm|square\s*met(?:re|er)s?)`;
-
 /**
  * Extracts paving facts that must not depend on AI interpretation.
  * Material identity wins over a casual section heading: brickies sand is bedding.
  */
 export function extractPavingIntakeFacts(text: string): PavingIntakeFacts {
-  const brickiesSand = new RegExp(String.raw`\b(\d+(?:\.\d+)?)\s*mm\s+(?:of\s+)?brick(?:ie|y|ies|ys)['’]?s?\s+sand\b`, "i").exec(text);
-  const existingPavers = new RegExp(String.raw`\b(?:remove|lift|take\s+up)\s+(\d+(?:\.\d+)?)\s*${AREA_UNIT}\s+(?:of\s+)?existing\s+pavers?\b`, "i").exec(text);
+  const brickiesSand = /\b(\d+(?:\.\d+)?)\s*mm\s+(?:of\s+)?brick(?:ie|y|ies|ys)['’]?s?\s+sand\b/i.exec(text);
 
   return {
     // This helper only overrides a misclassified AI base when the material itself
     // deterministically identifies the paving layer. It does not invent a base.
-    baseDepthMm: brickiesSand ? null : null,
+    baseDepthMm: null,
     beddingDepthMm: brickiesSand ? Number(brickiesSand[1]) : null,
-    existingPaversRemovalAreaM2: existingPavers ? Number(existingPavers[1]) : null,
+    existingPaversRemovalAreaM2: extractExistingPaverRemovalAreaM2(text),
   };
 }
 
@@ -38,7 +37,7 @@ export function applyPavingIntakeFacts(result: Record<string, unknown>, text: st
     next.existingPaversRemovalAreaM2 = facts.existingPaversRemovalAreaM2;
     const removalNote = `Remove ${facts.existingPaversRemovalAreaM2} m² of existing pavers.`;
     const current = typeof next.demolitionNotes === "string" ? next.demolitionNotes.trim() : "";
-    next.demolitionNotes = current && /existing\s+pavers?/i.test(current)
+    next.demolitionNotes = current && /existing\s+pavers?|existing\s+paving/i.test(current)
       ? current
       : [removalNote, current].filter(Boolean).join(" ");
   }
@@ -49,7 +48,7 @@ export function applyPavingIntakeFacts(result: Record<string, unknown>, text: st
   next.requiresConfirmation = confirmations.filter((item) => {
     const field = item.trim();
     if (facts.beddingDepthMm !== null && /^beddingDepthMm\b/i.test(field)) return false;
-    if (facts.existingPaversRemovalAreaM2 !== null && /^demolitionNotes\b/i.test(field)) return false;
+    if (facts.existingPaversRemovalAreaM2 !== null && /^(?:demolitionNotes|existingPaversRemovalAreaM2)\b/i.test(field)) return false;
     return true;
   });
 
