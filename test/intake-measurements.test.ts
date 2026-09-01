@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { extractAreaMeasurements, formatAreaMeasurements } from "../lib/intake-measurements.ts";
-import { sanitizePhotoNumericNotes } from "../lib/intake-photo-safety.ts";
+import { hasUnsupportedNumericMeasurement, sanitizePhotoNumericNotes } from "../lib/intake-photo-safety.ts";
 import { classifyPavingService } from "../lib/intake-service.ts";
 
 test("calculates Mum's three explicitly measured paving areas", () => {
@@ -82,6 +82,30 @@ test("keeps numeric notes when the estimator supplied the same measurement", () 
 
   assert.equal(result.accessNotes, "1.5m-wide access along side of house.");
   assert.deepEqual(result.requiresConfirmation, []);
+});
+
+test("treats metres/m and sqm/msq/m² as equivalent estimator measurements", () => {
+  const estimatorText = `Side access is 1.1 metres wide. Approximately 22 metres from driveway to work area.
+Install 6 metres of channel drain.
+Lift and remove existing pavers from 22 sqm only.
+Remove 70 mm of soil from 31 msq only.`;
+
+  const result = sanitizePhotoNumericNotes({
+    accessNotes: "1.1 m wide side access; 22 m from driveway to work area.",
+    materialNotes: "Install 6 m of channel drain.",
+    demolitionNotes: "Remove 22 m² of existing pavers; excavate 31 m² to 70 mm.",
+    otherNotes: [],
+    requiresConfirmation: [],
+  }, estimatorText);
+
+  assert.equal(result.accessNotes, "1.1 m wide side access; 22 m from driveway to work area.");
+  assert.equal(result.materialNotes, "Install 6 m of channel drain.");
+  assert.equal(result.demolitionNotes, "Remove 22 m² of existing pavers; excavate 31 m² to 70 mm.");
+  assert.deepEqual(result.requiresConfirmation, []);
+});
+
+test("still rejects a genuinely different numeric measurement after unit normalization", () => {
+  assert.equal(hasUnsupportedNumericMeasurement("Access is 1.2 m wide.", "Access is 1.1 metres wide."), true);
 });
 
 test("explicit removal of existing pavers overrides an AI new-installation guess", () => {
