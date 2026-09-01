@@ -3,9 +3,10 @@ export const SCOPE_LEXICON = {
   paverTerms: ["existing paver", "existing pavers", "existing paving", "paver", "pavers", "paving"] as const,
   excavationActions: ["remove", "excavate", "excavation", "dig", "dig out", "strip"] as const,
   excavationMaterials: ["soil", "sand", "material", "fill", "dirt", "earth", "ground"] as const,
+  areaUnits: ["sqm", "msq", "m²", "m2", "square metres", "square meters"] as const,
 };
 
-const AREA_UNIT = String.raw`(?:m2|m²|sqm|square\s*met(?:re|er)s?)`;
+const AREA_UNIT = String.raw`(?:m2|m²|sqm|msq|m\s*sq|sq\s*m|square\s*met(?:re|er)s?)`;
 const AREA_END = String.raw`(?=\s|[,.;:)]|$)`;
 const REMOVAL_ACTION = String.raw`(?:remove|lift|take\s+up|pull\s+up|rip\s+up)`;
 const PAVER_TERM = String.raw`(?:(?:existing\s+)?pavers?|existing\s+paving|paving)`;
@@ -39,8 +40,8 @@ export type ExcavationLexiconFacts = {
 };
 
 /**
- * Extracts an explicitly limited excavation area/depth pair. A superscript-square unit (m²)
- * is terminated with look-ahead rather than a JS word boundary because ² is not a JS \w char.
+ * Extracts an explicitly limited excavation area/depth pair. Area units deliberately accept
+ * estimator shorthand such as sqm/msq as well as m²/m2 and written square metres/meters.
  */
 export function extractExcavationScopeFacts(text: string): ExcavationLexiconFacts {
   const patterns = [
