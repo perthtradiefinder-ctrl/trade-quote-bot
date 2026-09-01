@@ -6,16 +6,16 @@ import { calculatePavingQuantities } from "../lib/quantities/paving.ts";
 import { buildCustomerScopeDraft } from "../src/features/quotes/customer-scope.ts";
 
 const exactCase = `1.5 metre wide access down the side of the house and through the garage to the backyard.
-New paving area is 38.42 m².
-Remove existing pavers from 18 m² only.
-Remove 50 mm of soil from 25 m² only.`;
+New paving area is 38.42 sqm.
+Remove existing pavers from 18 sqm only.
+Remove 50 mm of soil from 25 msq only.`;
 
-test("preserves the exact live 38.42/18/25 m² wording from extraction through review", () => {
+test("preserves the exact live 38.42/18/25 sqm-msq wording from extraction through review", () => {
   const sanitized = sanitizePhotoNumericNotes({
     serviceType: "Remove and replace paving",
     areaM2: 38.42,
     excavationDepthMm: 18,
-    demolitionNotes: "Remove existing pavers from 18 m²; remove 50 mm of soil from 25 m².",
+    demolitionNotes: "Remove existing pavers from 18 sqm; remove 50 mm of soil from 25 msq.",
     otherNotes: [],
     requiresConfirmation: ["excavationAreaM2", "excavationDepthMm", "existingPaversRemovalAreaM2", "demolitionNotes"],
   }, exactCase);
