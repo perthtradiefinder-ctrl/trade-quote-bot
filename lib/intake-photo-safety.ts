@@ -1,6 +1,6 @@
 import { detectPartialExcavationScope } from "./intake-excavation-scope.ts";
 
-const MEASUREMENT_TOKEN = /\b\d+(?:\.\d+)?\s*(?:mm|cm|m(?:2|²)?|metres?|meters?|sqm|msq|m\s*sq|sq\s*m|square\s+metres?|square\s+meters?)\b/gi;
+const MEASUREMENT_TOKEN = /\b\d+(?:\.\d+)?\s*(?:mm|cm|m(?:2|²)?|metres?|meters?|sqm|msq|m\s*sq|sq\s*m|square\s+metres?|square\s+meters?)(?=\s|[,.;:)\-]|$)/gi;
 
 function canonicalMeasurementTokens(value: string): string[] {
   return Array.from(value.matchAll(MEASUREMENT_TOKEN), (match) => match[0]
