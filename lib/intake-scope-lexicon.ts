@@ -1,14 +1,14 @@
 export const SCOPE_LEXICON = {
-  paverRemovalActions: ["remove", "lift", "take up", "pull up", "rip up"] as const,
+  paverRemovalActions: ["remove", "lift", "lift and remove", "take up", "take up and remove", "pull up", "pull up and remove", "rip up", "rip up and remove"] as const,
   paverTerms: ["existing paver", "existing pavers", "existing paving", "paver", "pavers", "paving"] as const,
   excavationActions: ["remove", "excavate", "excavation", "dig", "dig out", "strip"] as const,
   excavationMaterials: ["soil", "sand", "material", "fill", "dirt", "earth", "ground"] as const,
-  areaUnits: ["sqm", "msq", "m²", "m2", "square metres", "square meters"] as const,
+  areaUnits: ["sqm", "msq", "m²", "m2", "m sq", "sq m", "square metres", "square meters"] as const,
 };
 
 const AREA_UNIT = String.raw`(?:m2|m²|sqm|msq|m\s*sq|sq\s*m|square\s*met(?:re|er)s?)`;
 const AREA_END = String.raw`(?=\s|[,.;:)]|$)`;
-const REMOVAL_ACTION = String.raw`(?:remove|lift|take\s+up|pull\s+up|rip\s+up)`;
+const REMOVAL_ACTION = String.raw`(?:lift\s+and\s+remove|take\s+up\s+and\s+remove|pull\s+up\s+and\s+remove|rip\s+up\s+and\s+remove|remove|lift|take\s+up|pull\s+up|rip\s+up)`;
 const PAVER_TERM = String.raw`(?:(?:existing\s+)?pavers?|existing\s+paving|paving)`;
 const EXCAVATION_ACTION = String.raw`(?:remove|excavat(?:e|ion)|dig(?:\s+out)?|strip)`;
 const EXCAVATION_MATERIAL = String.raw`(?:soil|sand|material|fill|dirt|earth|ground)`;
