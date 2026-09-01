@@ -60,6 +60,16 @@ test("extracts natural estimator wording with sqm and msq", () => {
   assert.deepEqual(result.requiresConfirmation, []);
 });
 
+test("accepts compound removal wording from the complex live UAT", () => {
+  const text = "Lift and remove existing pavers from 22 sqm only.";
+  const result = applyPavingIntakeFacts({
+    demolitionNotes: null,
+    requiresConfirmation: ["existingPaversRemovalAreaM2", "demolitionNotes"],
+  }, text);
+  assert.equal(result.existingPaversRemovalAreaM2, 22);
+  assert.deepEqual(result.requiresConfirmation, []);
+});
+
 test("accepts common paver-removal synonyms without changing the field meaning", () => {
   assert.equal(extractPavingIntakeFacts("Lift existing paving over 12 sqm").existingPaversRemovalAreaM2, 12);
   assert.equal(extractPavingIntakeFacts("Take up 9 m2 of pavers").existingPaversRemovalAreaM2, 9);
