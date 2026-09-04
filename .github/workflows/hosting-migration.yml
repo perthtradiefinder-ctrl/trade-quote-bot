@@ -1,0 +1,42 @@
+name: Hosting Migration Verification
+
+on:
+  push:
+    branches: [migration/cloudflare-supabase-hosting-20260905]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-hosting-migration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: npm ci --no-audit --no-fund
+      - name: Run hosting migration regressions
+        run: node --test test/hosting-migration.test.ts
+      - name: Re-run extraction and deterministic pricing regressions
+        run: |
+          npm run test:intake
+          npm run test:pricing
+      - name: Build Cloudflare Pages artifact
+        run: npm run build
+      - name: Verify Cloudflare Pages routing and security files
+        run: |
+          test -f dist/_redirects
+          test -f dist/_headers
+          grep -F '/* /index.html 200' dist/_redirects
+          grep -F 'Content-Security-Policy:' dist/_headers
+          test -f functions/api/extract-job.ts
+          test -f functions/api/calculate-quote.ts
+      - name: Type-check Supabase Edge Functions
+        run: deno check supabase/functions/calculate-quote/index.ts supabase/functions/extract-job/index.ts
