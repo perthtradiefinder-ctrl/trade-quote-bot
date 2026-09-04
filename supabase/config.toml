@@ -1,0 +1,7 @@
+# Hosting-migration functions keep authentication inside application code so the
+# same business-membership checks are exercised on Netlify and Supabase.
+[functions.calculate-quote]
+verify_jwt = false
+
+[functions.extract-job]
+verify_jwt = false
