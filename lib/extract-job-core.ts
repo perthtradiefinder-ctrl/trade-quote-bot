@@ -1,0 +1,195 @@
+import { extractAreaMeasurements, formatAreaMeasurements } from "./intake-measurements.ts";
+import { sanitizePhotoNumericNotes } from "./intake-photo-safety.ts";
+import { applyPavingIntakeFacts } from "./intake-paving-facts.ts";
+import { classifyPavingService } from "./intake-service.ts";
+
+export type JobIntakeServerInput = {
+  accessToken: string;
+  businessId: string;
+  text: string;
+  images: string[];
+};
+
+export type JobIntakeServerEnv = {
+  supabaseUrl: string;
+  supabasePublishableKey: string;
+  openAiApiKey: string;
+};
+
+type OpenAIContent = { type?: string; text?: string };
+type OpenAIOutput = { content?: OpenAIContent[] };
+
+type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
+
+export class JobIntakeServerError extends Error {
+  readonly statusCode: number;
+
+  constructor(statusCode: number, message: string) {
+    super(message);
+    this.name = "JobIntakeServerError";
+    this.statusCode = statusCode;
+  }
+}
+
+function cleanUrl(value: string): string {
+  return value.trim().replace(/\/$/, "");
+}
+
+function getOutputText(payload: { output?: OpenAIOutput[] }): string | null {
+  for (const item of payload.output ?? []) {
+    for (const content of item.content ?? []) {
+      if (content.type === "output_text" && typeof content.text === "string") return content.text;
+    }
+  }
+  return null;
+}
+
+async function verifyUser(
+  accessToken: string,
+  businessId: string,
+  env: JobIntakeServerEnv,
+  fetchImpl: FetchLike,
+): Promise<boolean> {
+  const supabaseUrl = cleanUrl(env.supabaseUrl);
+  const publishableKey = env.supabasePublishableKey.trim();
+  if (!supabaseUrl || !publishableKey) throw new Error("Supabase server configuration is unavailable");
+
+  const userResponse = await fetchImpl(`${supabaseUrl}/auth/v1/user`, {
+    headers: { apikey: publishableKey, authorization: `Bearer ${accessToken}` },
+  });
+  if (!userResponse.ok) return false;
+
+  const user = await userResponse.json() as { id?: string };
+  if (!user.id) return false;
+
+  const membershipUrl = new URL(`${supabaseUrl}/rest/v1/business_members`);
+  membershipUrl.searchParams.set("select", "business_id");
+  membershipUrl.searchParams.set("business_id", `eq.${businessId}`);
+  membershipUrl.searchParams.set("user_id", `eq.${user.id}`);
+  membershipUrl.searchParams.set("status", "eq.active");
+  membershipUrl.searchParams.set("limit", "1");
+
+  const membershipResponse = await fetchImpl(membershipUrl, {
+    headers: {
+      apikey: publishableKey,
+      authorization: `Bearer ${accessToken}`,
+      accept: "application/json",
+    },
+  });
+  if (!membershipResponse.ok) return false;
+
+  return ((await membershipResponse.json()) as unknown[]).length === 1;
+}
+
+function validateInput(input: JobIntakeServerInput): void {
+  if (!/^[0-9a-f-]{36}$/i.test(input.businessId)) throw new Error("Business is required");
+  if (input.text.length > 12000) throw new Error("Job description is too long");
+  if (!input.text && input.images.length === 0) throw new Error("Describe the job or add a photo");
+  if (input.images.length > 3) throw new Error("Up to 3 site photos can be analysed at once");
+  if (input.images.some((image) => typeof image !== "string" || image.length > 1_400_000 || !/^data:image\/(jpeg|png|webp);base64,/i.test(image))) {
+    throw new Error("One or more photos are not supported");
+  }
+}
+
+export async function extractJobIntakeServer(
+  input: JobIntakeServerInput,
+  env: JobIntakeServerEnv,
+  fetchImpl: FetchLike = fetch,
+): Promise<Record<string, unknown>> {
+  validateInput(input);
+
+  if (!(await verifyUser(input.accessToken, input.businessId, env, fetchImpl))) {
+    throw new JobIntakeServerError(403, "Business access denied");
+  }
+
+  const apiKey = env.openAiApiKey.trim();
+  if (!apiKey) throw new JobIntakeServerError(503, "AI intake is not configured yet");
+
+  const content: Array<Record<string, unknown>> = [{
+    type: "input_text",
+    text: `Estimator description:\n${input.text || "No text supplied. Use photos only for qualitative observations."}`,
+  }];
+  for (const image of input.images) content.push({ type: "input_image", image_url: image, detail: "low" });
+
+  const schema = {
+    type: "object",
+    additionalProperties: false,
+    required: [
+      "serviceType",
+      "areaM2",
+      "excavationDepthMm",
+      "baseDepthMm",
+      "beddingDepthMm",
+      "edgingM",
+      "accessNotes",
+      "materialNotes",
+      "demolitionNotes",
+      "otherNotes",
+      "requiresConfirmation",
+    ],
+    properties: {
+      serviceType: { type: ["string", "null"] },
+      areaM2: { type: ["number", "null"], minimum: 0 },
+      excavationDepthMm: { type: ["number", "null"], minimum: 0 },
+      baseDepthMm: { type: ["number", "null"], minimum: 0 },
+      beddingDepthMm: { type: ["number", "null"], minimum: 0 },
+      edgingM: { type: ["number", "null"], minimum: 0 },
+      accessNotes: { type: ["string", "null"] },
+      materialNotes: { type: ["string", "null"] },
+      demolitionNotes: { type: ["string", "null"] },
+      otherNotes: { type: "array", items: { type: "string" }, maxItems: 12 },
+      requiresConfirmation: { type: "array", items: { type: "string" }, maxItems: 12 },
+    },
+  };
+
+  const openAIResponse = await fetchImpl("https://api.openai.com/v1/responses", {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${apiKey}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      model: "gpt-5.6-luna",
+      reasoning: { effort: "none" },
+      instructions: "You extract structured facts for an Australian paving estimator. Never calculate or suggest a price. Never infer numeric area, depth, length or quantity from a photo. Numeric measurements may only come from the estimator's text. Do not calculate area from length-by-width dimensions; the server performs that arithmetic deterministically. Explicit estimator text is authoritative over photo observations. If the estimator explicitly states access conditions or demolition scope, do not mark those fields for confirmation merely because a photo looks narrower or shows only part of the work. Photos may add non-conflicting qualitative observations about visible surface, access, demolition or material, but photo-derived facts remain unconfirmed. Keep notes short. Put every genuinely uncertain or photo-derived field name in requiresConfirmation.",
+      input: [{ role: "user", content }],
+      text: { format: { type: "json_schema", name: "quickquote_job_intake", strict: true, schema } },
+      max_output_tokens: 900,
+    }),
+  });
+
+  const responseBody = await openAIResponse.json() as { output?: OpenAIOutput[]; error?: { message?: string } };
+  if (!openAIResponse.ok) {
+    console.error(
+      "QuickQuote AI intake failed",
+      openAIResponse.status,
+      (responseBody.error?.message ?? "OpenAI request failed").slice(0, 240),
+    );
+    throw new JobIntakeServerError(502, "AI extraction failed. Try again or use manual entry.");
+  }
+
+  const outputText = getOutputText(responseBody);
+  if (!outputText) throw new Error("AI extraction returned no structured result");
+
+  let result = JSON.parse(outputText) as Record<string, unknown>;
+  result = sanitizePhotoNumericNotes(result, input.text);
+  result = applyPavingIntakeFacts(result, input.text);
+  result.serviceType = classifyPavingService(typeof result.serviceType === "string" ? result.serviceType : null, input.text);
+
+  const calculated = extractAreaMeasurements(input.text);
+  if (calculated.totalAreaM2 !== null) {
+    result.areaM2 = calculated.totalAreaM2;
+    result.measurements = calculated.measurements;
+    const measurementNote = `Measurements: ${formatAreaMeasurements(calculated.measurements)}; Total: ${calculated.totalAreaM2.toFixed(2)} m²`;
+    const otherNotes = Array.isArray(result.otherNotes)
+      ? result.otherNotes.filter((item): item is string => typeof item === "string")
+      : [];
+    result.otherNotes = [measurementNote, ...otherNotes.filter((item) => !/^Measurements:/i.test(item))].slice(0, 12);
+    const confirmations = Array.isArray(result.requiresConfirmation)
+      ? result.requiresConfirmation.filter((item): item is string => typeof item === "string")
+      : [];
+    result.requiresConfirmation = confirmations.filter((item) => !/^areaM2\b/i.test(item.trim()));
+  }
+
+  return result;
+}
