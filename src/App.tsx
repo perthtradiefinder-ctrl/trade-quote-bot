@@ -13,6 +13,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { NewQuotePage } from "./pages/NewQuotePage";
 import { PriceBookItemFormPage } from "./pages/PriceBookItemFormPage";
 import { PriceBookPage } from "./pages/PriceBookPage";
+import { PublicQuotePage } from "./pages/PublicQuotePage";
 import { QuoteDetailPage } from "./pages/QuoteDetailPage";
 import { QuotesPage } from "./pages/QuotesPage";
 import { SettingsPage } from "./pages/SettingsPage";
@@ -28,6 +29,7 @@ export function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/q/:token" element={<PublicQuotePage />} />
       <Route element={<ProtectedRoute />}>
         <Route element={<AppShell />}>
           <Route index element={<DashboardPage />} />

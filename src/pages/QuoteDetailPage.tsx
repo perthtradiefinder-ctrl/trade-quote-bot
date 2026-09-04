@@ -1,7 +1,8 @@
-import { LockKeyhole } from "lucide-react";
+import { LockKeyhole, MailCheck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Button, Card, ErrorBanner, LoadingBlock, Page, PageHeader, Status } from "../components/ui";
+import { useAuth } from "../features/auth/AuthProvider";
 import { useBusiness } from "../features/business/BusinessProvider";
 import { groupCustomerPricingLines } from "../features/quotes/customer-scope";
 import { formatBasisPoints, formatCents } from "../lib/data";
@@ -9,6 +10,7 @@ import { loadQuoteDetail, type QuoteDetail } from "../lib/quote-detail";
 
 export function QuoteDetailPage() {
   const { quoteId } = useParams();
+  const { session } = useAuth();
   const { business } = useBusiness();
   const [detail, setDetail] = useState<QuoteDetail | null>(null);
   const [mode, setMode] = useState<"internal" | "customer">("internal");
@@ -26,7 +28,7 @@ export function QuoteDetailPage() {
   }, [business?.businessId, quoteId]);
 
   if (loading) return <Page><LoadingBlock label="Loading quote…" /></Page>;
-  if (error || !detail) return <Page>{error ? <ErrorBanner message={error} /> : null}</Page>;
+  if (error || !detail || !business) return <Page>{error ? <ErrorBanner message={error} /> : null}</Page>;
 
   return (
     <Page>
@@ -75,9 +77,98 @@ export function QuoteDetailPage() {
           </Card>
         </div>
       ) : (
-        <CustomerPreview detail={detail} businessName={business?.displayName ?? "QuickQuote"} />
+        <div className="space-y-4">
+          <DeliveryPanel
+            detail={detail}
+            businessId={business.businessId}
+            accessToken={session?.access_token ?? null}
+            onSent={() => setDetail((current) => current ? { ...current, quote: { ...current.quote, status: "sent" } } : current)}
+          />
+          <CustomerPreview detail={detail} businessName={business.displayName ?? "QuickQuote"} />
+        </div>
       )}
     </Page>
+  );
+}
+
+function DeliveryPanel({ detail, businessId, accessToken, onSent }: { detail: QuoteDetail; businessId: string; accessToken: string | null; onSent: () => void }) {
+  const customerGroups = useMemo(() => groupCustomerPricingLines(detail.lines), [detail.lines]);
+  const groupedTotal = customerGroups.reduce((sum, group) => sum + group.totalCentsIncGst, 0);
+  const totalsMatch = groupedTotal === detail.pricing.total_cents_inc_gst;
+  const [recipientName, setRecipientName] = useState(detail.customer.display_name);
+  const [recipientEmail, setRecipientEmail] = useState(detail.customer.email ?? "");
+  const [attemptKey, setAttemptKey] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [deliveryError, setDeliveryError] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+
+  const canSend = Boolean(
+    accessToken
+    && totalsMatch
+    && detail.quote.status !== "accepted"
+    && recipientName.trim().length >= 2
+    && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail.trim())
+    && !sending,
+  );
+
+  async function sendQuote(): Promise<void> {
+    if (!canSend || !accessToken) return;
+    const idempotencyKey = attemptKey ?? crypto.randomUUID();
+    if (!attemptKey) setAttemptKey(idempotencyKey);
+    setSending(true);
+    setDeliveryError(null);
+    setSent(false);
+
+    try {
+      const response = await fetch("/api/send-quote", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${accessToken}`,
+          "content-type": "application/json",
+          accept: "application/json",
+        },
+        body: JSON.stringify({
+          businessId,
+          quoteVersionId: detail.version.id,
+          idempotencyKey,
+          recipientName: recipientName.trim(),
+          recipientEmail: recipientEmail.trim().toLowerCase(),
+        }),
+      });
+      const body = await response.json().catch(() => ({})) as { error?: string; status?: string };
+      if (!response.ok || body.status !== "sent") throw new Error(body.error ?? "Quote email could not be sent");
+      setSent(true);
+      setAttemptKey(null);
+      onSent();
+    } catch (cause) {
+      setDeliveryError(cause instanceof Error ? cause.message : "Quote email could not be sent");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <Card>
+      <div className="flex items-start gap-3">
+        <MailCheck size={20} className="mt-0.5 shrink-0 text-slate-700" />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-sm font-semibold">Customer delivery</h2>
+          <p className="mt-1 text-xs leading-5 text-slate-500">Sending creates or reuses the immutable PDF for this saved version, emails that exact PDF, and creates an expiring secure customer link.</p>
+        </div>
+      </div>
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <label className="text-xs font-medium text-slate-600">Recipient name<input value={recipientName} onChange={(event) => setRecipientName(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-slate-500" disabled={sending} /></label>
+        <label className="text-xs font-medium text-slate-600">Recipient email<input type="email" value={recipientEmail} onChange={(event) => setRecipientEmail(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-slate-500" disabled={sending} /></label>
+      </div>
+
+      {!totalsMatch ? <div className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">Customer grouping total does not match the immutable quote total. Sending is blocked.</div> : null}
+      {deliveryError ? <div className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{deliveryError}</div> : null}
+      {sent ? <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">Quote email sent. The secure customer link now points to this exact saved version.</div> : null}
+
+      <div className="mt-4"><Button onClick={() => void sendQuote()} disabled={!canSend}>{sending ? "Sending…" : detail.quote.status === "sent" ? "Send quote again" : "Send quote"}</Button></div>
+      {attemptKey && deliveryError ? <p className="mt-2 text-[11px] leading-5 text-slate-400">Retry will reuse the same delivery attempt to avoid a duplicate email.</p> : null}
+    </Card>
   );
 }
 
@@ -134,7 +225,7 @@ function CustomerPreview({ detail, businessName }: { detail: QuoteDetail; busine
         {detail.version.payment_terms_snapshot ? <div>{detail.version.payment_terms_snapshot}</div> : null}
       </div>
       <div className="grid grid-cols-3 gap-2"><Button variant="secondary" disabled>Question</Button><Button variant="secondary" disabled>Decline</Button><Button disabled>Accept</Button></div>
-      <p className="text-center text-[11px] text-slate-400">Preview only. These actions activate on the secured customer link when the quote is sent.</p>
+      <p className="text-center text-[11px] text-slate-400">Preview only. Customer response actions belong to Gate 5.</p>
     </div>
   );
 }
