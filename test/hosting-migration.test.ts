@@ -132,3 +132,27 @@ test("Supabase extraction core still denies users without active business member
     (error: unknown) => error instanceof JobIntakeServerError && error.statusCode === 403 && error.message === "Business access denied",
   );
 });
+
+
+test("Cloudflare API proxy fails closed when the preview Supabase upstream is missing", async () => {
+  let fetchCalled = false;
+  const fetchStub = async (): Promise<Response> => {
+    fetchCalled = true;
+    return new Response(null, { status: 200 });
+  };
+
+  const response = await proxySupabaseFunction({
+    request: new Request("https://preview.quickquote.pages.dev/api/calculate-quote", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ areaM2: 38.42 }),
+    }),
+    env: {},
+  }, "calculate-quote", fetchStub);
+
+  assert.equal(response.status, 503);
+  assert.equal(fetchCalled, false);
+  assert.deepEqual(await response.json(), {
+    error: "Non-production Supabase function URL is not configured",
+  });
+});
