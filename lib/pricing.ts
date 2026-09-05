@@ -291,6 +291,9 @@ export function calculateQuote(input: PricingInput): PricingResult {
     normalizedLines.push(normalizedLine);
     results.push({
       ...normalizedLine,
+      wasteBasisPoints,
+      markupBasisPoints: line.pricingMode === "cost_plus" ? markupBasisPoints : null,
+      gstApplicable,
       quantityMicrounits: quantity.microunits.toString(),
       costQuantityMicrounits: costQuantityMicrounits.toString(),
       lineCostCentsExGst: lineCost === null ? null : toSafeNumber(lineCost, `${prefix} cost`),

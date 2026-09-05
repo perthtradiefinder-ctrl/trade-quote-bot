@@ -10,11 +10,12 @@ const files = await Promise.all([
   readFile("src/lib/data.ts", "utf8"),
   readFile("netlify/quickquote-functions/calculate-quote.mts", "utf8"),
   readFile("netlify/quickquote-functions/extract-job.mts", "utf8"),
+  readFile("lib/extract-job-core.ts", "utf8"),
   readFile("netlify.toml", "utf8"),
   readFile("src/App.tsx", "utf8"),
 ]);
 
-const [pkg, supabaseClient, auth, business, wizard, quoteDetail, data, pricingFunction, extractFunction, netlify, app] = files;
+const [pkg, supabaseClient, auth, business, wizard, quoteDetail, data, pricingFunction, extractFunction, extractCore, netlify, app] = files;
 
 for (const dependency of ["react", "vite", "@supabase/supabase-js", "tailwindcss"]) {
   if (!pkg.includes(`\"${dependency}\"`)) throw new Error(`Frontend dependency missing: ${dependency}`);
@@ -57,8 +58,16 @@ if (!pricingFunction.includes('from "../../lib/pricing.ts"') || !pricingFunction
 if (!pricingFunction.includes("export async function handler") || !pricingFunction.includes("statusCode") || !pricingFunction.includes("JSON.stringify")) {
   throw new Error("Netlify pricing endpoint must return Lambda-compatible JSON responses");
 }
-if (!extractFunction.includes('from "../../lib/intake-measurements.ts"') || !extractFunction.includes('from "../../lib/intake-service.ts"')) {
-  throw new Error("Netlify intake endpoint must use the canonical deterministic extraction helpers");
+if (!extractFunction.includes('from "../../lib/extract-job-core.ts"') || !extractFunction.includes("extractJobIntakeServer")) {
+  throw new Error("Netlify intake endpoint must delegate to the canonical shared extraction core");
+}
+for (const helper of [
+  'from "./intake-measurements.ts"',
+  'from "./intake-photo-safety.ts"',
+  'from "./intake-paving-facts.ts"',
+  'from "./intake-service.ts"',
+]) {
+  if (!extractCore.includes(helper)) throw new Error(`Shared intake core must use canonical deterministic helper: ${helper}`);
 }
 if (!extractFunction.includes("OPENAI_API_KEY") || !extractFunction.includes("export async function handler") || !extractFunction.includes("statusCode")) {
   throw new Error("Netlify intake endpoint must keep its authenticated AI extraction route with Lambda-compatible responses");
