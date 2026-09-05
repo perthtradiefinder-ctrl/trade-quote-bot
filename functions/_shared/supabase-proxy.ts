@@ -7,10 +7,9 @@ export type QuickQuotePagesContext = {
 
 type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
-const DEFAULT_FUNCTIONS_BASE_URL = "https://pijkrcctijgzyatysltt.supabase.co/functions/v1";
-
-function cleanBaseUrl(value: string | undefined): string {
-  return (value ?? DEFAULT_FUNCTIONS_BASE_URL).trim().replace(/\/+$/, "");
+function cleanBaseUrl(value: string | undefined): string | null {
+  const cleaned = value?.trim().replace(/\/+$/, "") ?? "";
+  return cleaned || null;
 }
 
 export async function proxySupabaseFunction(
@@ -25,8 +24,18 @@ export async function proxySupabaseFunction(
     });
   }
 
+  const functionsBaseUrl = cleanBaseUrl(context.env.SUPABASE_FUNCTIONS_BASE_URL);
+  if (!functionsBaseUrl) {
+    return new Response(JSON.stringify({
+      error: "Non-production Supabase function URL is not configured",
+    }), {
+      status: 503,
+      headers: { "content-type": "application/json; charset=utf-8" },
+    });
+  }
+
   const requestUrl = new URL(context.request.url);
-  const upstreamUrl = `${cleanBaseUrl(context.env.SUPABASE_FUNCTIONS_BASE_URL)}/${functionName}${requestUrl.search}`;
+  const upstreamUrl = `${functionsBaseUrl}/${functionName}${requestUrl.search}`;
   const headers = new Headers(context.request.headers);
   headers.delete("host");
   headers.delete("content-length");
