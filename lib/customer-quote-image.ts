@@ -1,4 +1,4 @@
-import { groupCustomerQuoteLines, type CustomerQuoteBundle } from "./customer-quote-pdf";
+import { groupCustomerQuoteLines, type CustomerQuoteBundle } from "./customer-quote-pdf.ts";
 
 export type CustomerQuoteImage = {
   svg: string;
