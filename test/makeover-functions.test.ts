@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import generateMakeover, { config as generateConfig } from "../netlify/quickquote-functions/generate-makeover.mts";
-import submitMakeoverLead, { config as leadConfig } from "../netlify/quickquote-functions/submit-makeover-lead.mts";
+import submitMakeoverLead, { config as leadConfig, storageMode } from "../netlify/quickquote-functions/submit-makeover-lead.mts";
 
 function setNetlifyEnv(values: Record<string, string> = {}): void {
   (globalThis as typeof globalThis & { Netlify: { env: { get(name: string): string | undefined } } }).Netlify = {
@@ -52,31 +52,17 @@ test("submit-makeover-lead validates contact details before storage", async () =
   assert.match(String((await json(response)).error), /Name, suburb and either mobile or email are required/);
 });
 
-test("deploy previews cannot fall through to live Supabase credentials", async () => {
+test("non-production deploys use deploy-scoped Blobs even when live Supabase credentials exist", () => {
   setNetlifyEnv({
     CONTEXT: "deploy-preview",
     VITE_SUPABASE_URL: "https://production.example.supabase.co",
     SUPABASE_SECTET_KEY: "production-secret-placeholder",
   });
 
-  const response = await submitMakeoverLead(new Request("https://preview.example/api/submit-makeover-lead", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      source: "test",
-      projectType: "Driveway",
-      measuredAreaM2: 20,
-      wastePercent: 7,
-      orderAreaM2: 21.4,
-      paver: { id: "test", name: "Test Paver", colour: "Grey", size: "200 x 200", guidePricePerM2: 50 },
-      pattern: "stretcher",
-      guideMaterialTotal: 1070,
-      previewType: "concept",
-      contact: { name: "Preview Test", suburb: "Tapping", phone: "0400000000" },
-    }),
-  }), undefined as never);
+  assert.equal(storageMode(), "preview-deploy-blobs");
+});
 
-  assert.equal(response.status, 503);
-  const body = await json(response);
-  assert.equal(body.code, "MAKEOVER_PREVIEW_STORAGE_NOT_CONFIGURED");
+test("production retains the existing Supabase storage path", () => {
+  setNetlifyEnv({ CONTEXT: "production" });
+  assert.equal(storageMode(), "production-supabase");
 });
