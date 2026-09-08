@@ -1,5 +1,5 @@
-import { renderCustomerQuoteSvg } from "../../../lib/customer-quote-image";
-import { renderCustomerQuotePdf, type CustomerQuoteBundle } from "../../../lib/customer-quote-pdf";
+import { renderCustomerQuoteSvg } from "../../../lib/customer-quote-image.ts";
+import { renderCustomerQuotePdf, type CustomerQuoteBundle } from "../../../lib/customer-quote-pdf.ts";
 import { supabase } from "../../lib/supabase";
 
 const quotePdfBucket = "quickquote-quote-pdfs";
