@@ -36,16 +36,6 @@
   status = 200
 
 [[redirects]]
-  from = "/api/generate-makeover"
-  to = "/.netlify/functions/generate-makeover"
-  status = 200
-
-[[redirects]]
-  from = "/api/submit-makeover-lead"
-  to = "/.netlify/functions/submit-makeover-lead"
-  status = 200
-
-[[redirects]]
   from = "/api/calculate-quote"
   to = "/.netlify/functions/calculate-quote"
   status = 200
