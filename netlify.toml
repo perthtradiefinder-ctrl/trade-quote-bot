@@ -32,7 +32,7 @@
 
 [[redirects]]
   from = "/makeover"
-  to = "/makeover/index.html"
+  to = "/makeover-v1/index.html"
   status = 200
 
 [[redirects]]
