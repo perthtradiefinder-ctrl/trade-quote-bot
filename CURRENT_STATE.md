@@ -4,23 +4,29 @@ Last verified: 2026-09-09 Australia/Perth
 
 ## CURRENT GATE
 
-Gate 4 — Customer quote output: IN PROGRESS.
+Gate 2 — CI/CD production deployment: REGRESSION / BLOCKED.
 
 Gate 1 — Source-of-truth reconciliation: PASS.
-Gate 2 — CI/CD and production deployment: PASS.
-Gate 3 — Production security: PASS.
+Gate 2 — CI/CD and production deployment: previously PASS, now blocked by Netlify deployment authentication regression.
+Gate 3 — Production security: PASS at the last verified production baseline.
+Gate 4 — Customer quote output: implementation merged to `main`, production deployment/UAT blocked by Gate 2 regression.
 Gate 5 — Customer response: NOT STARTED.
+
+Do not continue Gate 4 production UAT or begin Gate 5 until the Gate 2 deployment path is repaired and exact-SHA production parity is restored.
 
 ## SOURCE BASELINE
 
 - Repository: `perthtradiefinder-ctrl/trade-quote-bot`.
 - Default branch: `main`.
-- Current production/main baseline before Gate 4 merge: `273cb01cd11034e19ffd5041e4b7383636af9cd3`.
+- Gate 4 implementation PR #28: MERGED.
+- Gate 4 merge/application SHA: `e75a756dd380e06d1b893693ef5ea02e94a865e4`.
 - Live Supabase project: `pijkrcctijgzyatysltt`.
+- Live Supabase migration history remains aligned with the 35 source-controlled migrations.
 - Netlify site: `quickquote-paving-hardscapes`.
 - Netlify site ID: `5b1061cd-057a-4dfe-a24e-54d8c76c698c`.
-- Current production deploy before Gate 4 merge: `6a963385f44e5798df49d669`, READY, titled `QuickQuote 273cb01cd11034e19ffd5041e4b7383636af9cd3`.
-- Live Supabase migration history is aligned with the 35 source-controlled migrations.
+- Last confirmed READY production deploy before the Gate 4 merge: `6a963385f44e5798df49d669`.
+- Last confirmed production application SHA: `273cb01cd11034e19ffd5041e4b7383636af9cd3`.
+- Production therefore does NOT yet contain the Gate 4 PDF/JPEG export implementation.
 
 ## APPROVED GATE 4 SCOPE AMENDMENT — 9 SEPTEMBER 2026
 
@@ -52,17 +58,20 @@ Removed from Gate 4/V1 requirements:
 
 Existing database structures created for earlier email/public-link designs are not being destructively removed.
 
-## GATE 4 IMPLEMENTATION CANDIDATE
+## GATE 4 IMPLEMENTATION MERGED
 
-PR #28 — `Gate 4: downloadable PDF + JPEG quote export`
+PR #28 — `Gate 4: downloadable PDF + JPEG quote export` — MERGED.
 
-Branch:
-`gate4/pdf-jpeg-download-20260909`
-
-Verified code candidate SHA:
+Verified branch code candidate SHA before merge:
 `6eb7749afb2687d42a87bf2a81b5ea3bb01f9348`
 
-Implemented:
+Final PR head including CURRENT_STATE documentation:
+`8b044a65378fd92d7ce3c9d124941aca5558e080`
+
+Squash merge/application SHA:
+`e75a756dd380e06d1b893693ef5ea02e94a865e4`
+
+Implemented in `main`:
 
 - deterministic customer-safe PDF rendering from the exact saved immutable quote-version bundle;
 - customer grouping fails closed if grouped totals differ from the saved deterministic customer total;
@@ -80,11 +89,11 @@ Implemented:
 - no Gate 5 Accept / Decline / Question implementation;
 - no database schema, RLS, storage-policy, pricing-formula or quantity-formula change.
 
-## VERIFICATION
+## VERIFIED PR TESTS
 
-Verified code candidate `6eb7749afb2687d42a87bf2a81b5ea3bb01f9348`:
+Final PR head `8b044a65378fd92d7ce3c9d124941aca5558e080`:
 
-QuickQuote CI/CD run `34275606110` — PASS.
+QuickQuote CI/CD run `34275918586` — PASS.
 
 - `npm ci --no-audit --no-fund`: PASS.
 - full `npm test`: PASS.
@@ -97,49 +106,68 @@ QuickQuote CI/CD run `34275606110` — PASS.
 - customer-scope tests: PASS.
 - work-requirement tests: PASS.
 - quote-domain tests: PASS.
-- new customer PDF export tests: PASS.
-- new customer JPEG source-render tests: PASS.
+- customer PDF export tests: PASS.
+- customer JPEG source-render tests: PASS.
 - frontend verifier: PASS.
 - `npm run build`: PASS.
 - Netlify function validation: PASS.
 - production deployment from PR: SKIPPED as intended.
 
-Gate 1 Database Replay run `34275606126` — PASS.
+Gate 1 Database Replay run `34275918475` — PASS.
 
 - fresh local Supabase startup: PASS.
 - complete source-controlled migration replay: PASS.
 - pgTAP database suite: PASS.
 
-Two implementation-only CI failures occurred before the verified candidate:
+## MAIN POST-MERGE VERIFICATION
 
-1. TypeScript rejected explicit `.ts` imports and browser `Uint8Array<ArrayBufferLike>` values at Web API boundaries.
-2. Removing `.ts` imports fixed Vite but broke Node 24 native TypeScript test resolution.
+Main application SHA `e75a756dd380e06d1b893693ef5ea02e94a865e4`:
 
-The verified candidate resolves both without weakening tests: explicit TypeScript imports are allowed under the existing no-emit Bundler configuration, and browser crypto/File boundaries receive explicit `ArrayBuffer` copies.
+QuickQuote CI/CD run `34276179070`:
 
-## PRODUCTION STATE
+- verify job: PASS;
+- `npm ci`: PASS;
+- full `npm test`: PASS;
+- `npm run build`: PASS;
+- Netlify function validation: PASS;
+- verified artifact SHA check: PASS;
+- production deploy job: FAIL.
 
-Production remains on the previously verified main SHA until PR #28 is deliberately merged.
+Exact production deployment failure:
 
-No Supabase DDL or production data migration is required for this Gate 4 change.
+`JSONHTTPError: Forbidden`
 
-No customer email system is required for Gate 4.
+The failure occurred at the Netlify CLI production deployment step after the workflow confirmed that `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID` were present. Production SHA verification and production API smoke tests were skipped because deployment did not complete.
 
-## GATE 4 PASS CRITERIA REMAINING
+This is an authentication/permission regression in the GitHub Actions → Netlify deployment path, not a Gate 4 application test failure.
+
+## GATE 2 RECOVERY REQUIREMENT
+
+Before any further production release work:
+
+1. Repair/replace the GitHub Actions `NETLIFY_AUTH_TOKEN` with a Netlify personal access token that has permission to deploy to site `5b1061cd-057a-4dfe-a24e-54d8c76c698c`.
+2. Keep the token only in GitHub Actions secrets; never put it in source, screenshots, documentation or chat.
+3. Rerun the failed main QuickQuote CI/CD workflow after the secret is updated.
+4. Require production deploy success.
+5. Require `/build-sha.txt` to match the exact current `main` SHA.
+6. Require the existing production API smoke tests to pass.
+7. Record the new READY Netlify deploy ID and production SHA here.
+
+Do not create a replacement Netlify site or replacement QuickQuote account to bypass this blocker.
+
+## GATE 4 PASS CRITERIA REMAINING AFTER GATE 2 RECOVERY
 
 Gate 4 is NOT YET PASS.
 
-Before Gate 4 can pass:
+After exact-SHA production deployment is restored:
 
-1. Merge PR #28 only after its final head remains green.
-2. Confirm main CI/CD deploys the exact merged SHA to the existing Netlify production site.
-3. Run a signed-in iPhone workflow on a real saved quote version.
-4. Confirm PDF downloads and opens correctly.
-5. Confirm JPEG downloads and opens correctly.
-6. Confirm the PDF/JPEG customer total exactly matches the saved immutable quote total.
-7. Confirm internal cost/profit/margin/markup/internal SKU information is absent.
-8. Confirm Share invokes the iPhone share sheet where supported, or cleanly falls back to download.
-9. Confirm an existing persisted PDF is reused only when checksum/byte-size verification passes.
+1. Run a signed-in iPhone workflow on a real saved quote version.
+2. Confirm PDF downloads and opens correctly.
+3. Confirm JPEG downloads and opens correctly.
+4. Confirm the PDF/JPEG customer total exactly matches the saved immutable quote total.
+5. Confirm internal cost/profit/margin/markup/internal SKU information is absent.
+6. Confirm Share invokes the iPhone share sheet where supported, or cleanly falls back to download.
+7. Confirm an existing persisted PDF is reused only when checksum/byte-size verification passes.
 
 Do not begin Gate 5 until these Gate 4 checks pass.
 
@@ -154,10 +182,10 @@ Do not begin Gate 5 until these Gate 4 checks pass.
 
 ## SESSION HANDOVER
 
-CURRENT GATE: Gate 4 — Customer quote output
-STATUS: Implementation candidate verified; merge/deploy and iPhone export UAT still required
-COMPLETED: Approved scope amendment; PDF renderer; JPEG renderer; download/share UI; safety regression coverage; clean database replay
-TESTS: CI/CD PASS at code SHA `6eb7749afb2687d42a87bf2a81b5ea3bb01f9348`; Gate 1 replay PASS
-PRODUCTION STATE: Existing production unchanged at `273cb01cd11034e19ffd5041e4b7383636af9cd3` / deploy `6a963385f44e5798df49d669`
-BLOCKERS: Final PR head verification, production deploy, signed-in iPhone PDF/JPEG/share UAT
-NEXT EXACT ACTION: Verify the final PR #28 head, merge only if green, confirm exact-SHA Netlify production deployment, then run the signed-in iPhone PDF/JPEG/share workflow. Do not start Gate 5.
+CURRENT GATE: Gate 2 — CI/CD deployment regression recovery
+STATUS: BLOCKED by Netlify `Forbidden` on production deployment
+COMPLETED: Gate 4 PDF/JPEG implementation merged to main; all application/build/database-replay tests pass
+TESTS: PR final-head CI PASS; PR database replay PASS; main verify/build PASS; main production deploy FAIL only at Netlify auth
+PRODUCTION STATE: Existing production remains READY on pre-Gate-4 SHA `273cb01cd11034e19ffd5041e4b7383636af9cd3`; Gate 4 code is not yet live
+BLOCKERS: GitHub Actions `NETLIFY_AUTH_TOKEN` lacks valid current deployment permission
+NEXT EXACT ACTION: Replace the GitHub Actions Netlify token with a valid token for the existing Netlify site, rerun the failed main workflow, and verify exact-SHA production deployment before resuming Gate 4 iPhone PDF/JPEG/share UAT.
