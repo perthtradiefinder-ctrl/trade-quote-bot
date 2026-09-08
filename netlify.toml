@@ -5,6 +5,9 @@
 [build.environment]
   NODE_VERSION = "24"
 
+[context.deploy-preview.environment]
+  MAKEOVER_PREVIEW_ONLY = "1"
+
 [functions]
   directory = "netlify/quickquote-functions"
   node_bundler = "esbuild"
