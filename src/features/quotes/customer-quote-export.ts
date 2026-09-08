@@ -1,5 +1,5 @@
-import { renderCustomerQuoteSvg } from "../../../lib/customer-quote-image.ts";
-import { renderCustomerQuotePdf, type CustomerQuoteBundle } from "../../../lib/customer-quote-pdf.ts";
+import { renderCustomerQuoteSvg } from "../../../lib/customer-quote-image";
+import { renderCustomerQuotePdf, type CustomerQuoteBundle } from "../../../lib/customer-quote-pdf";
 import { supabase } from "../../lib/supabase";
 
 const quotePdfBucket = "quickquote-quote-pdfs";
@@ -21,6 +21,12 @@ function assertBundle(bundle: CustomerQuoteBundle, businessId: string, quoteVers
   }
 }
 
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return buffer;
+}
+
 async function loadBundle(businessId: string, quoteVersionId: string): Promise<CustomerQuoteBundle> {
   const { data, error } = await supabase.rpc("api_get_quote_document_bundle", {
     p_business_id: businessId,
@@ -33,7 +39,7 @@ async function loadBundle(businessId: string, quoteVersionId: string): Promise<C
 }
 
 async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const digest = await crypto.subtle.digest("SHA-256", toArrayBuffer(bytes));
   return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
 }
 
@@ -58,7 +64,7 @@ async function existingPdfFile(bundle: CustomerQuoteBundle): Promise<File | null
   if (checksum !== bundle.pdf.sha256Checksum || bytes.byteLength !== Number(bundle.pdf.byteSize)) {
     throw new Error("Saved quote PDF checksum does not match immutable metadata");
   }
-  return new File([bytes], `${fileBaseName(bundle)}.pdf`, { type: "application/pdf" });
+  return new File([toArrayBuffer(bytes)], `${fileBaseName(bundle)}.pdf`, { type: "application/pdf" });
 }
 
 async function createImmutablePdfFile(bundle: CustomerQuoteBundle): Promise<File> {
@@ -68,8 +74,9 @@ async function createImmutablePdfFile(bundle: CustomerQuoteBundle): Promise<File
   const bytes = renderCustomerQuotePdf(bundle);
   const checksum = await sha256Hex(bytes);
   const objectPath = `${bundle.business.id}/${bundle.quote.versionId}/${checksum}.pdf`;
+  const pdfBuffer = toArrayBuffer(bytes);
 
-  const { error: uploadError } = await supabase.storage.from(quotePdfBucket).upload(objectPath, bytes, {
+  const { error: uploadError } = await supabase.storage.from(quotePdfBucket).upload(objectPath, pdfBuffer, {
     contentType: "application/pdf",
     upsert: false,
     cacheControl: "0",
@@ -92,7 +99,7 @@ async function createImmutablePdfFile(bundle: CustomerQuoteBundle): Promise<File
   });
   if (registerError || !registered) throw new Error(registerError?.message ?? "Quote PDF registration failed");
 
-  return new File([bytes], `${fileBaseName(bundle)}.pdf`, { type: "application/pdf" });
+  return new File([pdfBuffer], `${fileBaseName(bundle)}.pdf`, { type: "application/pdf" });
 }
 
 async function svgToJpegFile(bundle: CustomerQuoteBundle): Promise<File> {
