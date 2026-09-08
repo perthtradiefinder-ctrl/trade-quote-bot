@@ -36,7 +36,7 @@ jobs:
       - run: npm test
       - run: npm run build
       - name: Validate Netlify functions
-        run: npx --yes netlify-cli@23.11.1 functions:build --src=netlify/quickquote-functions --functions=/tmp/netlify-built-functions
+        run: npx --yes netlify-cli@27.0.1 functions:build --src=netlify/quickquote-functions --functions=/tmp/netlify-built-functions
       - name: Stamp verified commit
         if: github.event_name != 'pull_request'
         run: echo "$GITHUB_SHA" > dist/build-sha.txt
@@ -89,7 +89,7 @@ jobs:
       - name: Deploy exact verified artifact
         id: netlify_deploy
         run: |
-          npx --yes netlify-cli@23.11.1 deploy \
+          npx --yes netlify-cli@27.0.1 deploy \
             --prod \
             --no-build \
             --json \
