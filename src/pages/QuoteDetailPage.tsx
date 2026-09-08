@@ -1,9 +1,10 @@
-import { LockKeyhole } from "lucide-react";
+import { FileDown, ImageDown, LockKeyhole, Share2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Button, Card, ErrorBanner, LoadingBlock, Page, PageHeader, Status } from "../components/ui";
 import { useBusiness } from "../features/business/BusinessProvider";
 import { groupCustomerPricingLines } from "../features/quotes/customer-scope";
+import { downloadCustomerQuoteJpeg, downloadCustomerQuotePdf, shareCustomerQuoteFiles } from "../features/quotes/customer-quote-export";
 import { formatBasisPoints, formatCents } from "../lib/data";
 import { loadQuoteDetail, type QuoteDetail } from "../lib/quote-detail";
 
@@ -27,6 +28,7 @@ export function QuoteDetailPage() {
 
   if (loading) return <Page><LoadingBlock label="Loading quote…" /></Page>;
   if (error || !detail) return <Page>{error ? <ErrorBanner message={error} /> : null}</Page>;
+  if (!business) return <Page><ErrorBanner message="Business context is unavailable" /></Page>;
 
   return (
     <Page>
@@ -75,15 +77,32 @@ export function QuoteDetailPage() {
           </Card>
         </div>
       ) : (
-        <CustomerPreview detail={detail} businessName={business?.displayName ?? "QuickQuote"} />
+        <CustomerPreview detail={detail} businessId={business.businessId} businessName={business.displayName} />
       )}
     </Page>
   );
 }
 
-function CustomerPreview({ detail, businessName }: { detail: QuoteDetail; businessName: string }) {
+function CustomerPreview({ detail, businessId, businessName }: { detail: QuoteDetail; businessId: string; businessName: string }) {
   const customerGroups = useMemo(() => groupCustomerPricingLines(detail.lines), [detail.lines]);
   const groupedTotal = customerGroups.reduce((sum, group) => sum + group.totalCentsIncGst, 0);
+  const exportBlocked = groupedTotal !== detail.pricing.total_cents_inc_gst;
+  const [exportBusy, setExportBusy] = useState<"pdf" | "jpeg" | "share" | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [shareNote, setShareNote] = useState<string | null>(null);
+
+  const runExport = async (kind: "pdf" | "jpeg" | "share", task: () => Promise<void>) => {
+    setExportBusy(kind);
+    setExportError(null);
+    setShareNote(null);
+    try {
+      await task();
+    } catch (cause) {
+      setExportError(cause instanceof Error ? cause.message : "Quote export failed");
+    } finally {
+      setExportBusy(null);
+    }
+  };
 
   return (
     <div className="space-y-5 rounded-3xl bg-white p-5 shadow-sm sm:p-8">
@@ -116,7 +135,7 @@ function CustomerPreview({ detail, businessName }: { detail: QuoteDetail; busine
             </div>
           ))}
         </div>
-        {groupedTotal !== detail.pricing.total_cents_inc_gst ? <div className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">Customer grouping total does not match the immutable quote total. Sending is blocked until this is resolved.</div> : null}
+        {exportBlocked ? <div className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">Customer grouping total does not match the immutable quote total. Export is blocked until this is resolved.</div> : null}
       </div>
 
       <div className="ml-auto max-w-sm space-y-2 text-sm">
@@ -126,15 +145,35 @@ function CustomerPreview({ detail, businessName }: { detail: QuoteDetail; busine
         {detail.pricing.deposit_cents_inc_gst > 0 ? <TotalRow label="Deposit" value={formatCents(detail.pricing.deposit_cents_inc_gst)} /> : null}
       </div>
 
+      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+        <h3 className="text-sm font-semibold text-slate-900">Download or share this quote</h3>
+        <p className="mt-1 text-xs leading-5 text-slate-500">Files are created from this exact saved quote version. QuickQuote does not send customer email.</p>
+        <div className="mt-3 grid gap-2 sm:grid-cols-3">
+          <Button variant="secondary" disabled={exportBlocked || exportBusy !== null} onClick={() => runExport("pdf", () => downloadCustomerQuotePdf(businessId, detail.version.id))}>
+            <FileDown size={16} />{exportBusy === "pdf" ? "Preparing…" : "PDF"}
+          </Button>
+          <Button variant="secondary" disabled={exportBlocked || exportBusy !== null} onClick={() => runExport("jpeg", () => downloadCustomerQuoteJpeg(businessId, detail.version.id))}>
+            <ImageDown size={16} />{exportBusy === "jpeg" ? "Preparing…" : "JPEG"}
+          </Button>
+          <Button disabled={exportBlocked || exportBusy !== null} onClick={() => runExport("share", async () => {
+            const result = await shareCustomerQuoteFiles(businessId, detail.version.id);
+            if (result === "downloaded") setShareNote("Native file sharing is unavailable on this device, so both files were downloaded instead.");
+          })}>
+            <Share2 size={16} />{exportBusy === "share" ? "Preparing…" : "Share"}
+          </Button>
+        </div>
+        {exportError ? <div className="mt-3"><ErrorBanner message={exportError} /></div> : null}
+        {shareNote ? <p className="mt-3 text-xs leading-5 text-slate-500">{shareNote}</p> : null}
+      </div>
+
       {detail.version.assumptions.length > 0 ? <div><h3 className="text-sm font-semibold">Assumptions</h3><ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-slate-600">{detail.version.assumptions.map((item) => <li key={item}>{item}</li>)}</ul></div> : null}
       {detail.version.exclusions.length > 0 ? <div><h3 className="text-sm font-semibold">Exclusions</h3><ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-slate-600">{detail.version.exclusions.map((item) => <li key={item}>{item}</li>)}</ul></div> : null}
 
       <div className="border-t border-slate-200 pt-4 text-xs leading-5 text-slate-500">
         {detail.version.valid_until ? <div>Valid until {detail.version.valid_until}</div> : null}
         {detail.version.payment_terms_snapshot ? <div>{detail.version.payment_terms_snapshot}</div> : null}
+        <div className="mt-2">Customer response is handled outside this Gate 4 download/share flow.</div>
       </div>
-      <div className="grid grid-cols-3 gap-2"><Button variant="secondary" disabled>Question</Button><Button variant="secondary" disabled>Decline</Button><Button disabled>Accept</Button></div>
-      <p className="text-center text-[11px] text-slate-400">Preview only. These actions activate on the secured customer link when the quote is sent.</p>
     </div>
   );
 }
