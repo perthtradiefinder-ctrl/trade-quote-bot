@@ -1,202 +1,191 @@
 # CURRENT_STATE
 
-Last verified: 2026-09-01
+Last verified: 2026-09-09 Australia/Perth
 
 ## CURRENT GATE
 
-Gate 4 — Customer quote delivery: IN PROGRESS.
+Gate 2 — CI/CD production deployment: REGRESSION / BLOCKED.
 
 Gate 1 — Source-of-truth reconciliation: PASS.
-Gate 2 — CI/CD and production deployment: PASS.
-Gate 3 — Production security: PASS.
+Gate 2 — CI/CD and production deployment: previously PASS, now blocked by Netlify deployment authentication regression.
+Gate 3 — Production security: PASS at the last verified production baseline.
+Gate 4 — Customer quote output: implementation merged to `main`, production deployment/UAT blocked by Gate 2 regression.
 Gate 5 — Customer response: NOT STARTED.
+
+Do not continue Gate 4 production UAT or begin Gate 5 until the Gate 2 deployment path is repaired and exact-SHA production parity is restored.
 
 ## SOURCE BASELINE
 
 - Repository: `perthtradiefinder-ctrl/trade-quote-bot`.
-- Gate 4 implementation PR: #15 `Gate 4: customer quote delivery`.
-- Gate 4 branch: `gate4/customer-quote-delivery-20260827`.
-- Current verified Gate 4 candidate head: `13fc2d6848f86b0be23c3f39035a5634a1b5829f`.
-- Gate 4 candidate is not merged or deployed yet.
+- Default branch: `main`.
+- Gate 4 implementation PR #28: MERGED.
+- Gate 4 merge/application SHA: `e75a756dd380e06d1b893693ef5ea02e94a865e4`.
 - Live Supabase project: `pijkrcctijgzyatysltt`.
-- Live migration history remains source-controlled and aligned at 35 entries; Gate 4 has required no database schema change so far.
+- Live Supabase migration history remains aligned with the 35 source-controlled migrations.
+- Netlify site: `quickquote-paving-hardscapes`.
+- Netlify site ID: `5b1061cd-057a-4dfe-a24e-54d8c76c698c`.
+- Last confirmed READY production deploy before the Gate 4 merge: `6a963385f44e5798df49d669`.
+- Last confirmed production application SHA: `273cb01cd11034e19ffd5041e4b7383636af9cd3`.
+- Production therefore does NOT yet contain the Gate 4 PDF/JPEG export implementation.
 
-## GATE 4 VERIFIED EXISTING FOUNDATION
+## APPROVED GATE 4 SCOPE AMENDMENT — 9 SEPTEMBER 2026
 
-- Immutable quote versions and pricing snapshots already exist.
-- `quickquote-quote-pdfs` is a private Storage bucket.
-- `quote_documents`, `quote_email_deliveries`, and `quote_acceptance_tokens` already exist in production.
-- Existing RPCs already provide the required transactional contracts for immutable quote document bundles, PDF registration, delivery preparation/completion/failure, and tokenized public quote reads.
-- Before Gate 4 implementation, live counts were: 4 quote versions, 0 quote documents, 0 email deliveries, and 0 acceptance tokens. This confirmed that database scaffolding existed but the intended customer-delivery workflow had not been completed.
+The product owner explicitly changed QuickQuote V1 customer delivery.
 
-## GATE 4 IMPLEMENTATION CANDIDATE
+QuickQuote will not send customer quote emails.
 
-PR #15 adds the smallest release-critical delivery lane without starting Gate 5:
+The required Gate 4 workflow is now:
 
-- Server-side deterministic PDF rendering from the exact saved immutable quote-version bundle.
-- Customer PDF grouping fails closed if grouped customer-safe lines do not equal the immutable saved total.
-- Generated PDF contains saved customer-visible scope/totals/assumptions/exclusions and does not consume internal cost/profit fields.
-- Existing saved PDFs are checksum/byte-size verified before reuse.
-- PDFs are stored only in the private `quickquote-quote-pdfs` bucket and registered against the immutable quote version.
-- Authenticated estimator send flow uses the existing delivery-preparation RPC.
-- Email transport is implemented through Resend with provider idempotency keyed to the saved delivery attempt.
-- Secure raw customer tokens are server-secret-derived; only the token hash is stored in Supabase.
-- Gate 4 functions now prefer `SUPABASE_SECRET_KEY`, accept the existing typo `SUPABASE_SECTET_KEY` as a temporary compatibility fallback, and retain `SUPABASE_SERVICE_ROLE_KEY` as the legacy fallback. This avoids exposing or regenerating the masked production secret while preserving the correct long-term variable name.
-- Delivery completion/failure uses existing service-only RPCs.
-- Public customer route `/q/:token` reads through the service-only token RPC and returns an explicitly sanitized customer payload, not the raw internal quote bundle.
-- Public PDF access uses a short-lived signed URL to the private PDF object.
-- Customer Accept / Decline / Question remain disabled/not implemented because they belong to Gate 5.
+saved immutable quote version
+→ customer-safe preview
+→ immutable PDF
+→ customer-safe JPEG
+→ estimator download and/or device-native share.
 
-## VERIFICATION
+The formal source-controlled amendment is:
 
-Final Gate 4 candidate `13fc2d6848f86b0be23c3f39035a5634a1b5829f`:
+`docs/QUICKQUOTE_V1_MASTER_AMENDMENT_20260909.md`
 
-- QuickQuote CI/CD run `33278614873`: PASS.
-- `npm ci --no-audit --no-fund`: PASS via CI.
-- Full `npm test`: PASS via CI.
-- New Gate 4 deterministic PDF tests: PASS.
-- New Gate 4 delivery safety verifier: PASS.
-- Existing frontend safety verifier: PASS.
+It supersedes only conflicting Gate 4 email/public-link requirements in QUICKQUOTE_V1_MASTER Version 1.0. All non-conflicting deterministic pricing, security, immutability, Xero, golden E2E and release-order rules remain in force.
+
+Removed from Gate 4/V1 requirements:
+
+- Resend production configuration.
+- customer email transport.
+- email idempotency as a required workflow.
+- emailed secure customer quote links.
+- `RESEND_API_KEY`, `QUOTE_EMAIL_FROM` and `QUOTE_PUBLIC_BASE_URL` as Gate 4 requirements.
+
+Existing database structures created for earlier email/public-link designs are not being destructively removed.
+
+## GATE 4 IMPLEMENTATION MERGED
+
+PR #28 — `Gate 4: downloadable PDF + JPEG quote export` — MERGED.
+
+Verified branch code candidate SHA before merge:
+`6eb7749afb2687d42a87bf2a81b5ea3bb01f9348`
+
+Final PR head including CURRENT_STATE documentation:
+`8b044a65378fd92d7ce3c9d124941aca5558e080`
+
+Squash merge/application SHA:
+`e75a756dd380e06d1b893693ef5ea02e94a865e4`
+
+Implemented in `main`:
+
+- deterministic customer-safe PDF rendering from the exact saved immutable quote-version bundle;
+- customer grouping fails closed if grouped totals differ from the saved deterministic customer total;
+- PDF contains customer-visible business/customer/job/scope/totals/GST/deposit/assumptions/exclusions/terms only;
+- internal cost, gross profit, gross margin, markup and internal item/SKU detail are excluded;
+- private PDF storage in `quickquote-quote-pdfs`;
+- existing persisted PDF reuse only after checksum and byte-size verification;
+- new PDF registration through the existing authenticated `api_register_quote_pdf` contract;
+- customer-safe JPEG rendering from the exact saved immutable quote-version bundle;
+- browser JPEG conversion through SVG → Canvas → JPEG;
+- authenticated PDF and JPEG download controls in customer preview;
+- device-native share of PDF + JPEG where supported;
+- fallback to local file download when native sharing is unavailable;
+- explicit UI statement that QuickQuote does not send customer email;
+- no Gate 5 Accept / Decline / Question implementation;
+- no database schema, RLS, storage-policy, pricing-formula or quantity-formula change.
+
+## VERIFIED PR TESTS
+
+Final PR head `8b044a65378fd92d7ce3c9d124941aca5558e080`:
+
+QuickQuote CI/CD run `34275918586` — PASS.
+
+- `npm ci --no-audit --no-fund`: PASS.
+- full `npm test`: PASS.
+- pricing tests: PASS.
+- paving quantity tests: PASS.
+- edging tests: PASS.
+- intake/separate-scope tests: PASS.
+- material matching tests: PASS.
+- paver purchasing tests: PASS.
+- customer-scope tests: PASS.
+- work-requirement tests: PASS.
+- quote-domain tests: PASS.
+- customer PDF export tests: PASS.
+- customer JPEG source-render tests: PASS.
+- frontend verifier: PASS.
 - `npm run build`: PASS.
-- Netlify function prebuild including `send-quote` and `public-quote`: PASS.
-- Production deployment in PR verification: SKIPPED as intended.
-- Gate 1 Database Replay run `33278614829`: PASS.
-- Fresh local Supabase startup, complete migration replay and pgTAP suite: PASS.
+- Netlify function validation: PASS.
+- production deployment from PR: SKIPPED as intended.
 
-Initial PR candidate run `33075811685` had all tests pass but TypeScript build failed because the quote page had not narrowed the nullable business context before rendering delivery controls. That defect was corrected in the final candidate above; no workaround or type suppression was used.
+Gate 1 Database Replay run `34275918475` — PASS.
 
-### Production job-extraction/API hotfix — 31 August / 1 September 2026
+- fresh local Supabase startup: PASS.
+- complete source-controlled migration replay: PASS.
+- pgTAP database suite: PASS.
 
-A real authenticated iPhone test exposed a production defect in the existing `extract-job` AI intake path. The estimator transcript and three uploaded photos were present, but extraction did not return the confirmation workflow.
+## MAIN POST-MERGE VERIFICATION
 
-PR #16 first changed only the OpenAI request in `netlify/quickquote-functions/extract-job.mts`:
+Main application SHA `e75a756dd380e06d1b893693ef5ea02e94a865e4`:
 
-- The GPT-5.6 Luna structured extraction call now explicitly uses `reasoning: { effort: "none" }`, preserving the existing 900-token response budget for the required JSON output rather than the model's default reasoning allocation.
-- No pricing formula, paving quantity formula, database schema, RLS policy, Storage rule or Gate 4 delivery behavior changed.
-- PR #16 candidate SHA `47fb041626f5ccbc589fc9e2cc3a2ceffeccf38f`: QuickQuote CI/CD run `33404042628` PASS; Gate 1 Database Replay run `33404042658` PASS.
-- PR #16 was squash-merged as application SHA `10fc846c1ea5164755728a233366a522382612aa`.
-- Main QuickQuote CI/CD run `33404358873`: verify PASS; production deployment PASS; exact production SHA verification PASS.
+QuickQuote CI/CD run `34276179070`:
 
-Further live endpoint testing showed the production problem was broader than the OpenAI response budget:
+- verify job: PASS;
+- `npm ci`: PASS;
+- full `npm test`: PASS;
+- `npm run build`: PASS;
+- Netlify function validation: PASS;
+- verified artifact SHA check: PASS;
+- production deploy job: FAIL.
 
-- `/api/extract-job` was missing an explicit Netlify redirect and could fall through to the SPA/404 path.
-- `/.netlify/functions/extract-job`, `/api/calculate-quote`, and `/.netlify/functions/calculate-quote` returned Netlify `502` with `error decoding lambda response`, proving the blocker was Netlify function response/runtime compatibility and not Supabase uploads or OpenAI credits.
-- Main hotfix SHA `08b8efb3439e8d9d661fe62d74bf21009d5dd536` fixed the production API lane by adding the explicit `/api/extract-job` redirect, deploying function source with shared `lib` imports instead of the bad prebuilt function artifact, adding production API smoke tests, and returning Lambda-compatible JSON objects from both `calculate-quote` and `extract-job`.
-- Intermediate CI/CD runs `33407871777` and `33408519451` correctly failed the new production API smoke test while production still returned `502`.
-- QuickQuote CI/CD run `33409066081`: verify PASS; production deployment PASS; exact production SHA verification PASS; production API route smoke PASS.
-- Production deploy `6a959f1bf44e573aaf49d741` was READY and stamped `QuickQuote 08b8efb3439e8d9d661fe62d74bf21009d5dd536`.
-- Independent live checks confirmed production `/build-sha.txt` returned `08b8efb3439e8d9d661fe62d74bf21009d5dd536`, `/api/calculate-quote` returned expected `400` JSON for missing input, and `/api/extract-job` returned expected `401` JSON before authentication.
+Exact production deployment failure:
 
-The required real authenticated iPhone retest then exposed the remaining runtime defect: the regular Lambda handler used `Netlify.env.get(...)` after authentication entered the function, producing `Netlify is not defined`.
+`JSONHTTPError: Forbidden`
 
-PR #17 fixed only this runtime environment access and strengthened the production smoke test:
+The failure occurred at the Netlify CLI production deployment step after the workflow confirmed that `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID` were present. Production SHA verification and production API smoke tests were skipped because deployment did not complete.
 
-- `extract-job` now reads the existing Supabase URL, Supabase publishable key, and OpenAI key through Node `process.env`, which is supported by the deployed Netlify Lambda runtime.
-- The production API smoke test now sends an invalid Bearer token with a valid-shaped business UUID and requires `403 Business access denied`. This forces the deployed function through environment lookup and Supabase auth verification without reaching OpenAI or consuming AI credits.
-- PR #17 candidate SHA `ca6fb4134814b93261c0cdd79336e9ca0d74067e`: QuickQuote CI/CD run `33412570777` PASS; Gate 1 Database Replay run `33412570832` PASS.
-- PR #17 was squash-merged as application SHA `da86aa4fe1fd89428e3e5d8a08c6d3810b7d9b42`.
-- Main QuickQuote CI/CD run `33412791675`: verify PASS; `npm test` PASS; `npm run build` PASS; Netlify function validation PASS; production deployment PASS; exact production SHA verification PASS; enhanced production API runtime smoke PASS.
-- Production deploy `6a95a86d9dbf9a8c7a232e17` was READY at application SHA `da86aa4fe1fd89428e3e5d8a08c6d3810b7d9b42`.
+This is an authentication/permission regression in the GitHub Actions → Netlify deployment path, not a Gate 4 application test failure.
 
-A subsequent valid-user iPhone test successfully reached the extracted-details confirmation screen. This proves the Supabase-authenticated OpenAI extraction path now executes end to end. The same test also exposed two data-quality observations:
+## GATE 2 RECOVERY REQUIREMENT
 
-- The transcript contained `6.9 x 1.9`, `6.5 x 1.5`, and `16.8 x 1.4` but did not state a metre unit. The deterministic area parser therefore correctly left `Area m²` blank rather than guessing a physical unit. When supplied as metres, the existing deterministic parser calculates the three rectangles as 13.11 m², 9.75 m², and 23.52 m², total 46.38 m².
-- AI returned a `1.5m` access width from the photos even though that numeric measurement was not present in estimator text. This violated the AI intake rule that photos may not create numeric measurements.
+Before any further production release work:
 
-PR #18 fixed the photo-numeric safety issue without weakening the measurement rule:
+1. Repair/replace the GitHub Actions `NETLIFY_AUTH_TOKEN` with a Netlify personal access token that has permission to deploy to site `5b1061cd-057a-4dfe-a24e-54d8c76c698c`.
+2. Keep the token only in GitHub Actions secrets; never put it in source, screenshots, documentation or chat.
+3. Rerun the failed main QuickQuote CI/CD workflow after the secret is updated.
+4. Require production deploy success.
+5. Require `/build-sha.txt` to match the exact current `main` SHA.
+6. Require the existing production API smoke tests to pass.
+7. Record the new READY Netlify deploy ID and production SHA here.
 
-- AI note fields are now deterministically checked for numeric measurement tokens; a numeric note is rejected unless the estimator text contains the same measurement token.
-- Rejected fields are added to `requiresConfirmation`.
-- Regression coverage includes the exact `1.5m-wide access` live case and confirms naked dimension pairs remain uncalculated when the transcript omits metre units.
-- PR #18 candidate SHA `4b823ef2ad66968546235b96012023a22d292b82`: QuickQuote CI/CD run `33414459306` PASS; Gate 1 Database Replay run `33414459304` PASS.
-- PR #18 was squash-merged as application SHA `8de6979aeaaca09c72c8780379d3d6859c164884`.
-- Netlify production deploy `6a95accc6691700008faa429` is READY and identifies commit `8de6979aeaaca09c72c8780379d3d6859c164884`; `extract-job` and `calculate-quote` are deployed and Netlify secret scanning reported no matches.
+Do not create a replacement Netlify site or replacement QuickQuote account to bypass this blocker.
 
-## LIVE ACCOUNT/CREDIT CHECK
-
-- Supabase project `pijkrcctijgzyatysltt`: `ACTIVE_HEALTHY`; publishable keys are enabled. No evidence of Supabase credit/resource exhaustion was found.
-- Netlify project `quickquote-paving-hardscapes`: plan `nf_team_dev`; current production deploy `6a95accc6691700008faa429` is READY. No evidence of Netlify credit/resource exhaustion was found.
-- Resend account: API and logs are reachable. The configured sending domain `pocketquote.mooo.com` is still `not_started`, so the email blocker is DNS/domain verification, not proven credits.
-- OpenAI Platform connector: API key target lookup is rejected by the connector, so the connected Platform billing/credit balance could not be verified from here. No `insufficient_quota`, rate-limit, or billing-quota API error has been observed in the QuickQuote production tests.
-
-## PRODUCTION CONFIGURATION REQUIRED BEFORE MERGE/DEPLOY
-
-Netlify production currently has the existing browser-safe Supabase URL/publishable key, server-side OpenAI secret, server-side Resend API key, a masked Supabase server secret under the misspelled key `SUPABASE_SECTET_KEY`, and `AWS_LAMBDA_JS_RUNTIME=nodejs22.x` configured through Netlify environment management. Deploy metadata reports the functions as `nodejs24.x`, but the Lambda-compatible response and `process.env` hotfixes are production-proven on that runtime.
-
-Gate 4 delivery cannot be production-proven until the following server-side configuration is fully verified:
-
-- `SUPABASE_SECRET_KEY` (preferred modern Supabase server secret; legacy `SUPABASE_SERVICE_ROLE_KEY` and temporary typo fallback `SUPABASE_SECTET_KEY` are supported only for compatibility). This must remain server-only and must never use a `VITE_` prefix.
-- `RESEND_API_KEY` as a server-only secret: present in Netlify production.
-- `QUOTE_EMAIL_FROM` using a sender/domain verified in Resend: not configured because `pocketquote.mooo.com` remains pending/not started and required DNS records are absent.
-- `QUOTE_PUBLIC_BASE_URL` may be set explicitly to the production site URL; the function can otherwise use Netlify's production URL environment value. An upsert was attempted for the production URL, but the variable did not appear in the follow-up Netlify environment listing, so it is not yet treated as verified.
-
-Do not place any of these secret values in GitHub source, CURRENT_STATE, screenshots, or chat messages.
-
-## SUPABASE PRODUCTION
-
-- Project: `pijkrcctijgzyatysltt`.
-- Current status: `ACTIVE_HEALTHY`.
-- No Gate 4 production DDL has been applied.
-- No production quote/email/token records were created during extraction hotfix verification.
-- Existing private bucket and Stage 15/16 delivery contracts remain unchanged.
-
-## NETLIFY PRODUCTION
-
-- Site ID: `5b1061cd-057a-4dfe-a24e-54d8c76c698c`.
-- Production URL: `https://quickquote-paving-hardscapes.netlify.app`.
-- Production deploy `6a95accc6691700008faa429` is READY at application SHA `8de6979aeaaca09c72c8780379d3d6859c164884`.
-- `calculate-quote` and `extract-job` are deployed with fresh function digests and production API smoke coverage.
-- The authenticated OpenAI extraction workflow has now been reached successfully by a real signed-in iPhone user.
-- Numeric measurements from photos are now independently constrained by deterministic server code rather than model instructions alone.
-- Gate 4 PR #15 remains unmerged and undeployed.
-
-## GATE 4 STATUS
+## GATE 4 PASS CRITERIA REMAINING AFTER GATE 2 RECOVERY
 
 Gate 4 is NOT YET PASS.
 
-Completed in the verified candidate:
-- immutable saved-version PDF renderer;
-- private PDF persistence/verification path;
-- idempotent email transport implementation;
-- expiring secure customer-link implementation;
-- customer-safe public web quote implementation;
-- estimator send UI;
-- automated Gate 4 safety coverage.
+After exact-SHA production deployment is restored:
 
-Completed in production hotfix path:
-- extraction and pricing API routes return valid production JSON responses instead of Netlify `502`;
-- `/api/extract-job` is explicitly routed before the SPA fallback;
-- the regular Netlify Lambda handler uses supported `process.env` access instead of the unavailable `Netlify` global;
-- CI/CD fails production deployment if either core API route is unhealthy or if the extraction runtime cannot reach Supabase auth verification;
-- a valid signed-in iPhone extraction reaches the confirmation workflow;
-- photo-derived numeric measurements are rejected unless grounded in estimator text.
+1. Run a signed-in iPhone workflow on a real saved quote version.
+2. Confirm PDF downloads and opens correctly.
+3. Confirm JPEG downloads and opens correctly.
+4. Confirm the PDF/JPEG customer total exactly matches the saved immutable quote total.
+5. Confirm internal cost/profit/margin/markup/internal SKU information is absent.
+6. Confirm Share invokes the iPhone share sheet where supported, or cleanly falls back to download.
+7. Confirm an existing persisted PDF is reused only when checksum/byte-size verification passes.
 
-Remaining blockers:
-- one final iPhone extraction-quality retest is required after PR #18: include the phrase `3 areas in metres` so the deterministic area total is exercised, and confirm that no photo-derived numeric access width appears;
-- production email sender is not configured because Resend domain verification is still pending/not started;
-- `pocketquote.mooo.com` DNS records required by Resend are absent at the expected names: `resend._domainkey.pocketquote.mooo.com`, `rsend.pocketquote.mooo.com`, and `send.pocketquote.mooo.com`;
-- PR #15 is not yet merged/deployed;
-- an actual production workflow has not yet proven `saved quote version → private immutable PDF → Resend email → delivery row sent → secure public web quote → signed PDF download`.
+Do not begin Gate 5 until these Gate 4 checks pass.
 
-## NEXT EXACT ACTION
+## DEFERRED / OUT OF CURRENT GATE
 
-Run the outstanding signed-in iPhone extraction-quality retest against production using the exact separate-scope case: paving `38.42 m²`, existing-paver removal `18 m²`, and excavation `25 m²` at `50 mm`. Confirm the extraction screen, measured quantities and Review scope retain those three values separately. Then resume the existing Gate 4 Resend/PR #15 work. Do not start Gate 5 until Gate 4 passes.
+- customer Accept / Decline / Question;
+- Xero;
+- supplier automation/live scraping;
+- advanced measurement/photo measurement;
+- white-label skins;
+- unrelated UI polish or new infrastructure.
 
-### Targeted separate-scope regression candidate — 1 September 2026
+## SESSION HANDOVER
 
-PR #23 fixes the confirmed collapse of separate paving, existing-paver-removal and excavation scope areas:
-
-- Candidate code SHA: `d3a89622cb0473975d60337934ffcaa9c62fc944`.
-- Exact regression: paving `38.42 m²`; existing-paver removal `18 m²`; excavation `25 m²` at `50 mm` = `1.25 m³`.
-- Extraction guards now preserve deterministic `existingPaversRemovalAreaM2`, `excavationAreaM2` and `excavationDepthMm` fields.
-- Estimator confirmation and quote-session restoration retain all three areas separately.
-- The paving quantity engine applies excavation depth to the confirmed excavation area only; base and bedding still use paving area.
-- Customer Review scope and immutable quote audit notes use the separate confirmed areas.
-- Local verification: 79 tests PASS; foundation, database stages 2–7 and frontend safety verifiers PASS.
-- QuickQuote CI/CD run `33444917481`: PASS, including `npm ci`, full `npm test`, TypeScript/Vite build and Netlify function validation.
-- Gate 1 Database Replay run `33444917443`: PASS, including fresh local Supabase startup, all source-controlled migrations and pgTAP tests.
-- Final checkpoint head `efdfb046f0f4fe58ed79ec2db988a74de556cf4f`: QuickQuote CI/CD run `33445227353` PASS; Gate 1 Database Replay run `33445227366` PASS.
-- PR #23 was squash-merged as application SHA `95254c5aea850b01be0404f125bc30f0ab514199` only after both final-head workflows passed.
-- Main QuickQuote CI/CD run `33445473156`: verify PASS; production deployment PASS; exact production SHA verification PASS; production API route smoke PASS.
-- Netlify production deploy `6a95fdc94bcd59c300c116ea` is READY and titled `QuickQuote 95254c5aea850b01be0404f125bc30f0ab514199`.
-- Independent production checks confirmed `/build-sha.txt` returns `95254c5aea850b01be0404f125bc30f0ab514199`, the production homepage returns HTTP 200, `/api/calculate-quote` returns expected 400 JSON for missing input, and `/api/extract-job` returns expected 401 JSON before authentication.
+CURRENT GATE: Gate 2 — CI/CD deployment regression recovery
+STATUS: BLOCKED by Netlify `Forbidden` on production deployment
+COMPLETED: Gate 4 PDF/JPEG implementation merged to main; all application/build/database-replay tests pass
+TESTS: PR final-head CI PASS; PR database replay PASS; main verify/build PASS; main production deploy FAIL only at Netlify auth
+PRODUCTION STATE: Existing production remains READY on pre-Gate-4 SHA `273cb01cd11034e19ffd5041e4b7383636af9cd3`; Gate 4 code is not yet live
+BLOCKERS: GitHub Actions `NETLIFY_AUTH_TOKEN` lacks valid current deployment permission
+NEXT EXACT ACTION: Replace the GitHub Actions Netlify token with a valid token for the existing Netlify site, rerun the failed main workflow, and verify exact-SHA production deployment before resuming Gate 4 iPhone PDF/JPEG/share UAT.
