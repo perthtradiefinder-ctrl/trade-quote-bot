@@ -86,7 +86,6 @@ jobs:
           npx --yes netlify-cli@27.0.1 deploy \
             --no-build \
             --context deploy-preview \
-            --env "MAKEOVER_PREVIEW_ONLY=1" \
             --json \
             --dir=dist \
             --functions=netlify/quickquote-functions \
