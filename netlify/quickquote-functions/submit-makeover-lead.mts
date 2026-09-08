@@ -67,6 +67,7 @@ function deployContext(): string {
 }
 
 export function storageMode(): "production-supabase" | "preview-deploy-blobs" {
+  if (env("MAKEOVER_PREVIEW_ONLY") === "1") return "preview-deploy-blobs";
   return deployContext() === "production" ? "production-supabase" : "preview-deploy-blobs";
 }
 
