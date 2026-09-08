@@ -135,7 +135,7 @@ jobs:
 
           await expectJson('/api/generate-makeover', 400, 'Photo and paving-area mask are required');
           await expectJson('/api/submit-makeover-lead', 400, 'Name, suburb and either mobile or email are required');
-          await expectJson('/api/submit-makeover-lead', 503, 'MAKEOVER_PREVIEW_STORAGE_NOT_CONFIGURED', {
+          await expectJson('/api/submit-makeover-lead', 201, 'netlify-deploy-blobs', {
             source: 'runtime-preview-smoke',
             projectType: 'Driveway',
             measuredAreaM2: 20,
