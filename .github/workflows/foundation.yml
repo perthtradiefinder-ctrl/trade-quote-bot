@@ -54,6 +54,101 @@ jobs:
             package.json
             package-lock.json
 
+  deploy-preview:
+    if: github.event_name == 'pull_request'
+    needs: verify
+    runs-on: ubuntu-latest
+    # The existing environment supplies the Netlify credential only. This job never uses --prod.
+    environment: production
+    env:
+      NETLIFY_SITE_ID: 5b1061cd-057a-4dfe-a24e-54d8c76c698c
+      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      AWS_LAMBDA_JS_RUNTIME: nodejs22.x
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - name: Stamp preview commit
+        run: echo "$GITHUB_SHA" > dist/preview-build-sha.txt
+      - name: Require Netlify credentials
+        run: |
+          test -n "$NETLIFY_AUTH_TOKEN" || { echo "NETLIFY_AUTH_TOKEN is missing"; exit 1; }
+          test -n "$NETLIFY_SITE_ID" || { echo "NETLIFY_SITE_ID is missing"; exit 1; }
+      - name: Deploy isolated Netlify draft
+        id: netlify_preview
+        run: |
+          npx --yes netlify-cli@27.0.1 deploy \
+            --no-build \
+            --json \
+            --dir=dist \
+            --functions=netlify/quickquote-functions \
+            --site "$NETLIFY_SITE_ID" \
+            --auth "$NETLIFY_AUTH_TOKEN" \
+            --message "Makeover PR #${{ github.event.pull_request.number }} $GITHUB_SHA" > netlify-preview.json
+          node <<'NODE'
+          const fs = require('node:fs');
+          const deploy = JSON.parse(fs.readFileSync('netlify-preview.json', 'utf8'));
+          if (!deploy.deploy_url) throw new Error('Netlify draft deploy output is missing deploy_url');
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `preview_url=${deploy.deploy_url}\n`);
+          console.log(`Draft preview URL: ${deploy.deploy_url}`);
+          NODE
+      - name: Verify preview serves exact PR SHA
+        env:
+          PREVIEW_URL: ${{ steps.netlify_preview.outputs.preview_url }}
+        run: |
+          test -n "$PREVIEW_URL"
+          ACTUAL_SHA="$(curl --fail --silent --show-error --max-time 20 "$PREVIEW_URL/preview-build-sha.txt")"
+          test "$ACTUAL_SHA" = "$GITHUB_SHA"
+          curl --fail --silent --show-error --max-time 20 "$PREVIEW_URL/makeover" | grep -q "Makeover Machine V1"
+      - name: Verify Makeover preview API routes and live-data isolation
+        env:
+          PREVIEW_URL: ${{ steps.netlify_preview.outputs.preview_url }}
+        run: |
+          node <<'NODE'
+          const base = process.env.PREVIEW_URL.replace(/\/$/, '');
+
+          async function expectJson(path, expectedStatus, expectedText, body = {}) {
+            const response = await fetch(`${base}${path}`, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify(body),
+            });
+            const contentType = response.headers.get('content-type') ?? '';
+            const text = await response.text();
+            if (response.status !== expectedStatus) {
+              throw new Error(`${path} returned ${response.status}: ${text.slice(0, 240)}`);
+            }
+            if (!contentType.includes('application/json')) {
+              throw new Error(`${path} returned non-JSON content type ${contentType}: ${text.slice(0, 120)}`);
+            }
+            if (!text.includes(expectedText)) {
+              throw new Error(`${path} did not include expected response text: ${expectedText}`);
+            }
+            console.log(`${path} returned expected ${expectedStatus}`);
+          }
+
+          await expectJson('/api/generate-makeover', 400, 'Photo and paving-area mask are required');
+          await expectJson('/api/submit-makeover-lead', 400, 'Name, suburb and either mobile or email are required');
+          await expectJson('/api/submit-makeover-lead', 503, 'MAKEOVER_PREVIEW_STORAGE_NOT_CONFIGURED', {
+            source: 'runtime-preview-smoke',
+            projectType: 'Driveway',
+            measuredAreaM2: 20,
+            wastePercent: 7,
+            orderAreaM2: 21.4,
+            paver: { id: 'runtime-test', name: 'Runtime Test', colour: 'Grey', size: '200 x 200', guidePricePerM2: 50 },
+            pattern: 'stretcher',
+            guideMaterialTotal: 1070,
+            previewType: 'concept',
+            contact: { name: 'Preview Smoke Test', suburb: 'Tapping', phone: '0400000000' },
+          });
+          NODE
+
   deploy-production:
     if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'issues' && github.event.issue.title == 'QuickQuote production release')
     needs: verify
