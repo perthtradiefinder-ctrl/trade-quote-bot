@@ -62,6 +62,17 @@ test("non-production deploys use deploy-scoped Blobs even when live Supabase cre
   assert.equal(storageMode(), "preview-deploy-blobs");
 });
 
+test("explicit preview flag overrides an ambiguous production context", () => {
+  setNetlifyEnv({
+    CONTEXT: "production",
+    MAKEOVER_PREVIEW_ONLY: "1",
+    VITE_SUPABASE_URL: "https://production.example.supabase.co",
+    SUPABASE_SECTET_KEY: "production-secret-placeholder",
+  });
+
+  assert.equal(storageMode(), "preview-deploy-blobs");
+});
+
 test("production retains the existing Supabase storage path", () => {
   setNetlifyEnv({ CONTEXT: "production" });
   assert.equal(storageMode(), "production-supabase");
