@@ -50,7 +50,7 @@ if (!client.includes("ensureCustomerQuotePdf") || !client.includes("api_prepare_
 if (!client.includes("url.hash") && !contract.includes("url.hash")) {
   throw new Error("Raw customer tokens must remain in URL fragments");
 }
-if (!handler.includes('env("SUPABASE_SECRET_KEY")') || /VITE_SUPABASE_SECRET_KEY|VITE_SUPABASE_SERVICE_ROLE/.test(handler)) {
+if (!handler.includes('env("SUPABASE_SECRET_KEY") || env("SUPABASE_SECTET_KEY")') || /VITE_SUPABASE_SECRET_KEY|VITE_SUPABASE_SERVICE_ROLE/.test(handler)) {
   throw new Error("Service-role credentials must remain server-only");
 }
 if (handler.includes("p_total") || handler.includes("p_cost") || handler.includes("p_markup") || handler.includes("p_margin")) {

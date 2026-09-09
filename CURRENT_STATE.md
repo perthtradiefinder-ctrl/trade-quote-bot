@@ -130,6 +130,7 @@ saved immutable quote version
 - browser clients cannot call service RPCs or read token hashes;
 - customer submissions contain response intent and identity only, never financial values;
 - Netlify rate limiting, hashed IP evidence, no-store/no-referrer headers and generic token errors.
+- server-only compatibility with the existing masked Netlify `SUPABASE_SECTET_KEY` spelling, while preferring `SUPABASE_SECRET_KEY` when available; neither key is exposed to Vite/browser code.
 
 Verification completed before production deployment:
 
