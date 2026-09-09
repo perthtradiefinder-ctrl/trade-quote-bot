@@ -1,18 +1,18 @@
 # CURRENT_STATE
 
-Last verified: 2026-09-09 Australia/Perth
+Last verified: 2026-09-10 Australia/Perth
 
 ## CURRENT GATE
 
-Gate 5 — Customer response.
+Gate 6 — Xero.
 
 Gate 1 — Source-of-truth reconciliation: PASS.
 Gate 2 — CI/CD and production deployment: PASS.
 Gate 3 — Production security: PASS at the last verified production baseline.
 Gate 4 — Customer quote output: PASS.
-Gate 5 — Customer response: IMPLEMENTED AND LIVE; PRODUCTION IPHONE UAT PENDING.
+Gate 5 — Customer response: PASS.
 
-Do not begin Gate 6 until Gate 5 Accept / Decline / Question is implemented and production-proven against the exact immutable quote version.
+Gate 6 may now begin. Do not start Gate 7 until Xero OAuth, contact sync, accepted-quote sync, retry/idempotency and duplicate-prevention requirements are production-proven.
 
 ## SOURCE BASELINE
 
@@ -34,6 +34,7 @@ Do not begin Gate 6 until Gate 5 Accept / Decline / Question is implemented and 
 - Gate 5 PR #31: MERGED.
 - Gate 5 production application SHA: `ca50c7db4149d7fe75f5a553f7e5206eb6bb61bf`.
 - Gate 5 production deploy: `6aa188f1785fb81878a30866` — READY.
+- Gate 5 checkpoint SHA before final iPhone UAT: `6f81a5af1cae6b69f56f57db815783d3b992335c`.
 
 ## GATE 2 — PASS
 
@@ -114,14 +115,14 @@ On 9 September 2026 the product owner completed signed-in iPhone production UAT 
 
 Gate 4 is therefore PASS.
 
-## GATE 5 IMPLEMENTATION — AUTOMATED VERIFICATION PASS; PRODUCTION UAT PENDING
+## GATE 5 — PASS
 
-Implemented on the Gate 5 release branch:
+Implemented and production-proven:
 
 saved immutable quote version
 → secure customer response path
 → Accept / Decline / Question
-→ response recorded against the exact immutable quote version.
+→ response permanently recorded against the exact immutable quote version.
 
 - secure, channel-neutral response links with 256-bit raw tokens retained only in browser URL fragments;
 - SHA-256 token hashes stored in PostgreSQL, with expiry, revocation, view and consumption audit state;
@@ -132,10 +133,10 @@ saved immutable quote version
 - estimator response evidence is visible on the exact quote;
 - browser clients cannot call service RPCs or read token hashes;
 - customer submissions contain response intent and identity only, never financial values;
-- Netlify rate limiting, hashed IP evidence, no-store/no-referrer headers and generic token errors.
+- Netlify rate limiting, hashed IP evidence, no-store/no-referrer headers and generic token errors;
 - server-only compatibility with the existing masked Netlify `SUPABASE_SECTET_KEY` spelling, while preferring `SUPABASE_SECRET_KEY` when available; neither key is exposed to Vite/browser code.
 
-Verification completed before production deployment:
+Automated verification completed before production deployment:
 
 - targeted Gate 5 Node tests: PASS (5/5);
 - Gate 5 static security contract: PASS;
@@ -151,11 +152,53 @@ Verification completed before production deployment:
 - TypeScript/Vite production build: PASS;
 - Netlify function bundle validation: PASS.
 
-The rolled-back live-database test was verified to leave no Gate 5 schema or fixture data behind. Pull-request CI and clean database replay subsequently passed. The additive Gate 5 schema and advisor-requested foreign-key indexes were applied to live Supabase as migrations `20260909161417_gate5_customer_response` and `20260909162027_gate5_customer_response_fk_indexes`. Post-migration security checks passed. PR #31 merged and the existing GitHub → Netlify pipeline deployed exact merge SHA `ca50c7db4149d7fe75f5a553f7e5206eb6bb61bf`; exact-SHA verification and production API smoke tests passed. Product-owner iPhone workflow remains pending. Gate 5 must not be marked PASS until the product owner confirms the manual production workflow.
+The rolled-back live-database test was verified to leave no Gate 5 schema or fixture data behind. Pull-request CI and clean database replay subsequently passed. The additive Gate 5 schema and advisor-requested foreign-key indexes were applied to live Supabase as migrations `20260909161417_gate5_customer_response` and `20260909162027_gate5_customer_response_fk_indexes`. Post-migration security checks passed. PR #31 merged and the existing GitHub → Netlify pipeline deployed exact merge SHA `ca50c7db4149d7fe75f5a553f7e5206eb6bb61bf`; exact-SHA verification and production API smoke tests passed.
+
+### Production iPhone customer-response UAT — PASS
+
+On 10 September 2026 the product owner completed all three production customer-response paths on iPhone. Live Supabase records were independently checked after submission.
+
+1. **Accept — PASS**
+   - Quote `Q-0003`, Version 5.
+   - Exact quote version ID: `2a6f6dee-cddf-4d10-906b-6c4ccc01e558`.
+   - Customer-safe total shown before acceptance: `$4,870.38`.
+   - Live response type: `accept`.
+   - Live quote status after submission: `accepted`.
+   - Acceptance recorded against Version 5 at `2026-09-09 18:07:53.037764+00`.
+
+2. **Decline — PASS**
+   - Quote `Q-0002`, Version 2.
+   - Exact quote version ID: `6e95002a-2e78-41f1-9258-f8de8beefd90`.
+   - Live response type: `decline`.
+   - Live quote status after submission: `declined`.
+   - Response recorded at `2026-09-09 18:51:48.284456+00`.
+
+3. **Question — PASS**
+   - Quote `Q-0001`, Version 1.
+   - Exact quote version ID: `cac32e10-30b7-4cb3-8260-41e5abf32631`.
+   - Live response type: `question`.
+   - Question text persisted: `Can you confirm when the work can start?`.
+   - Quote remained non-accepted/non-declined (`sent`), as intended.
+   - Response recorded at `2026-09-09 18:53:43.109565+00`.
+
+All three response paths rendered correctly on the target iPhone interface and persisted against the exact version shown to the customer. Gate 5 is therefore PASS.
+
+## GATE 6 — XERO
+
+Status: NOT YET STARTED IN THIS CHECKPOINT.
+
+Required Gate 6 workflow remains:
+
+Xero OAuth
+→ contact sync
+→ accepted quote sync
+→ idempotent retry handling
+→ no duplicate accounting records.
+
+Existing source/live schema may contain Xero scaffolding, but Gate 6 must not be marked complete until the intended external Xero workflow is implemented and production-proven.
 
 ## DEFERRED / OUT OF CURRENT GATE
 
-- Xero until Gate 5 passes;
 - supplier automation/live scraping;
 - advanced measurement/photo measurement;
 - white-label skins;
@@ -163,10 +206,10 @@ The rolled-back live-database test was verified to leave no Gate 5 schema or fix
 
 ## SESSION HANDOVER
 
-CURRENT GATE: Gate 5 — Customer response
-STATUS: Gate 4 PASS; Gate 5 implementation, fresh replay, live database migration and production deployment PASS; iPhone UAT pending
-COMPLETED: Gate 5 secure exact-version Accept / Decline / Question implementation; endpoint and contract tests; 43/43 rolled-back live Postgres assertions; full regression/build/function validation
-TESTS: Full local and pull-request CI `npm test` PASS; clean Supabase database replay/pgTAP PASS; TypeScript/Vite build PASS; Netlify function bundle PASS; live Postgres rolled-back Gate 5 pgTAP 43/43 PASS with rollback verified
-PRODUCTION STATE: Live Supabase has both Gate 5 migrations; Netlify deploy `6aa188f1785fb81878a30866` is READY and serves exact Gate 5 SHA `ca50c7db4149d7fe75f5a553f7e5206eb6bb61bf`; production API smoke tests PASS
-BLOCKERS: Product-owner iPhone customer-response UAT remains required; Gate 5 is not yet PASS
-NEXT EXACT ACTION: Product owner opens Q-0003 Version 5 through a newly prepared secure customer-response link on iPhone and confirms the exact version/customer-safe total renders before submitting any response.
+CURRENT GATE: Gate 6 — Xero
+STATUS: Gates 1–5 PASS; Gate 6 not yet started in this checkpoint
+COMPLETED: Gate 5 secure exact-version Accept / Decline / Question implementation, automated verification, production deployment, and complete iPhone UAT with live Supabase persistence verification
+TESTS: Full local and pull-request CI `npm test` PASS; clean Supabase database replay/pgTAP PASS; TypeScript/Vite build PASS; Netlify function bundle PASS; live Postgres rolled-back Gate 5 pgTAP 43/43 PASS; production Accept / Decline / Question UAT PASS
+PRODUCTION STATE: Netlify production serves Gate 5 application SHA `ca50c7db4149d7fe75f5a553f7e5206eb6bb61bf`; live Supabase has Gate 5 migrations and confirmed customer response records for Q-0001/Q-0002/Q-0003
+BLOCKERS: Gate 6 Xero external integration is not yet production-proven; no blocker from Gate 5 remains
+NEXT EXACT ACTION: Begin Gate 6 by inspecting only the existing GitHub Xero implementation/contracts and live Supabase Xero tables/functions, confirm what is already implemented, then make the smallest safe change required for OAuth → contact sync → accepted quote sync with idempotent retry and duplicate prevention.
