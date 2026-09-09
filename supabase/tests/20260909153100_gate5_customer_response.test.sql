@@ -1,6 +1,6 @@
 begin;
 
-select plan(43);
+select plan(45);
 
 insert into public.businesses (id, display_name)
 values
@@ -189,6 +189,14 @@ insert into public.quote_documents (
 
 select has_table('public', 'quote_customer_response_tokens', 'Customer response tokens table exists');
 select has_table('public', 'quote_customer_responses', 'Customer responses table exists');
+select has_index(
+  'public', 'quote_customer_responses', 'quote_customer_responses_business_token_idx',
+  'Response token foreign key has a covering index'
+);
+select has_index(
+  'public', 'quote_customer_responses', 'quote_customer_responses_business_acceptance_idx',
+  'Response acceptance foreign key has a covering index'
+);
 select is(
   (select count(*)::integer from pg_class where oid in (
     'public.quote_customer_response_tokens'::regclass,

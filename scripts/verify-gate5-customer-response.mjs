@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
 
-const [migration, databaseTest, contract, client, page, quoteDetail, app, handler] = await Promise.all([
-  readFile("supabase/migrations/20260909153021_gate5_customer_response.sql", "utf8"),
+const [migration, indexMigration, databaseTest, contract, client, page, quoteDetail, app, handler] = await Promise.all([
+  readFile("supabase/migrations/20260909161417_gate5_customer_response.sql", "utf8"),
+  readFile("supabase/migrations/20260909162000_gate5_customer_response_fk_indexes.sql", "utf8"),
   readFile("supabase/tests/20260909153100_gate5_customer_response.test.sql", "utf8"),
   readFile("lib/customer-response.ts", "utf8"),
   readFile("src/features/quotes/customer-response.ts", "utf8"),
@@ -10,6 +11,10 @@ const [migration, databaseTest, contract, client, page, quoteDetail, app, handle
   readFile("src/App.tsx", "utf8"),
   readFile("netlify/quickquote-functions/customer-response.mts", "utf8"),
 ]);
+
+for (const index of ["quote_customer_responses_business_token_idx", "quote_customer_responses_business_acceptance_idx"]) {
+  if (!indexMigration.includes(index)) throw new Error(`Gate 5 covering index missing: ${index}`);
+}
 
 for (const table of ["quote_customer_response_tokens", "quote_customer_responses"]) {
   if (!migration.includes(`alter table public.${table} force row level security`)) {
