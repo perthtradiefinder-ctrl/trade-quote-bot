@@ -161,4 +161,7 @@ jobs:
               text: 'runtime smoke test',
             }),
           });
+          await expectJson('/api/customer-response', 404, 'unavailable or expired', {
+            body: JSON.stringify({ action: 'view', token: '0'.repeat(64) }),
+          });
           NODE
