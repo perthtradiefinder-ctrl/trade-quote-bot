@@ -23,7 +23,7 @@ Do not begin Gate 6 until Gate 5 Accept / Decline / Question is implemented and 
 - Gate 2 Netlify CLI update application SHA: `9b46de9b229e299432f95238238e5766a9dfd85f`.
 - Gate 2 recovery/current-state SHA before this checkpoint: `0690f057b46529776d4aceb26342d6aef8f2148a`.
 - Live Supabase project: `pijkrcctijgzyatysltt`.
-- Live Supabase migration history includes the 35 baseline migrations plus Gate 5 migration `20260909161417_gate5_customer_response`.
+- Live Supabase migration history includes the 35 baseline migrations plus Gate 5 migrations `20260909161417_gate5_customer_response` and `20260909162027_gate5_customer_response_fk_indexes`.
 - Netlify site: `quickquote-paving-hardscapes`.
 - Netlify site ID: `5b1061cd-057a-4dfe-a24e-54d8c76c698c`.
 - Production URL: `https://quickquote-paving-hardscapes.netlify.app`.
@@ -148,7 +148,7 @@ Verification completed before production deployment:
 - TypeScript/Vite production build: PASS;
 - Netlify function bundle validation: PASS.
 
-The rolled-back live-database test was verified to leave no Gate 5 schema or fixture data behind. Pull-request CI and clean database replay subsequently passed, and the additive Gate 5 schema was applied to live Supabase as migration `20260909161417_gate5_customer_response`. Post-migration security checks passed. Two response foreign-key covering indexes identified by the Supabase performance advisor are being added before deployment. Production application deployment and product-owner iPhone workflow remain pending. Gate 5 must not be marked PASS until the product owner confirms the manual production workflow.
+The rolled-back live-database test was verified to leave no Gate 5 schema or fixture data behind. Pull-request CI and clean database replay subsequently passed. The additive Gate 5 schema and advisor-requested foreign-key indexes were applied to live Supabase as migrations `20260909161417_gate5_customer_response` and `20260909162027_gate5_customer_response_fk_indexes`. Post-migration security checks passed. Production application deployment and product-owner iPhone workflow remain pending. Gate 5 must not be marked PASS until the product owner confirms the manual production workflow.
 
 ## DEFERRED / OUT OF CURRENT GATE
 
@@ -164,6 +164,6 @@ CURRENT GATE: Gate 5 — Customer response
 STATUS: Gate 4 PASS; Gate 5 automated implementation, fresh replay and live database migration PASS; production app deploy and iPhone UAT pending
 COMPLETED: Gate 5 secure exact-version Accept / Decline / Question implementation; endpoint and contract tests; 43/43 rolled-back live Postgres assertions; full regression/build/function validation
 TESTS: Full local and pull-request CI `npm test` PASS; clean Supabase database replay/pgTAP PASS; TypeScript/Vite build PASS; Netlify function bundle PASS; live Postgres rolled-back Gate 5 pgTAP 43/43 PASS with rollback verified
-PRODUCTION STATE: Live Supabase has migration `20260909161417_gate5_customer_response`; Netlify still serves pre-Gate-5 SHA `59812693bb92aecc477e4d2268bb1891d3352c25`
+PRODUCTION STATE: Live Supabase has both Gate 5 migrations; Netlify still serves pre-Gate-5 SHA `59812693bb92aecc477e4d2268bb1891d3352c25`
 BLOCKERS: Production application deployment and product-owner iPhone customer-response UAT remain required
-NEXT EXACT ACTION: Align the source migration version with production, rerun pull-request checks, merge/deploy the exact verified SHA, then stop for the first iPhone test: open the customer quote.
+NEXT EXACT ACTION: Align both source migration versions with production, rerun pull-request checks, merge/deploy the exact verified SHA, then stop for the first iPhone test: open the customer quote.
