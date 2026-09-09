@@ -3,6 +3,7 @@ import { LoadingBlock } from "./components/ui";
 import { useAuth } from "./features/auth/AuthProvider";
 import { AppShell } from "./layouts/AppShell";
 import { CustomerDetailPage } from "./pages/CustomerDetailPage";
+import { CustomerResponsePage } from "./pages/CustomerResponsePage";
 import { CustomerFormPage } from "./pages/CustomerFormPage";
 import { CustomersPage } from "./pages/CustomersPage";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -28,6 +29,7 @@ export function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/customer-quote" element={<CustomerResponsePage />} />
       <Route element={<ProtectedRoute />}>
         <Route element={<AppShell />}>
           <Route index element={<DashboardPage />} />

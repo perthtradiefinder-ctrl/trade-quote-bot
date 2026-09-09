@@ -102,6 +102,11 @@ async function createImmutablePdfFile(bundle: CustomerQuoteBundle): Promise<File
   return new File([pdfBuffer], `${fileBaseName(bundle)}.pdf`, { type: "application/pdf" });
 }
 
+export async function ensureCustomerQuotePdf(businessId: string, quoteVersionId: string): Promise<void> {
+  const bundle = await loadBundle(businessId, quoteVersionId);
+  await createImmutablePdfFile(bundle);
+}
+
 async function svgToJpegFile(bundle: CustomerQuoteBundle): Promise<File> {
   const rendered = renderCustomerQuoteSvg(bundle);
   const svgBlob = new Blob([rendered.svg], { type: "image/svg+xml;charset=utf-8" });

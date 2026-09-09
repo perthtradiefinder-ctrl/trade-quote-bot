@@ -10,7 +10,7 @@ Gate 1 — Source-of-truth reconciliation: PASS.
 Gate 2 — CI/CD and production deployment: PASS.
 Gate 3 — Production security: PASS at the last verified production baseline.
 Gate 4 — Customer quote output: PASS.
-Gate 5 — Customer response: NOT STARTED.
+Gate 5 — Customer response: IMPLEMENTED ON RELEASE BRANCH; PRODUCTION AND IPHONE UAT PENDING.
 
 Do not begin Gate 6 until Gate 5 Accept / Decline / Question is implemented and production-proven against the exact immutable quote version.
 
@@ -29,6 +29,8 @@ Do not begin Gate 6 until Gate 5 Accept / Decline / Question is implemented and 
 - Production URL: `https://quickquote-paving-hardscapes.netlify.app`.
 - Verified production deploy before this checkpoint commit: `6aa144df41665f265892ae83`.
 - Verified production application SHA before this checkpoint commit: `0690f057b46529776d4aceb26342d6aef8f2148a`.
+- GitHub `main` verified at the start of Gate 5: `59812693bb92aecc477e4d2268bb1891d3352c25`.
+- Netlify production verified serving that exact SHA from ready deploy `6aa1536a2ed1b1e7cac0e2ea` before Gate 5 deployment.
 
 ## GATE 2 — PASS
 
@@ -109,25 +111,43 @@ On 9 September 2026 the product owner completed signed-in iPhone production UAT 
 
 Gate 4 is therefore PASS.
 
-## GATE 5 REQUIRED WORK
+## GATE 5 IMPLEMENTATION — AUTOMATED VERIFICATION PASS; PRODUCTION UAT PENDING
 
-Complete customer response in strict release order:
+Implemented on the Gate 5 release branch:
 
 saved immutable quote version
 → secure customer response path
 → Accept / Decline / Question
 → response recorded against the exact immutable quote version.
 
-Acceptance must never silently alter or replace the accepted quote version.
+- secure, channel-neutral response links with 256-bit raw tokens retained only in browser URL fragments;
+- SHA-256 token hashes stored in PostgreSQL, with expiry, revocation, view and consumption audit state;
+- a customer-safe public quote bundle built only from the saved immutable quote version and pricing snapshot;
+- Accept, Decline and Question responses permanently recorded against the exact quote version;
+- Accept reuses the existing immutable `quote_acceptances` contract and freezes the accepted version;
+- duplicate Accept taps and repeated submissions are idempotent;
+- estimator response evidence is visible on the exact quote;
+- browser clients cannot call service RPCs or read token hashes;
+- customer submissions contain response intent and identity only, never financial values;
+- Netlify rate limiting, hashed IP evidence, no-store/no-referrer headers and generic token errors.
 
-Required verification includes:
+Verification completed before production deployment:
 
-- exact quote-version binding;
-- expired/reused token rejection where tokenized access is used;
-- cross-business isolation;
-- accepted-version immutability;
-- idempotent duplicate-tap handling;
-- audit evidence for customer response actions.
+- targeted Gate 5 Node tests: PASS (5/5);
+- Gate 5 static security contract: PASS;
+- live Postgres rolled-back migration test: PASS (43/43 pgTAP assertions);
+- exact quote-version binding: PASS;
+- accepted-version immutability: PASS;
+- duplicate Accept and response idempotency: PASS;
+- expired and invalid token rejection: PASS;
+- cross-business isolation and RLS: PASS;
+- customer financial mutation rejection: PASS;
+- response audit evidence: PASS;
+- full repository `npm test`: PASS;
+- TypeScript/Vite production build: PASS;
+- Netlify function bundle validation: PASS.
+
+The rolled-back live-database test was verified to leave no Gate 5 schema or fixture data behind. Fresh database replay, production migration/deployment and product-owner iPhone workflow remain pending. Gate 5 must not be marked PASS until the product owner confirms the manual production workflow.
 
 ## DEFERRED / OUT OF CURRENT GATE
 
@@ -140,9 +160,9 @@ Required verification includes:
 ## SESSION HANDOVER
 
 CURRENT GATE: Gate 5 — Customer response
-STATUS: Gate 4 PASS; Gate 5 NOT STARTED
-COMPLETED: Gate 2 deployment recovery; Gate 4 immutable PDF/JPEG output; production iPhone save/open/share UAT; customer-safe output verification
-TESTS: Full CI verify/build PASS; Netlify deployment PASS; production SHA verification PASS; production API smoke tests PASS; Gate 4 PDF/JPEG automated tests PASS; iPhone UAT PASS
-PRODUCTION STATE: QuickQuote production operational on `https://quickquote-paving-hardscapes.netlify.app`; checkpoint commit will redeploy through the verified GitHub → Netlify path
-BLOCKERS: Gate 5 Accept / Decline / Question is not yet implemented/production-proven
-NEXT EXACT ACTION: Inspect the existing Gate 5 database/token/acceptance contracts on GitHub main and live Supabase, then implement the smallest secure Accept / Decline / Question workflow bound to the exact immutable quote version.
+STATUS: Gate 4 PASS; Gate 5 automated implementation PASS; fresh replay, production deploy and iPhone UAT pending
+COMPLETED: Gate 5 secure exact-version Accept / Decline / Question implementation; endpoint and contract tests; 43/43 rolled-back live Postgres assertions; full regression/build/function validation
+TESTS: Full local `npm test` PASS; TypeScript/Vite build PASS; Netlify function bundle PASS; live Postgres rolled-back Gate 5 pgTAP 43/43 PASS with rollback verified
+PRODUCTION STATE: Production still serves pre-Gate-5 SHA `59812693bb92aecc477e4d2268bb1891d3352c25`; no Gate 5 production schema or application change has yet been made
+BLOCKERS: GitHub fresh database replay, production migration/deployment and product-owner iPhone customer-response UAT remain required
+NEXT EXACT ACTION: Commit the smallest Gate 5 change to a release branch, pass pull-request CI/fresh database replay, then apply/deploy and stop for the first iPhone test: open the customer quote.

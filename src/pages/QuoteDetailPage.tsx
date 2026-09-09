@@ -1,10 +1,16 @@
-import { FileDown, ImageDown, LockKeyhole, Share2 } from "lucide-react";
+import { CheckCircle2, Copy, FileDown, HelpCircle, ImageDown, Link2, LockKeyhole, Share2, XCircle } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Button, Card, ErrorBanner, LoadingBlock, Page, PageHeader, Status } from "../components/ui";
 import { useBusiness } from "../features/business/BusinessProvider";
 import { groupCustomerPricingLines } from "../features/quotes/customer-scope";
 import { downloadCustomerQuoteJpeg, downloadCustomerQuotePdf, shareCustomerQuoteFiles } from "../features/quotes/customer-quote-export";
+import {
+  listQuoteCustomerResponses,
+  prepareCustomerResponseLink,
+  type PreparedCustomerResponseLink,
+  type QuoteCustomerResponseEvidence,
+} from "../features/quotes/customer-response";
 import { formatBasisPoints, formatCents } from "../lib/data";
 import { loadQuoteDetail, type QuoteDetail } from "../lib/quote-detail";
 
@@ -15,13 +21,20 @@ export function QuoteDetailPage() {
   const [mode, setMode] = useState<"internal" | "customer">("internal");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [responses, setResponses] = useState<QuoteCustomerResponseEvidence[]>([]);
 
   useEffect(() => {
     if (!business || !quoteId) return;
     setLoading(true);
     setError(null);
-    void loadQuoteDetail(business.businessId, quoteId)
-      .then(setDetail)
+    void Promise.all([
+      loadQuoteDetail(business.businessId, quoteId),
+      listQuoteCustomerResponses(business.businessId, quoteId),
+    ])
+      .then(([loadedDetail, loadedResponses]) => {
+        setDetail(loadedDetail);
+        setResponses(loadedResponses);
+      })
       .catch((cause) => setError(cause instanceof Error ? cause.message : "Quote failed to load"))
       .finally(() => setLoading(false));
   }, [business?.businessId, quoteId]);
@@ -75,6 +88,7 @@ export function QuoteDetailPage() {
               ))}
             </div>
           </Card>
+          <CustomerResponsesCard responses={responses} />
         </div>
       ) : (
         <CustomerPreview detail={detail} businessId={business.businessId} businessName={business.displayName} />
@@ -166,15 +180,118 @@ function CustomerPreview({ detail, businessId, businessName }: { detail: QuoteDe
         {shareNote ? <p className="mt-3 text-xs leading-5 text-slate-500">{shareNote}</p> : null}
       </div>
 
+      {detail.quote.status !== "accepted" && detail.quote.status !== "declined" ? (
+        <CustomerResponseLinkPanel detail={detail} businessId={businessId} />
+      ) : null}
+
       {detail.version.assumptions.length > 0 ? <div><h3 className="text-sm font-semibold">Assumptions</h3><ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-slate-600">{detail.version.assumptions.map((item) => <li key={item}>{item}</li>)}</ul></div> : null}
       {detail.version.exclusions.length > 0 ? <div><h3 className="text-sm font-semibold">Exclusions</h3><ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-slate-600">{detail.version.exclusions.map((item) => <li key={item}>{item}</li>)}</ul></div> : null}
 
       <div className="border-t border-slate-200 pt-4 text-xs leading-5 text-slate-500">
         {detail.version.valid_until ? <div>Valid until {detail.version.valid_until}</div> : null}
         {detail.version.payment_terms_snapshot ? <div>{detail.version.payment_terms_snapshot}</div> : null}
-        <div className="mt-2">Customer response is handled outside this Gate 4 download/share flow.</div>
       </div>
     </div>
+  );
+}
+
+function CustomerResponseLinkPanel({ detail, businessId }: { detail: QuoteDetail; businessId: string }) {
+  const [name, setName] = useState(detail.customer.display_name);
+  const [email, setEmail] = useState(detail.customer.email ?? "");
+  const [prepared, setPrepared] = useState<PreparedCustomerResponseLink | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+
+  const createLink = async () => {
+    setBusy(true);
+    setError(null);
+    setNote(null);
+    try {
+      setPrepared(await prepareCustomerResponseLink({
+        businessId,
+        quoteVersionId: detail.version.id,
+        recipientName: name,
+        recipientEmail: email,
+      }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Customer response link could not be created");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const copyLink = async () => {
+    if (!prepared) return;
+    await navigator.clipboard.writeText(prepared.url);
+    setNote("Secure response link copied.");
+  };
+
+  const shareLink = async () => {
+    if (!prepared) return;
+    if (typeof navigator.share !== "function") {
+      await copyLink();
+      return;
+    }
+    try {
+      await navigator.share({
+        title: `QuickQuote Q-${String(detail.quote.quote_number).padStart(4, "0")}`,
+        text: `Open and respond to quote version ${detail.version.version_number} from this secure link.`,
+        url: prepared.url,
+      });
+    } catch (cause) {
+      if (!(cause instanceof DOMException && cause.name === "AbortError")) throw cause;
+    }
+  };
+
+  return (
+    <div className="rounded-2xl border border-orange-200 bg-orange-50/60 p-4">
+      <h3 className="flex items-center gap-2 text-sm font-extrabold"><Link2 size={17} /> Customer response link</h3>
+      <p className="mt-1 text-xs leading-5 text-slate-600">Creates a 14-day secure link for this exact saved version. Accept, Decline and Question are recorded permanently.</p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <label className="text-xs font-bold text-slate-700">Customer name<input className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base" value={name} maxLength={160} onChange={(event) => setName(event.target.value)} /></label>
+        <label className="text-xs font-bold text-slate-700">Customer email<input className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base" type="email" value={email} maxLength={240} onChange={(event) => setEmail(event.target.value)} /></label>
+      </div>
+      <Button className="mt-3 w-full" disabled={busy || name.trim().length < 2 || !email.includes("@")} onClick={() => void createLink()}>
+        <Link2 size={16} />{busy ? "Creating secure link…" : "Create response link"}
+      </Button>
+      {prepared ? (
+        <div className="mt-3 space-y-3 rounded-xl border border-emerald-200 bg-white p-3">
+          <div className="text-xs font-semibold text-emerald-800">Ready for {prepared.recipientEmail}. Expires {new Date(prepared.expiresAt).toLocaleString("en-AU")}.</div>
+          <textarea className="min-h-20 w-full resize-none rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs" readOnly value={prepared.url} />
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="secondary" onClick={() => void copyLink()}><Copy size={16} /> Copy</Button>
+            <Button onClick={() => void shareLink()}><Share2 size={16} /> Share link</Button>
+          </div>
+          <p className="text-[11px] leading-4 text-slate-500">Share this link now. QuickQuote stores only its secure hash, not the link token.</p>
+        </div>
+      ) : null}
+      {error ? <div className="mt-3"><ErrorBanner message={error} /></div> : null}
+      {note ? <p className="mt-3 text-xs text-slate-600">{note}</p> : null}
+    </div>
+  );
+}
+
+function CustomerResponsesCard({ responses }: { responses: QuoteCustomerResponseEvidence[] }) {
+  return (
+    <Card>
+      <h2 className="text-sm font-semibold">Customer responses</h2>
+      {responses.length === 0 ? <p className="mt-2 text-xs leading-5 text-slate-500">No customer response has been recorded yet.</p> : (
+        <div className="mt-3 divide-y divide-slate-100">
+          {responses.map((response) => (
+            <div key={response.responseId} className="flex items-start gap-3 py-3 text-sm">
+              <div className="mt-0.5 shrink-0">{response.responseType === "accept" ? <CheckCircle2 className="text-emerald-600" size={18} /> : response.responseType === "decline" ? <XCircle className="text-red-600" size={18} /> : <HelpCircle className="text-amber-600" size={18} />}</div>
+              <div className="min-w-0 flex-1">
+                <div className="font-semibold capitalize">{response.responseType} · version {response.versionNumber}</div>
+                <div className="mt-0.5 text-xs text-slate-500">{response.responderName} · {response.responderEmail} · {new Date(response.recordedAt).toLocaleString("en-AU")}</div>
+                {response.question ? <p className="mt-2 rounded-lg bg-slate-50 p-2 text-sm leading-5 text-slate-700">{response.question}</p> : null}
+                <div className="mt-1 break-all font-mono text-[10px] text-slate-400">Version {response.quoteVersionId}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
   );
 }
 

@@ -1,0 +1,125 @@
+import {
+  assertPublicCustomerQuoteBundle,
+  buildCustomerResponseLink,
+  generateCustomerResponseToken,
+  hashCustomerResponseToken,
+  type PublicCustomerResponseView,
+} from "../../../lib/customer-response.ts";
+import { supabase } from "../../lib/supabase";
+import { ensureCustomerQuotePdf } from "./customer-quote-export";
+
+export type PreparedCustomerResponseLink = {
+  url: string;
+  tokenId: string;
+  quoteId: string;
+  quoteVersionId: string;
+  recipientName: string;
+  recipientEmail: string;
+  expiresAt: string;
+  active: boolean;
+};
+
+export type QuoteCustomerResponseEvidence = {
+  responseId: string;
+  responseType: "accept" | "decline" | "question";
+  quoteVersionId: string;
+  versionNumber: number;
+  responderName: string;
+  responderEmail: string;
+  question: string | null;
+  acceptanceId: string | null;
+  recordedAt: string;
+};
+
+function fail(error: { message: string } | null): void {
+  if (error) throw new Error(error.message);
+}
+
+export async function prepareCustomerResponseLink(args: {
+  businessId: string;
+  quoteVersionId: string;
+  recipientName: string;
+  recipientEmail: string;
+}): Promise<PreparedCustomerResponseLink> {
+  await ensureCustomerQuotePdf(args.businessId, args.quoteVersionId);
+  const token = generateCustomerResponseToken();
+  const tokenHash = await hashCustomerResponseToken(token);
+  const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
+  const { data, error } = await supabase.rpc("api_prepare_customer_response_link", {
+    p_business_id: args.businessId,
+    p_quote_version_id: args.quoteVersionId,
+    p_idempotency_key: crypto.randomUUID(),
+    p_token_id: crypto.randomUUID(),
+    p_token_hash: tokenHash,
+    p_token_expires_at: expiresAt,
+    p_recipient_name: args.recipientName,
+    p_recipient_email: args.recipientEmail,
+  });
+  fail(error);
+  if (!data) throw new Error("Customer response link could not be created");
+  return { ...(data as Omit<PreparedCustomerResponseLink, "url">), url: buildCustomerResponseLink(window.location.origin, token) };
+}
+
+export async function listQuoteCustomerResponses(
+  businessId: string,
+  quoteId: string,
+): Promise<QuoteCustomerResponseEvidence[]> {
+  const { data, error } = await supabase.rpc("api_list_quote_customer_responses", {
+    p_business_id: businessId,
+    p_quote_id: quoteId,
+  });
+  fail(error);
+  return (Array.isArray(data) ? data : []) as QuoteCustomerResponseEvidence[];
+}
+
+async function customerResponseRequest(body: Record<string, unknown>): Promise<unknown> {
+  const response = await fetch("/api/customer-response", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const payload = await response.json().catch(() => ({})) as { result?: unknown; error?: string };
+  if (!response.ok || payload.result === undefined) {
+    throw new Error(payload.error ?? "Customer quote link is unavailable or expired");
+  }
+  return payload.result;
+}
+
+export async function loadPublicCustomerResponse(token: string): Promise<PublicCustomerResponseView> {
+  const view = await customerResponseRequest({ action: "view", token }) as PublicCustomerResponseView;
+  assertPublicCustomerQuoteBundle(view.bundle);
+  return view;
+}
+
+export async function submitPublicCustomerResponse(args: {
+  token: string;
+  responseType: "accept" | "decline" | "question";
+  responderName: string;
+  responderEmail: string;
+  question?: string;
+  idempotencyKey: string;
+}): Promise<{
+  responseId: string;
+  responseType: "accept" | "decline" | "question";
+  quoteVersionId: string;
+  acceptanceId: string | null;
+  recordedAt: string;
+  duplicate: boolean;
+}> {
+  return await customerResponseRequest({
+    action: "respond",
+    token: args.token,
+    idempotencyKey: args.idempotencyKey,
+    responseType: args.responseType,
+    responderName: args.responderName,
+    responderEmail: args.responderEmail,
+    question: args.question ?? null,
+  }) as {
+    responseId: string;
+    responseType: "accept" | "decline" | "question";
+    quoteVersionId: string;
+    acceptanceId: string | null;
+    recordedAt: string;
+    duplicate: boolean;
+  };
+}
