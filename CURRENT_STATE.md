@@ -10,7 +10,7 @@ Gate 1 — Source-of-truth reconciliation: PASS.
 Gate 2 — CI/CD and production deployment: PASS.
 Gate 3 — Production security: PASS at the last verified production baseline.
 Gate 4 — Customer quote output: PASS.
-Gate 5 — Customer response: IMPLEMENTED ON RELEASE BRANCH; PRODUCTION AND IPHONE UAT PENDING.
+Gate 5 — Customer response: IMPLEMENTED AND LIVE; PRODUCTION IPHONE UAT PENDING.
 
 Do not begin Gate 6 until Gate 5 Accept / Decline / Question is implemented and production-proven against the exact immutable quote version.
 
@@ -31,6 +31,9 @@ Do not begin Gate 6 until Gate 5 Accept / Decline / Question is implemented and 
 - Verified production application SHA before this checkpoint commit: `0690f057b46529776d4aceb26342d6aef8f2148a`.
 - GitHub `main` verified at the start of Gate 5: `59812693bb92aecc477e4d2268bb1891d3352c25`.
 - Netlify production verified serving that exact SHA from ready deploy `6aa1536a2ed1b1e7cac0e2ea` before Gate 5 deployment.
+- Gate 5 PR #31: MERGED.
+- Gate 5 production application SHA: `ca50c7db4149d7fe75f5a553f7e5206eb6bb61bf`.
+- Gate 5 production deploy: `6aa188f1785fb81878a30866` — READY.
 
 ## GATE 2 — PASS
 
@@ -148,7 +151,7 @@ Verification completed before production deployment:
 - TypeScript/Vite production build: PASS;
 - Netlify function bundle validation: PASS.
 
-The rolled-back live-database test was verified to leave no Gate 5 schema or fixture data behind. Pull-request CI and clean database replay subsequently passed. The additive Gate 5 schema and advisor-requested foreign-key indexes were applied to live Supabase as migrations `20260909161417_gate5_customer_response` and `20260909162027_gate5_customer_response_fk_indexes`. Post-migration security checks passed. Production application deployment and product-owner iPhone workflow remain pending. Gate 5 must not be marked PASS until the product owner confirms the manual production workflow.
+The rolled-back live-database test was verified to leave no Gate 5 schema or fixture data behind. Pull-request CI and clean database replay subsequently passed. The additive Gate 5 schema and advisor-requested foreign-key indexes were applied to live Supabase as migrations `20260909161417_gate5_customer_response` and `20260909162027_gate5_customer_response_fk_indexes`. Post-migration security checks passed. PR #31 merged and the existing GitHub → Netlify pipeline deployed exact merge SHA `ca50c7db4149d7fe75f5a553f7e5206eb6bb61bf`; exact-SHA verification and production API smoke tests passed. Product-owner iPhone workflow remains pending. Gate 5 must not be marked PASS until the product owner confirms the manual production workflow.
 
 ## DEFERRED / OUT OF CURRENT GATE
 
@@ -161,9 +164,9 @@ The rolled-back live-database test was verified to leave no Gate 5 schema or fix
 ## SESSION HANDOVER
 
 CURRENT GATE: Gate 5 — Customer response
-STATUS: Gate 4 PASS; Gate 5 automated implementation, fresh replay and live database migration PASS; production app deploy and iPhone UAT pending
+STATUS: Gate 4 PASS; Gate 5 implementation, fresh replay, live database migration and production deployment PASS; iPhone UAT pending
 COMPLETED: Gate 5 secure exact-version Accept / Decline / Question implementation; endpoint and contract tests; 43/43 rolled-back live Postgres assertions; full regression/build/function validation
 TESTS: Full local and pull-request CI `npm test` PASS; clean Supabase database replay/pgTAP PASS; TypeScript/Vite build PASS; Netlify function bundle PASS; live Postgres rolled-back Gate 5 pgTAP 43/43 PASS with rollback verified
-PRODUCTION STATE: Live Supabase has both Gate 5 migrations; Netlify still serves pre-Gate-5 SHA `59812693bb92aecc477e4d2268bb1891d3352c25`
-BLOCKERS: Production application deployment and product-owner iPhone customer-response UAT remain required
-NEXT EXACT ACTION: Align both source migration versions with production, rerun pull-request checks, merge/deploy the exact verified SHA, then stop for the first iPhone test: open the customer quote.
+PRODUCTION STATE: Live Supabase has both Gate 5 migrations; Netlify deploy `6aa188f1785fb81878a30866` is READY and serves exact Gate 5 SHA `ca50c7db4149d7fe75f5a553f7e5206eb6bb61bf`; production API smoke tests PASS
+BLOCKERS: Product-owner iPhone customer-response UAT remains required; Gate 5 is not yet PASS
+NEXT EXACT ACTION: Product owner opens Q-0003 Version 5 through a newly prepared secure customer-response link on iPhone and confirms the exact version/customer-safe total renders before submitting any response.
