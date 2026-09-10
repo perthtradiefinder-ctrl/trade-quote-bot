@@ -11,8 +11,9 @@ Gate 2 — CI/CD and production deployment: PASS.
 Gate 3 — Production security: PASS at the last verified production baseline.
 Gate 4 — Customer quote output: PASS.
 Gate 5 — Customer response: PASS.
+Gate 6 — Xero: ISOLATED IMPLEMENTATION ON DRAFT PR #33; EXTERNAL XERO CONFIGURATION AND PRODUCTION UAT PENDING.
 
-Gate 6 may now begin. Do not start Gate 7 until Xero OAuth, contact sync, accepted-quote sync, retry/idempotency and duplicate-prevention requirements are production-proven.
+Do not start Gate 7 until Xero OAuth, contact sync, accepted-quote sync, retry/idempotency and duplicate-prevention requirements are production-proven.
 
 ## SOURCE BASELINE
 
@@ -35,6 +36,10 @@ Gate 6 may now begin. Do not start Gate 7 until Xero OAuth, contact sync, accept
 - Gate 5 production application SHA: `ca50c7db4149d7fe75f5a553f7e5206eb6bb61bf`.
 - Gate 5 production deploy: `6aa188f1785fb81878a30866` — READY.
 - Gate 5 checkpoint SHA before final iPhone UAT: `6f81a5af1cae6b69f56f57db815783d3b992335c`.
+- Gate 5 final checkpoint on `main`: `1cacb68278128686d8465b5dbfca0d0a963b2212`.
+- Gate 6 isolated branch: `gate6/xero-minimal-20260910`.
+- Gate 6 draft PR: #33.
+- Gate 6 verified implementation SHA before this CURRENT_STATE update: `e3c4bdebf8c4fbe47b731160783e2a4b52a07a6f`.
 
 ## GATE 2 — PASS
 
@@ -185,17 +190,56 @@ All three response paths rendered correctly on the target iPhone interface and p
 
 ## GATE 6 — XERO
 
-Status: NOT YET STARTED IN THIS CHECKPOINT.
+Status: ISOLATED IMPLEMENTATION COMPLETE ON DRAFT PR #33; EXTERNAL XERO CONFIGURATION AND PRODUCTION UAT PENDING.
 
-Required Gate 6 workflow remains:
+Implemented around the existing Stage 19 database contracts without replacing working schema:
 
 Xero OAuth
-→ contact sync
-→ accepted quote sync
-→ idempotent retry handling
-→ no duplicate accounting records.
+→ organisation connection
+→ accepted immutable quote candidate
+→ deterministic contact lookup/create
+→ deterministic DRAFT ACCREC invoice lookup/create
+→ exact QuickQuote subtotal/GST/total reconciliation
+→ sync completion/audit evidence.
 
-Existing source/live schema may contain Xero scaffolding, but Gate 6 must not be marked complete until the intended external Xero workflow is implemented and production-proven.
+Implementation details:
+
+- standard Xero OAuth 2.0 authorization-code flow for a server web app;
+- minimum required scopes: `offline_access`, `accounting.contacts`, `accounting.invoices`;
+- callback returns a 302 redirect and does not render OAuth code/token material;
+- Xero access and refresh tokens are encrypted with AES-256-GCM before existing database storage contracts are called;
+- no Xero secret or token enters Vite/browser code;
+- Settings UI exposes connect/reconnect and accepted-quote sync only to existing authorised business roles;
+- only versions returned by the existing accepted-quote Xero candidate contract can be prepared for sync;
+- contact identity is deterministic from the QuickQuote customer UUID;
+- DRAFT invoice number is deterministic from QuickQuote quote number + immutable version number;
+- Xero mutation requests use stored deterministic idempotency keys;
+- retries first look up the deterministic remote contact/invoice, protecting against duplicate records even if an earlier Xero create succeeded but its HTTP response was lost;
+- invoice completion fails closed unless Xero DRAFT subtotal, tax and total exactly equal the immutable QuickQuote pricing snapshot;
+- pricing and quantity formulas were not changed;
+- no live Xero rows, credentials or external accounting records were created during isolated implementation.
+
+Automated verification on implementation SHA `e3c4bdebf8c4fbe47b731160783e2a4b52a07a6f`:
+
+- full repository `npm test`: PASS;
+- Gate 6 deterministic Xero mapping tests: PASS;
+- AES-256-GCM token encryption/tamper test: PASS;
+- simulated lost-contact-response retry with duplicate prevention: PASS;
+- simulated lost-invoice-response retry with duplicate prevention: PASS;
+- TypeScript/Vite production build: PASS;
+- Netlify function bundle validation: PASS;
+- production deployment job on pull-request CI: correctly SKIPPED;
+- clean source-controlled Supabase database replay: PASS;
+- pgTAP database tests after clean replay: PASS.
+
+External production proof is still required before Gate 6 can pass. No prior Xero organisation/developer app credentials are recorded, and live Supabase Xero tables remain unconnected. Required server-only production configuration is:
+
+- `XERO_CLIENT_ID`;
+- `XERO_CLIENT_SECRET`;
+- `XERO_REDIRECT_URI`;
+- `XERO_TOKEN_ENCRYPTION_KEY` (base64 32-byte key).
+
+The Xero application must use the existing QuickQuote production callback `/api/xero`. Configure and test with a Xero Demo Company first; do not merge/deploy the Gate 6 PR until external OAuth and accepted-quote sync can be safely proven.
 
 ## DEFERRED / OUT OF CURRENT GATE
 
@@ -207,9 +251,9 @@ Existing source/live schema may contain Xero scaffolding, but Gate 6 must not be
 ## SESSION HANDOVER
 
 CURRENT GATE: Gate 6 — Xero
-STATUS: Gates 1–5 PASS; Gate 6 not yet started in this checkpoint
-COMPLETED: Gate 5 secure exact-version Accept / Decline / Question implementation, automated verification, production deployment, and complete iPhone UAT with live Supabase persistence verification
-TESTS: Full local and pull-request CI `npm test` PASS; clean Supabase database replay/pgTAP PASS; TypeScript/Vite build PASS; Netlify function bundle PASS; live Postgres rolled-back Gate 5 pgTAP 43/43 PASS; production Accept / Decline / Question UAT PASS
-PRODUCTION STATE: Netlify production serves Gate 5 application SHA `ca50c7db4149d7fe75f5a553f7e5206eb6bb61bf`; live Supabase has Gate 5 migrations and confirmed customer response records for Q-0001/Q-0002/Q-0003
-BLOCKERS: Gate 6 Xero external integration is not yet production-proven; no blocker from Gate 5 remains
-NEXT EXACT ACTION: Begin Gate 6 by inspecting only the existing GitHub Xero implementation/contracts and live Supabase Xero tables/functions, confirm what is already implemented, then make the smallest safe change required for OAuth → contact sync → accepted quote sync with idempotent retry and duplicate prevention.
+STATUS: Gates 1–5 PASS; Gate 6 isolated implementation CI/replay PASS on draft PR #33; external Xero configuration and production UAT pending
+COMPLETED: Xero authorization-code transport, encrypted token persistence path, organisation connection, deterministic contact sync, accepted immutable quote → DRAFT invoice sync, exact-total fail-closed check, retry/idempotency/duplicate-prevention logic, minimal Settings UI, automated retry tests
+TESTS: PR #33 QuickQuote CI PASS (`npm test`, build, Netlify function bundle); Gate 1 clean database replay + pgTAP PASS; Gate 6 simulated lost-response retry tests PASS
+PRODUCTION STATE: No Gate 6 code has been merged or deployed; live Supabase Xero connection/contact/invoice/sync tables were unchanged by this isolated build
+BLOCKERS: Xero Developer OAuth app/demo-company configuration and server-only credentials are required before external OAuth/UAT; Gate 6 cannot be marked PASS yet
+NEXT EXACT ACTION: Create or use a Xero Developer web app with the Demo Company, register the production callback `https://quickquote-paving-hardscapes.netlify.app/api/xero`, securely configure the four Xero Netlify variables, then run OAuth → connect organisation → sync accepted Q-0003 Version 5 → retry the same sync and prove one Xero contact + one DRAFT invoice only.
