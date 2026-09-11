@@ -41,8 +41,11 @@ Gate 6 may now begin. Do not start Gate 7 until Xero OAuth, contact sync, accept
 - Explicit-zero scope code-bearing merge SHA: `e431b0f267420e6cfe9c746afdbef61cac24cd82`.
 - Bedding material UAT regression PR #36: MERGED.
 - Bedding material code-bearing merge SHA: `c98c4640c18a9881ccd828b7b239535f36e2a93c`.
-- Current verified Netlify production build SHA: `c98c4640c18a9881ccd828b7b239535f36e2a93c`.
-- Current verified Netlify deploy: `6aa3c88d799f2808bb31254a` — READY / exact-SHA verified.
+- Price-book matching aliases PR #37: MERGED.
+- Price-book matching aliases merge SHA: `23c310800e179985cfbc8f922aa2926d08ef9493`.
+- Live alias migration: `20260911175500_price_book_match_aliases` / Supabase migration `price_book_match_aliases`.
+- Current verified Netlify production build SHA: `23c310800e179985cfbc8f922aa2926d08ef9493`.
+- Main workflow run #349 verified exact-SHA production deployment and production API smoke tests.
 
 ## GATE 2 — PASS
 
@@ -266,29 +269,45 @@ The explicit-zero production regression is therefore CLOSED.
 
 The same production iPhone quote then showed that `Brickies sand 40mm for whole job` reached Step 3 as generic `Bedding material`, so no approved bedding item was automatically selected even though the live price book contained one unambiguous item explicitly for paving bedding.
 
-PR #36 fixed this without allowing AI to invent a financial value or choose between competing materials:
+PR #36 attempted a narrow fallback by selecting the sole approved item named for paving bedding. The product owner then chose a more general business-controlled alias design instead of accumulating hard-coded matching rules. PR #37 supersedes that temporary matching path.
 
-- if Step 3 reaches only the generic `Bedding material` target, QuickQuote may auto-select an item only when the approved business price book contains exactly one item explicitly named for `paving bedding`;
-- if more than one approved paving-bedding item exists, matching fails closed and the estimator must choose;
-- explicitly stated alternatives such as `Yellow sand` continue to fail closed rather than silently substituting brickies sand;
-- all prices still come only from the immutable approved price-book version.
+## PRODUCTION UAT REGRESSION FIX — PRICE-BOOK MATCHING ALIASES — 11 SEPTEMBER 2026
+
+PR #37 implements business-controlled deterministic aliases for approved materials:
+
+- `price_book_items.match_aliases text[]` stores owner/admin-approved related words;
+- the Price Book editor exposes a `Related words / aliases` field;
+- aliases identify an approved material only and never provide a price, quantity, GST value, markup, waste, margin or quote total;
+- intake compares the estimator's original wording against approved aliases deterministically;
+- one unique material match in a slot is written back as the exact approved item name for downstream matching;
+- zero matches remain manual;
+- multiple same-slot matches fail closed and require estimator confirmation;
+- the temporary generic bedding fallback from PR #36 was removed;
+- the existing versioned price-book write remains authoritative for all financial values;
+- alias edits are audit logged and do not modify historical quote snapshots or accepted quotes.
+
+Initial live aliases were seeded for:
+
+- `Brickies sand for paving bedding`: `brick sand`, `brickie sand`, `brickies sand`, `bedding sand`, `paving sand`, `sand bedding`;
+- `Crackerdust`: `cracker dust`, `crackerdust`, `crusher dust`, `blue metal dust`;
+- `Atlas Nuovo Pave 190x190x60mm`: `nuovo`, `nuovo pave`, `nuovo paver`, `atlas nuovo`.
 
 Verification:
 
-- PR #36 full `npm test`: PASS;
-- PR #36 `npm run build`: PASS;
-- PR #36 Netlify function validation: PASS;
-- PR #36 clean database replay / pgTAP: PASS;
-- code-bearing merge SHA: `c98c4640c18a9881ccd828b7b239535f36e2a93c`;
-- main push full `npm test`: PASS;
-- main push `npm run build`: PASS;
-- main push Netlify function validation: PASS;
-- exact verified production artifact deployment: PASS;
-- production `/build-sha.txt` serves exact SHA `c98c4640c18a9881ccd828b7b239535f36e2a93c`;
-- production API smoke tests: PASS;
-- Netlify deploy: `6aa3c88d799f2808bb31254a`.
+- PR #37 full `npm test`: PASS after one compile-only call-site omission was corrected;
+- PR #37 `npm run build`: PASS;
+- PR #37 Netlify function validation: PASS;
+- PR #37 clean database replay / pgTAP: PASS;
+- live Supabase migration applied successfully;
+- live alias seed values verified;
+- new alias write RPC is not executable by `anon` and is executable by `authenticated`;
+- merge SHA: `23c310800e179985cfbc8f922aa2926d08ef9493`;
+- main workflow run #349 full tests/build/function validation: PASS;
+- exact verified production deployment: PASS;
+- production `/build-sha.txt` serves exact merge SHA;
+- production API smoke tests: PASS.
 
-Production iPhone retest of this bedding match is still required before closing the regression.
+Production iPhone retest of the alias-based match is still required before closing this regression.
 
 ## GATE 6 — XERO
 
@@ -314,9 +333,9 @@ Existing source/live schema may contain Xero scaffolding, but Gate 6 must not be
 ## SESSION HANDOVER
 
 CURRENT GATE: Gate 6 — Xero; real-job production UAT regression validation is being completed before resuming Gate 6 work
-STATUS: Gates 1–5 PASS; explicit-zero scope regression is CLOSED; Nuovo Pave matching is production-fixed; bedding-material safe-match regression is patched, tested, merged and production-deployed, awaiting iPhone retest
-COMPLETED: PR #34 fixed Step 3 approved-material override/Nuovo matching; PR #35 fixed explicit `0` removal/excavation semantics end-to-end; PR #36 added fail-closed matching of the sole approved paving-bedding item for the generic bedding slot
-TESTS: PR #36 full `npm test` PASS; clean database replay/pgTAP PASS; build/function validation PASS; main push full `npm test` PASS; main build/function validation PASS; exact production SHA verification PASS; production API smoke tests PASS
-PRODUCTION STATE: Netlify production serves exact application SHA `c98c4640c18a9881ccd828b7b239535f36e2a93c` at deploy `6aa3c88d799f2808bb31254a`; no schema, RLS, pricing formula, price-book rate, GST, waste or quote-immutability change was made
-BLOCKERS: Production iPhone must re-prove the bedding item now auto-selects safely and that `Labour & equipment` becomes enabled; mixed Charcoal/Limestone paver quantity split remains unresolved and must not be replaced by guessed quantities; Gate 6 Xero is still not production-proven
-NEXT EXACT ACTION: Refresh the live QuickQuote app on iPhone, continue the same real quote through Materials, confirm `Brickies sand for paving bedding` is now selected automatically with the approved rate, then verify `Labour & equipment` becomes enabled; after that, address the deterministic mixed Charcoal/Limestone border quantity split before resuming Gate 6 Xero.
+STATUS: Gates 1–5 PASS; explicit-zero scope regression is CLOSED; business-controlled material alias matching is merged, migrated and exact-SHA production-deployed, awaiting iPhone retest
+COMPLETED: PR #34 fixed Step 3 approved-material override/Nuovo matching; PR #35 fixed explicit `0` removal/excavation semantics end-to-end; PR #37 replaced the temporary bedding fallback with deterministic owner/admin-controlled Price Book aliases and seeded Brickies sand, Crackerdust and Nuovo aliases
+TESTS: PR #37 full `npm test` PASS; clean database replay/pgTAP PASS; build/function validation PASS; main workflow #349 full test/build/function validation PASS; exact production SHA verification PASS; production API smoke tests PASS; live alias data and RPC permissions verified
+PRODUCTION STATE: Netlify production serves exact application SHA `23c310800e179985cfbc8f922aa2926d08ef9493`; live Supabase contains `match_aliases` plus the audited `upsert_price_book_item_v2` RPC; no pricing formula, quantity formula, approved rate, GST, waste or quote-immutability rule changed
+BLOCKERS: Production iPhone must prove `Brickies sand` now resolves through the Price Book alias and that `Labour & equipment` becomes enabled; mixed Charcoal/Limestone paver quantity split remains unresolved and must not be replaced by guessed quantities; Gate 6 Xero is still not production-proven
+NEXT EXACT ACTION: Refresh the live QuickQuote app on iPhone and start/re-extract the real quote so the new alias resolver sees the original wording; confirm `Brickies sand for paving bedding` auto-selects with the approved rate and `Labour & equipment` becomes enabled. Then address the deterministic mixed Charcoal/Limestone border quantity split before resuming Gate 6 Xero.
