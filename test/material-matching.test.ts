@@ -17,19 +17,8 @@ test("does not silently substitute brickies sand for explicitly stated yellow sa
   assert.equal(match.itemId, null); assert.equal(match.confidence, "none"); assert.equal(match.closestName, "Brickies sand for paving bedding");
 });
 
-test("uses the sole approved paving-bedding item when the intake only reaches the generic bedding slot", () => {
+test("generic bedding slot fails closed until deterministic alias intake provides a specific approved item name", () => {
   const match = findApprovedMaterialMatch([item("brickies", "Brickies sand for paving bedding", "m3")], "Bedding material", "bedding");
-  assert.equal(match.itemId, "brickies");
-  assert.equal(match.confidence, "strong");
-  assert.equal(match.target, "Bedding material");
-  assert.equal(match.matchedName, "Brickies sand for paving bedding");
-});
-
-test("fails closed when more than one approved paving-bedding item exists", () => {
-  const match = findApprovedMaterialMatch([
-    item("brickies", "Brickies sand for paving bedding", "m3"),
-    item("washed", "Washed sand for paving bedding", "m3"),
-  ], "Bedding material", "bedding");
   assert.equal(match.itemId, null);
   assert.equal(match.confidence, "none");
 });
