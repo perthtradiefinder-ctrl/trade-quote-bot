@@ -36,6 +36,27 @@ test("does not invent an approved paver match when Flagstone is absent", () => {
   assert.equal(match.itemId, null);
 });
 
+test("extracts Nuovo Pave range instead of collapsing it to generic Pave", () => {
+  const context = "Access good for brick barrow.\nNuovo Pave charcoal pavers, 190x190x60 mm, with one-course limestone border.\nNo excavation.";
+  assert.equal(inferPaverMaterialName(context), "Nuovo Pave");
+});
+
+test("matches Nuovo Pave to the correct approved item and keeps estimator override path open", () => {
+  const items = [item("easi", "Atlas Easi Pave 230x115x60mm", "m2"), item("nuovo", "Atlas Nuovo Pave 190x190x60mm", "m2")];
+  const match = findApprovedMaterialMatch(items, "Nuovo Pave", "paver");
+  assert.equal(match.itemId, "nuovo");
+  assert.equal(match.confidence, "strong");
+  assert.equal(match.target, "Pavers");
+  assert.equal(match.requestedTarget, "Nuovo Pave");
+});
+
+test("successful approved matches use the generic material slot so a contractor can deliberately override the suggestion", () => {
+  const match = findApprovedMaterialMatch([item("easi", "Atlas Easi Pave 230x115x60mm", "m2")], "Easi Pave", "paver");
+  assert.equal(match.itemId, "easi");
+  assert.equal(match.target, "Pavers");
+  assert.equal(match.requestedTarget, "Easi Pave");
+});
+
 test("captures estimator-supplied reference pricing without approving it", () => {
   const reference = extractSupplierPriceReference("Supplier notes 53.00 per sqm including GST, excluding cartage; pack price 393.13.");
   assert.deepEqual(reference, { perSquareMetreIncGst: 53, perPackIncGst: 393.13, cartageExcluded: true });
