@@ -7,6 +7,7 @@ export type ApprovedMaterialMatch = {
   itemId: string | null;
   confidence: MaterialMatchConfidence;
   target: string;
+  requestedTarget: string;
   matchedName: string | null;
   closestName: string | null;
   reason: string;
@@ -30,6 +31,15 @@ function significantTokens(value: string): string[] {
 
 function itemSearchText(item: PriceBookItem): string { return [item.item_name, item.item_code, item.supplier_name ?? ""].join(" "); }
 
+function materialSlotTarget(kind: MaterialKind): string {
+  switch (kind) {
+    case "paver": return "Pavers";
+    case "base": return "Base material";
+    case "bedding": return "Bedding material";
+    case "edging": return "Edging";
+  }
+}
+
 function scoreCandidate(target: string, item: PriceBookItem): { score: number; exact: boolean } {
   const targetCanonical = canonical(target);
   const itemCanonical = canonical(item.item_name);
@@ -45,14 +55,14 @@ function scoreCandidate(target: string, item: PriceBookItem): { score: number; e
 
 export function findApprovedMaterialMatch(items: PriceBookItem[], target: string, kind: MaterialKind): ApprovedMaterialMatch {
   const cleanTarget = target.trim();
-  if (!cleanTarget || /^(pavers?|base material|bedding material|edging)$/i.test(cleanTarget)) return { itemId: null, confidence: "none", target: cleanTarget, matchedName: null, closestName: null, reason: "No specific material name was supplied." };
+  if (!cleanTarget || /^(pavers?|base material|bedding material|edging)$/i.test(cleanTarget)) return { itemId: null, confidence: "none", target: cleanTarget, requestedTarget: cleanTarget, matchedName: null, closestName: null, reason: "No specific material name was supplied." };
   const ranked = items.map((item) => ({ item, ...scoreCandidate(cleanTarget, item) })).sort((left, right) => right.score - left.score || left.item.item_name.localeCompare(right.item.item_name));
   const best = ranked[0];
-  if (!best || best.score === 0) return { itemId: null, confidence: "none", target: cleanTarget, matchedName: null, closestName: null, reason: `No approved ${kind} item matched the confirmed job description.` };
-  if (best.exact) return { itemId: best.item.id, confidence: "exact", target: cleanTarget, matchedName: best.item.item_name, closestName: best.item.item_name, reason: "Exact approved price-book name match." };
+  if (!best || best.score === 0) return { itemId: null, confidence: "none", target: cleanTarget, requestedTarget: cleanTarget, matchedName: null, closestName: null, reason: `No approved ${kind} item matched the confirmed job description.` };
+  if (best.exact) return { itemId: best.item.id, confidence: "exact", target: materialSlotTarget(kind), requestedTarget: cleanTarget, matchedName: best.item.item_name, closestName: best.item.item_name, reason: "Exact approved price-book name match. Estimator may still select another compatible approved item before pricing." };
   const safeStrongMatch = significantTokens(cleanTarget).length >= 1 && best.score >= 75;
-  if (safeStrongMatch) return { itemId: best.item.id, confidence: "strong", target: cleanTarget, matchedName: best.item.item_name, closestName: best.item.item_name, reason: "High-confidence approved price-book match." };
-  return { itemId: null, confidence: "none", target: cleanTarget, matchedName: null, closestName: best.item.item_name, reason: "A possible item exists, but the match is not strong enough to select it for pricing automatically." };
+  if (safeStrongMatch) return { itemId: best.item.id, confidence: "strong", target: materialSlotTarget(kind), requestedTarget: cleanTarget, matchedName: best.item.item_name, closestName: best.item.item_name, reason: "High-confidence approved price-book match. Estimator may still select another compatible approved item before pricing." };
+  return { itemId: null, confidence: "none", target: cleanTarget, requestedTarget: cleanTarget, matchedName: null, closestName: best.item.item_name, reason: "A possible item exists, but the match is not strong enough to select it for pricing automatically." };
 }
 
 function cleanPaverCandidate(value: string): string {
@@ -65,6 +75,11 @@ function looksLikeRemovalOnly(value: string): boolean {
 
 function extractNamedPaverFromLine(line: string): string | null {
   if (looksLikeRemovalOnly(line)) return null;
+  const paveRange = line.match(/\b([a-z][a-z0-9-]*(?:\s+[a-z][a-z0-9-]*){0,2}\s+pave)\b/i);
+  if (paveRange?.[1]) {
+    const candidate = cleanPaverCandidate(paveRange[1]);
+    if (candidate) return candidate;
+  }
   const explicit = line.match(/\b((?:flagstone|easi\s*pave|pave\w*|[a-z][a-z0-9-]*\s+stone)[^;\n]*)/i);
   if (explicit) {
     const candidate = cleanPaverCandidate(explicit[1]).split(/;|\b(?:base|bedding|haunching|edging|remove|removal)\b/i)[0].trim();
