@@ -23,7 +23,7 @@ export type PavingQuantityFactors = {
 export type PavingQuantityInput = {
   /** Measured paving area before any price-book waste. */
   areaM2: string;
-  /** Explicit excavation scope area. Omit only when excavation applies to the whole paving area. */
+  /** Explicit excavation scope area. Omit only when excavation applies to the whole paving area. Zero means no excavation area. */
   excavationAreaM2?: string;
   /** Total excavation depth below existing/finished surface. */
   excavationDepthMm: string;
@@ -141,7 +141,7 @@ export function calculateQuantityWithWasteBasisPoints(quantity: string, wasteBas
 export function calculatePavingQuantities(input: PavingQuantityInput): PavingQuantityResult {
   const area = parseDecimal(input.areaM2, "areaM2");
   const excavationArea = input.excavationAreaM2?.trim()
-    ? parseDecimal(input.excavationAreaM2, "excavationAreaM2")
+    ? parseDecimal(input.excavationAreaM2, "excavationAreaM2", true)
     : area;
   const excavationDepth = parseDecimal(input.excavationDepthMm, "excavationDepthMm", true);
   const baseDepth = parseDecimal(input.baseDepthMm, "baseDepthMm", true);
