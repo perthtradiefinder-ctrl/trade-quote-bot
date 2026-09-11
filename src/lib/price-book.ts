@@ -13,6 +13,7 @@ export type PriceBookItemWrite = {
   defaultWasteBasisPoints: number;
   supplierName?: string;
   supplierSku?: string;
+  matchAliases: string[];
   isActive: boolean;
 };
 
@@ -29,6 +30,7 @@ export type PriceBookItemEdit = {
   default_waste_basis_points: number;
   supplier_name: string | null;
   supplier_sku: string | null;
+  match_aliases: string[];
   is_active: boolean;
 };
 
@@ -64,9 +66,13 @@ export function basisPointsToPercentInput(value: number): string {
   return fraction ? `${whole}.${fraction}` : String(whole);
 }
 
+export function parseMatchAliases(value: string): string[] {
+  return [...new Set(value.split(/[\n,]+/).map((alias) => alias.trim().toLowerCase()).filter((alias) => alias.length >= 2 && alias.length <= 80))].slice(0, 50);
+}
+
 export async function getPriceBookItemForEdit(businessId: string, itemId: string): Promise<PriceBookItemEdit> {
   const { data, error } = await supabase.from("price_book_items")
-    .select("id, item_code, item_name, description, item_type, unit_code, unit_cost_cents_ex_gst, unit_sell_cents_ex_gst, gst_applicable, default_waste_basis_points, supplier_name, supplier_sku, is_active")
+    .select("id, item_code, item_name, description, item_type, unit_code, unit_cost_cents_ex_gst, unit_sell_cents_ex_gst, gst_applicable, default_waste_basis_points, supplier_name, supplier_sku, match_aliases, is_active")
     .eq("business_id", businessId)
     .eq("id", itemId)
     .single();
@@ -74,19 +80,21 @@ export async function getPriceBookItemForEdit(businessId: string, itemId: string
   if (!data) throw new Error("Price-book item is unavailable");
   return {
     ...data,
+    match_aliases: Array.isArray(data.match_aliases) ? data.match_aliases.filter((alias): alias is string => typeof alias === "string") : [],
     unit_cost_cents_ex_gst: Number(data.unit_cost_cents_ex_gst),
     unit_sell_cents_ex_gst: data.unit_sell_cents_ex_gst === null ? null : Number(data.unit_sell_cents_ex_gst),
   } as PriceBookItemEdit;
 }
 
 export async function upsertPriceBookItem(businessId: string, item: PriceBookItemWrite): Promise<string> {
-  const { data, error } = await supabase.rpc("upsert_price_book_item", {
+  const { data, error } = await supabase.rpc("upsert_price_book_item_v2", {
     p_business_id: businessId,
     p_item_code: item.itemCode,
     p_item_name: item.itemName,
     p_item_type: item.itemType,
     p_unit_code: item.unitCode,
     p_unit_cost_cents_ex_gst: item.unitCostCentsExGst,
+    p_match_aliases: item.matchAliases,
     p_unit_sell_cents_ex_gst: item.unitSellCentsExGst,
     p_item_id: item.itemId ?? null,
     p_category_id: null,
