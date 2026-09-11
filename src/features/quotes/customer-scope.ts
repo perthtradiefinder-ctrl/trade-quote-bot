@@ -31,22 +31,27 @@ function sentence(value: string): string {
   return trimmed ? `${trimmed}.` : "";
 }
 
+function resolveOptionalScopeArea(value: string | undefined, fullArea: number): number {
+  const clean = value?.trim() ?? "";
+  if (!clean) return fullArea;
+  const parsed = Number(clean);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fullArea;
+}
+
 export function buildCustomerScopeDraft(input: CustomerScopeInput): CustomerScopeDraft {
   const parts: string[] = [];
   const area = Number(input.areaM2);
-  const explicitRemovalArea = Number(input.existingPaversRemovalAreaM2);
-  const explicitExcavationArea = Number(input.excavationAreaM2);
-  const removalArea = Number.isFinite(explicitRemovalArea) && explicitRemovalArea > 0 ? explicitRemovalArea : area;
-  const excavationArea = Number.isFinite(explicitExcavationArea) && explicitExcavationArea > 0 ? explicitExcavationArea : area;
+  const removalArea = resolveOptionalScopeArea(input.existingPaversRemovalAreaM2, area);
+  const excavationArea = resolveOptionalScopeArea(input.excavationAreaM2, area);
   const excavation = Number(input.excavationDepthMm);
   const base = Number(input.baseDepthMm);
   const bedding = Number(input.beddingDepthMm);
   const edging = Number(input.edgingM);
 
-  if (/remove\s+and\s+replace|remove\s+(?:existing\s+)?pav/i.test(`${input.serviceType}\n${input.operationalContext}`)) {
-    parts.push(`Remove existing paving${Number.isFinite(removalArea) && removalArea > 0 ? ` over approximately ${displayNumber(String(removalArea))} m²` : ""}`);
+  if (/remove\s+and\s+replace|remove\s+(?:existing\s+)?pav/i.test(`${input.serviceType}\n${input.operationalContext}`) && Number.isFinite(removalArea) && removalArea > 0) {
+    parts.push(`Remove existing paving over approximately ${displayNumber(String(removalArea))} m²`);
   }
-  if (Number.isFinite(excavation) && excavation > 0) parts.push(`Excavate and prepare approximately ${displayNumber(String(excavationArea))} m² to ${displayNumber(input.excavationDepthMm)} mm depth`);
+  if (Number.isFinite(excavation) && excavation > 0 && Number.isFinite(excavationArea) && excavationArea > 0) parts.push(`Excavate and prepare approximately ${displayNumber(String(excavationArea))} m² to ${displayNumber(input.excavationDepthMm)} mm depth`);
   if (Number.isFinite(base) && base > 0) parts.push(`Install and compact approximately ${displayNumber(input.baseDepthMm)} mm of ${input.baseMaterialName.toLowerCase()}`);
   if (Number.isFinite(bedding) && bedding > 0) parts.push(`Install approximately ${displayNumber(input.beddingDepthMm)} mm of ${input.beddingMaterialName.toLowerCase()} bedding`);
 
