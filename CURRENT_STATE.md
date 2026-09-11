@@ -36,8 +36,9 @@ Gate 6 may now begin. Do not start Gate 7 until Xero OAuth, contact sync, accept
 - Gate 5 production deploy: `6aa188f1785fb81878a30866` — READY.
 - Gate 5 checkpoint SHA before final iPhone UAT: `6f81a5af1cae6b69f56f57db815783d3b992335c`.
 - Materials UAT regression PR #34: MERGED.
-- Current verified production application SHA after PR #34: `2cf669153948cfab068fb3f4761ff779134d76c8`.
-- Current verified Netlify deploy after PR #34: `6aa3b931b44546a433caf7c7` — READY / exact-SHA verified.
+- Materials UAT code-bearing merge SHA: `2cf669153948cfab068fb3f4761ff779134d76c8`.
+- Current verified Netlify production build SHA: `842b90edb502c948114ac830c2312055b48c3550`; this differs from the code-bearing merge only by the `CURRENT_STATE.md` checkpoint update.
+- Current verified Netlify deploy: `6aa3ba59bb7c5f6439970c0f` — READY / exact-SHA verified.
 
 ## GATE 2 — PASS
 
@@ -202,14 +203,15 @@ Verification:
 
 - PR #34 QuickQuote CI/CD: PASS;
 - PR #34 clean database replay: PASS;
-- merge SHA: `2cf669153948cfab068fb3f4761ff779134d76c8`;
+- code-bearing merge SHA: `2cf669153948cfab068fb3f4761ff779134d76c8`;
 - main push full `npm test`: PASS;
 - main push `npm run build`: PASS;
 - Netlify function validation: PASS;
 - exact verified artifact deployment: PASS;
 - production `/build-sha.txt` exact-SHA check: PASS;
 - production API smoke tests: PASS;
-- Netlify deploy: `6aa3b931b44546a433caf7c7`.
+- latest live build SHA after checkpoint deployment: `842b90edb502c948114ac830c2312055b48c3550`;
+- latest Netlify deploy: `6aa3ba59bb7c5f6439970c0f`.
 
 The separate real-job UAT gap remains: a mixed Charcoal field / Limestone one-course border is still represented as one total paver material quantity. No AI-derived financial or material split has been introduced; this remains an explicit follow-up defect.
 
@@ -238,8 +240,8 @@ Existing source/live schema may contain Xero scaffolding, but Gate 6 must not be
 
 CURRENT GATE: Gate 6 — Xero; real-job production UAT regression validation is being completed before resuming Gate 6 work
 STATUS: Gates 1–5 PASS; Materials approved-item override regression patched, tested, merged and production-deployed; iPhone retest still required
-COMPLETED: PR #34 fixed the Step 3 approved-material override blocker and Nuovo Pave range matching; exact merge SHA deployed to the existing Netlify production site
+COMPLETED: PR #34 fixed the Step 3 approved-material override blocker and Nuovo Pave range matching; code-bearing merge was deployed, then this checkpoint-only documentation update was independently verified and deployed
 TESTS: PR full `npm test` PASS; PR clean database replay PASS; PR build/function validation PASS; main push full `npm test` PASS; main build/function validation PASS; exact production SHA verification PASS; production API smoke tests PASS
-PRODUCTION STATE: Netlify production serves exact application SHA `2cf669153948cfab068fb3f4761ff779134d76c8` at deploy `6aa3b931b44546a433caf7c7`; no schema, RLS, pricing-formula, quantity-formula or quote-immutability change was made
+PRODUCTION STATE: Netlify production serves exact build SHA `842b90edb502c948114ac830c2312055b48c3550` at deploy `6aa3ba59bb7c5f6439970c0f`; the application-code change is merge SHA `2cf669153948cfab068fb3f4761ff779134d76c8`; no schema, RLS, pricing-formula, quantity-formula or quote-immutability change was made
 BLOCKERS: iPhone UAT must confirm Step 3 now proceeds with the approved Nuovo/bedding selections; mixed Charcoal/Limestone paver quantity split remains unresolved and must not be replaced by guessed quantities; Gate 6 Xero is still not production-proven
 NEXT EXACT ACTION: Refresh the live QuickQuote app on iPhone, repeat the same real quote through Materials, confirm Nuovo Pave and Brickies sand for paving bedding, and prove Labour & equipment becomes enabled; then address the separate deterministic mixed-colour border quantity gap before treating this real quote as commercially correct.
