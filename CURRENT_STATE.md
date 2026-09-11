@@ -39,8 +39,10 @@ Gate 6 may now begin. Do not start Gate 7 until Xero OAuth, contact sync, accept
 - Materials UAT code-bearing merge SHA: `2cf669153948cfab068fb3f4761ff779134d76c8`.
 - Explicit-zero scope UAT regression PR #35: MERGED.
 - Explicit-zero scope code-bearing merge SHA: `e431b0f267420e6cfe9c746afdbef61cac24cd82`.
-- Current verified Netlify production build SHA: `e431b0f267420e6cfe9c746afdbef61cac24cd82`.
-- Current verified Netlify deploy: `6aa3c3e58a7e0fbc909f191e` — READY / exact-SHA verified.
+- Bedding material UAT regression PR #36: MERGED.
+- Bedding material code-bearing merge SHA: `c98c4640c18a9881ccd828b7b239535f36e2a93c`.
+- Current verified Netlify production build SHA: `c98c4640c18a9881ccd828b7b239535f36e2a93c`.
+- Current verified Netlify deploy: `6aa3c88d799f2808bb31254a` — READY / exact-SHA verified.
 
 ## GATE 2 — PASS
 
@@ -260,6 +262,34 @@ On 11 September 2026 the product owner retested the real 13.41 m² quote on the 
 
 The explicit-zero production regression is therefore CLOSED.
 
+## PRODUCTION UAT REGRESSION FIX — BEDDING MATERIAL MATCH — 11 SEPTEMBER 2026
+
+The same production iPhone quote then showed that `Brickies sand 40mm for whole job` reached Step 3 as generic `Bedding material`, so no approved bedding item was automatically selected even though the live price book contained one unambiguous item explicitly for paving bedding.
+
+PR #36 fixed this without allowing AI to invent a financial value or choose between competing materials:
+
+- if Step 3 reaches only the generic `Bedding material` target, QuickQuote may auto-select an item only when the approved business price book contains exactly one item explicitly named for `paving bedding`;
+- if more than one approved paving-bedding item exists, matching fails closed and the estimator must choose;
+- explicitly stated alternatives such as `Yellow sand` continue to fail closed rather than silently substituting brickies sand;
+- all prices still come only from the immutable approved price-book version.
+
+Verification:
+
+- PR #36 full `npm test`: PASS;
+- PR #36 `npm run build`: PASS;
+- PR #36 Netlify function validation: PASS;
+- PR #36 clean database replay / pgTAP: PASS;
+- code-bearing merge SHA: `c98c4640c18a9881ccd828b7b239535f36e2a93c`;
+- main push full `npm test`: PASS;
+- main push `npm run build`: PASS;
+- main push Netlify function validation: PASS;
+- exact verified production artifact deployment: PASS;
+- production `/build-sha.txt` serves exact SHA `c98c4640c18a9881ccd828b7b239535f36e2a93c`;
+- production API smoke tests: PASS;
+- Netlify deploy: `6aa3c88d799f2808bb31254a`.
+
+Production iPhone retest of this bedding match is still required before closing the regression.
+
 ## GATE 6 — XERO
 
 Status: NOT YET STARTED IN THIS CHECKPOINT.
@@ -284,9 +314,9 @@ Existing source/live schema may contain Xero scaffolding, but Gate 6 must not be
 ## SESSION HANDOVER
 
 CURRENT GATE: Gate 6 — Xero; real-job production UAT regression validation is being completed before resuming Gate 6 work
-STATUS: Gates 1–5 PASS; explicit-zero scope regression is patched, tested, production-deployed and iPhone-retested PASS; Materials approved-item override remains to be re-proven in the same real quote
-COMPLETED: PR #34 fixed Step 3 approved-material override/Nuovo matching; PR #35 fixed explicit `0` removal/excavation semantics end-to-end; production iPhone evidence now confirms `0` correctly means not required and Step 2 proceeds to Materials
-TESTS: PR #35 full `npm test` PASS; clean database replay/pgTAP PASS; build/function validation PASS; main push full `npm test` PASS; main build/function validation PASS; exact production SHA verification PASS; production API smoke tests PASS
-PRODUCTION STATE: Netlify production serves exact application SHA `e431b0f267420e6cfe9c746afdbef61cac24cd82` at deploy `6aa3c3e58a7e0fbc909f191e`; this checkpoint documentation commit is intentionally `[skip ci]`; no schema, RLS, pricing-formula, price-book-rate or quote-immutability change was made
-BLOCKERS: Step 3 must still be retested with Nuovo Pave/bedding selections; mixed Charcoal/Limestone paver quantity split remains unresolved and must not be replaced by guessed quantities; Gate 6 Xero is still not production-proven
-NEXT EXACT ACTION: Continue this same production quote into Materials, confirm the intended approved Nuovo Pave and bedding selections, and prove `Labour & equipment` becomes enabled; then address the separate deterministic mixed Charcoal/Limestone border quantity split before resuming Gate 6 Xero.
+STATUS: Gates 1–5 PASS; explicit-zero scope regression is CLOSED; Nuovo Pave matching is production-fixed; bedding-material safe-match regression is patched, tested, merged and production-deployed, awaiting iPhone retest
+COMPLETED: PR #34 fixed Step 3 approved-material override/Nuovo matching; PR #35 fixed explicit `0` removal/excavation semantics end-to-end; PR #36 added fail-closed matching of the sole approved paving-bedding item for the generic bedding slot
+TESTS: PR #36 full `npm test` PASS; clean database replay/pgTAP PASS; build/function validation PASS; main push full `npm test` PASS; main build/function validation PASS; exact production SHA verification PASS; production API smoke tests PASS
+PRODUCTION STATE: Netlify production serves exact application SHA `c98c4640c18a9881ccd828b7b239535f36e2a93c` at deploy `6aa3c88d799f2808bb31254a`; no schema, RLS, pricing formula, price-book rate, GST, waste or quote-immutability change was made
+BLOCKERS: Production iPhone must re-prove the bedding item now auto-selects safely and that `Labour & equipment` becomes enabled; mixed Charcoal/Limestone paver quantity split remains unresolved and must not be replaced by guessed quantities; Gate 6 Xero is still not production-proven
+NEXT EXACT ACTION: Refresh the live QuickQuote app on iPhone, continue the same real quote through Materials, confirm `Brickies sand for paving bedding` is now selected automatically with the approved rate, then verify `Labour & equipment` becomes enabled; after that, address the deterministic mixed Charcoal/Limestone border quantity split before resuming Gate 6 Xero.
