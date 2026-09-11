@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Button, Card, EmptyState, ErrorBanner, Field, Input, LoadingBlock, Page, PageHeader, Select, Textarea } from "../components/ui";
 import { useBusiness } from "../features/business/BusinessProvider";
-import { audStringToCents, basisPointsToPercentInput, centsToAudInput, getPriceBookItemForEdit, percentStringToBasisPoints, upsertPriceBookItem } from "../lib/price-book";
+import { audStringToCents, basisPointsToPercentInput, centsToAudInput, getPriceBookItemForEdit, parseMatchAliases, percentStringToBasisPoints, upsertPriceBookItem } from "../lib/price-book";
 
 const ITEM_TYPES = ["material", "labour", "equipment", "subcontractor", "disposal", "fee"] as const;
 const UNITS = ["each", "m", "m2", "m3", "kg", "tonne", "hour", "day", "fixed"] as const;
@@ -23,6 +23,7 @@ export function PriceBookItemFormPage() {
   const [gstApplicable, setGstApplicable] = useState(true);
   const [supplierName, setSupplierName] = useState("");
   const [supplierSku, setSupplierSku] = useState("");
+  const [matchAliases, setMatchAliases] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [loading, setLoading] = useState(Boolean(itemId));
   const [saving, setSaving] = useState(false);
@@ -44,6 +45,7 @@ export function PriceBookItemFormPage() {
       setGstApplicable(item.gst_applicable);
       setSupplierName(item.supplier_name ?? "");
       setSupplierSku(item.supplier_sku ?? "");
+      setMatchAliases(item.match_aliases.join("\n"));
       setIsActive(item.is_active);
     }).catch((cause) => setError(cause instanceof Error ? cause.message : "Item failed to load"))
       .finally(() => setLoading(false));
@@ -71,6 +73,7 @@ export function PriceBookItemFormPage() {
         defaultWasteBasisPoints,
         supplierName: supplierName.trim() || undefined,
         supplierSku: supplierSku.trim() || undefined,
+        matchAliases: parseMatchAliases(matchAliases),
         isActive,
       });
       navigate("/price-book", { replace: true });
@@ -96,6 +99,10 @@ export function PriceBookItemFormPage() {
             <Field label="Item name"><Input value={itemName} onChange={(event) => setItemName(event.target.value)} minLength={2} maxLength={160} required /></Field>
             <Field label="Description"><Textarea value={description} onChange={(event) => setDescription(event.target.value)} /></Field>
             <Field label="Unit"><Select value={unitCode} onChange={(event) => setUnitCode(event.target.value as (typeof UNITS)[number])}>{UNITS.map((value) => <option key={value} value={value}>{value}</option>)}</Select></Field>
+          </Card>
+          <Card className="space-y-4">
+            <div><h2 className="font-semibold text-slate-950">Matching words</h2><p className="mt-1 text-xs leading-5 text-slate-500">Optional business-approved aliases used only to identify this item from job wording. One per line or comma-separated. They never set price or quantity.</p></div>
+            <Field label="Related words / aliases" hint="Example: brickies sand, bedding sand, paving sand"><Textarea value={matchAliases} onChange={(event) => setMatchAliases(event.target.value)} /></Field>
           </Card>
           <Card className="space-y-4">
             <div><h2 className="font-semibold text-slate-950">Approved pricing</h2><p className="mt-1 text-xs leading-5 text-slate-500">Amounts are entered ex GST and converted to integer cents without floating-point arithmetic.</p></div>
