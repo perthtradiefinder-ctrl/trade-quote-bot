@@ -10,6 +10,7 @@ import { inferExplicitWastePercent, inferPaverSupplyMethod, materialRequirementR
 import { extractSupplierPriceReference, findApprovedMaterialMatch, formatMaterialQuantity, formatSupplierPriceReference, inferPaverMaterialName, type ApprovedMaterialMatch } from "../features/quotes/material-matching";
 import { MissingMaterialApproval } from "../features/quotes/MissingMaterialApproval";
 import { buildCustomerScopeDraft } from "../features/quotes/customer-scope";
+import { calculatePaverBorderPlan, type PaverBorderPlan } from "../features/quotes/paver-border";
 import { calculatePaverPurchasePlan, type MaterialPurchaseRule } from "../features/quotes/paver-purchasing";
 import { listMaterialPurchaseRules } from "../features/quotes/purchase-rules-data";
 import { detectOperationalRequirements, newWorkCostLine, workCostLinesReady, type OperationalRequirement, type WorkCostLine } from "../features/quotes/work";
@@ -241,6 +242,12 @@ export function NewQuotePage() {
   const [paverItemId, setPaverItemId] = useState("");
   const [roadbaseItemId, setRoadbaseItemId] = useState("");
   const [beddingItemId, setBeddingItemId] = useState("");
+  const [borderEnabled, setBorderEnabled] = useState(false);
+  const [borderRunM, setBorderRunM] = useState("");
+  const [borderCourseWidthMm, setBorderCourseWidthMm] = useState("");
+  const [borderCourses, setBorderCourses] = useState("1");
+  const [borderSupplyMethod, setBorderSupplyMethod] = useState<MaterialSupplyMethod>("business");
+  const [borderItemId, setBorderItemId] = useState("");
   const [workLines, setWorkLines] = useState<WorkCostLine[]>([newWorkCostLine("work-1")]);
   const [requirementResolution, setRequirementResolution] = useState<Record<string, RequirementResolution>>({});
   const [workConfirmed, setWorkConfirmed] = useState(false);
@@ -313,6 +320,7 @@ export function NewQuotePage() {
         if (inferredSupply) setPaverSupplyMethod(inferredSupply);
         const inferredWaste = inferExplicitWastePercent(intakeContext);
         if (inferredWaste) setPaverWastePercent(inferredWaste);
+        if (/\bborder\b/i.test(intakeContext)) setBorderEnabled(true);
 
         // Safe material matching can choose only an already-approved price-book item.
         // Ambiguous matches remain blank for estimator review.
@@ -340,6 +348,10 @@ export function NewQuotePage() {
     setQuantitiesConfirmed(false);
     setCalculation(null);
   }, [measurements]);
+
+  useEffect(() => {
+    setCalculation(null);
+  }, [borderEnabled, borderRunM, borderCourseWidthMm, borderCourses, borderSupplyMethod, borderItemId, paverSupplyMethod, paverItemId, roadbaseSupplyMethod, roadbaseItemId, beddingSupplyMethod, beddingItemId]);
 
   useEffect(() => {
     setWorkConfirmed(false);
@@ -373,11 +385,28 @@ export function NewQuotePage() {
   const paverMaterialName = inferPaverMaterialName(operationalContext);
   const paverMatch = useMemo(() => findApprovedMaterialMatch(pavers, paverMaterialName, "paver"), [items, paverMaterialName]);
   const selectedPaver = itemById.get(paverItemId) ?? null;
+  const selectedBorderPaver = itemById.get(borderItemId) ?? null;
+  const borderCalculation = useMemo(() => {
+    if (!quantities || !borderEnabled) return { plan: null as PaverBorderPlan | null, error: null as string | null };
+    if (!borderRunM.trim() || !borderCourseWidthMm.trim() || !borderCourses.trim()) return { plan: null as PaverBorderPlan | null, error: null as string | null };
+    try {
+      return { plan: calculatePaverBorderPlan(quantities.pavingAreaM2, borderRunM, borderCourseWidthMm, borderCourses), error: null as string | null };
+    } catch (cause) {
+      return { plan: null as PaverBorderPlan | null, error: cause instanceof Error ? cause.message : "Border course is invalid" };
+    }
+  }, [quantities, borderEnabled, borderRunM, borderCourseWidthMm, borderCourses]);
+  const borderPlan = borderCalculation.plan;
+  const mainPaverAreaM2 = borderPlan?.mainFieldAreaM2 ?? quantities?.pavingAreaM2 ?? "";
   const paverPurchaseRule = useMemo(() => purchaseRules.find((rule) => rule.item_id === paverItemId && rule.price_book_version_number === selectedPaver?.current_version) ?? null, [purchaseRules, paverItemId, selectedPaver?.current_version]);
   const paverPurchasePlan = useMemo(() => {
     if (!quantities || paverSupplyMethod !== "business" || !paverPurchaseRule) return null;
-    return calculatePaverPurchasePlan(quantities.pavingAreaM2, paverPurchaseRule);
-  }, [quantities, paverSupplyMethod, paverPurchaseRule]);
+    return calculatePaverPurchasePlan(mainPaverAreaM2, paverPurchaseRule);
+  }, [quantities, paverSupplyMethod, paverPurchaseRule, mainPaverAreaM2]);
+  const borderPurchaseRule = useMemo(() => purchaseRules.find((rule) => rule.item_id === borderItemId && rule.price_book_version_number === selectedBorderPaver?.current_version) ?? null, [purchaseRules, borderItemId, selectedBorderPaver?.current_version]);
+  const borderPurchasePlan = useMemo(() => {
+    if (!borderPlan || borderSupplyMethod !== "business" || !borderPurchaseRule) return null;
+    return calculatePaverPurchasePlan(borderPlan.borderAreaM2, borderPurchaseRule);
+  }, [borderPlan, borderSupplyMethod, borderPurchaseRule]);
   const baseMatch = useMemo(() => findApprovedMaterialMatch(baseMaterials, baseMaterialName, "base"), [items, baseMaterialName]);
   const beddingMatch = useMemo(() => findApprovedMaterialMatch(bedding, beddingMaterialName, "bedding"), [items, beddingMaterialName]);
   const edgeHaunching = useMemo(() => {
@@ -393,16 +422,16 @@ export function NewQuotePage() {
 
   const customerPaverOrder = useMemo(() => {
     if (!quantities || paverSupplyMethod !== "customer") return { quantity: null as string | null, error: null as string | null };
-    if (!paverWastePercent.trim()) return { quantity: quantities.pavingAreaM2, error: null as string | null };
+    if (!paverWastePercent.trim()) return { quantity: mainPaverAreaM2, error: null as string | null };
     try {
       return {
-        quantity: calculateQuantityWithWasteBasisPoints(quantities.pavingAreaM2, percentToBasisPoints(paverWastePercent, "Customer paver waste")),
+        quantity: calculateQuantityWithWasteBasisPoints(mainPaverAreaM2, percentToBasisPoints(paverWastePercent, "Customer paver waste")),
         error: null as string | null,
       };
     } catch (cause) {
       return { quantity: null, error: cause instanceof Error ? cause.message : "Customer paver waste is invalid" };
     }
-  }, [quantities, paverSupplyMethod, paverWastePercent]);
+  }, [quantities, paverSupplyMethod, paverWastePercent, mainPaverAreaM2]);
 
   function updateMeasurement(key: keyof Measurements, value: string) {
     setMeasurements((current) => ({ ...current, [key]: value }));
@@ -449,14 +478,25 @@ export function NewQuotePage() {
   function buildLines(): PricingLineInput[] {
     if (!settings || !quantities || !quantitiesConfirmed) throw new Error("Confirmed quantities are required before pricing");
     const lines: PricingLineInput[] = [];
+    if (borderEnabled && !borderPlan) throw new Error(borderCalculation.error ?? "Enter and confirm the border run, course width and course count before pricing");
     if (shouldPriceMaterial(paverSupplyMethod)) {
       const paverItem = itemById.get(paverItemId);
       if (!paverItem) throw new Error("Select an approved paver price-book item");
       if (paverItem.unit_code === "each") {
         if (!paverPurchasePlan) throw new Error("This paver pack item needs an approved full-pack purchasing rule before pricing");
-        lines.push(makeLine(paverItemId, paverPurchasePlan.packs, "pavers", settings.default_markup_basis_points));
+        lines.push(makeLine(paverItemId, paverPurchasePlan.packs, "pavers-main", settings.default_markup_basis_points));
       } else {
-        lines.push(makeLine(paverItemId, quantities.pavingAreaM2, "pavers", settings.default_markup_basis_points));
+        lines.push(makeLine(paverItemId, mainPaverAreaM2, "pavers-main", settings.default_markup_basis_points));
+      }
+    }
+    if (borderEnabled && borderPlan && shouldPriceMaterial(borderSupplyMethod)) {
+      const borderItem = itemById.get(borderItemId);
+      if (!borderItem) throw new Error("Select an approved border paver price-book item");
+      if (borderItem.unit_code === "each") {
+        if (!borderPurchasePlan) throw new Error("This border paver pack item needs an approved full-pack purchasing rule before pricing");
+        lines.push(makeLine(borderItemId, borderPurchasePlan.packs, "pavers-border", settings.default_markup_basis_points));
+      } else {
+        lines.push(makeLine(borderItemId, borderPlan.borderAreaM2, "pavers-border", settings.default_markup_basis_points));
       }
     }
     if (isPositive(quantities.roadbaseTonnes) && shouldPriceMaterial(roadbaseSupplyMethod)) lines.push(makeLine(roadbaseItemId, quantities.roadbaseTonnes, "base-material", settings.default_markup_basis_points));
@@ -479,12 +519,17 @@ export function NewQuotePage() {
     if (!quantities) return [];
     const notes: string[] = [];
     if (supplierPriceReference) notes.push(`Supplier price reference captured from estimator: ${supplierPriceReference}. Reference only; approved price-book pricing remains authoritative.`);
-    if (paverPurchasePlan) notes.push(`Paver full-pack purchase: measured ${paverPurchasePlan.measuredAreaM2} m²; waste ${(paverPurchasePlan.wasteBasisPoints / 100).toFixed(0)}%; target ${paverPurchasePlan.targetAreaM2} m²; ${paverPurchasePlan.packs} full packs; supplied coverage ${paverPurchasePlan.suppliedAreaM2} m².`);
+    if (borderPlan) {
+      notes.push(`Paver border split: total ${borderPlan.totalAreaM2} m²; confirmed border run ${borderPlan.borderRunM} m centreline x ${borderPlan.courseWidthMm} mm x ${borderPlan.courses} course(s) = ${borderPlan.borderAreaM2} m² border; ${borderPlan.mainFieldAreaM2} m² main field.`);
+      if (!shouldPriceMaterial(borderSupplyMethod)) notes.push(`Border pavers: ${materialSupplyLabel(borderSupplyMethod)}; measured ${borderPlan.borderAreaM2} m²; no QuickQuote material supply charge.`);
+      if (borderPurchasePlan) notes.push(`Border paver full-pack purchase: measured ${borderPurchasePlan.measuredAreaM2} m²; waste ${(borderPurchasePlan.wasteBasisPoints / 100).toFixed(0)}%; target ${borderPurchasePlan.targetAreaM2} m²; ${borderPurchasePlan.packs} full packs; supplied coverage ${borderPurchasePlan.suppliedAreaM2} m².`);
+    }
+    if (paverPurchasePlan) notes.push(`Main-field paver full-pack purchase: measured ${paverPurchasePlan.measuredAreaM2} m²; waste ${(paverPurchasePlan.wasteBasisPoints / 100).toFixed(0)}%; target ${paverPurchasePlan.targetAreaM2} m²; ${paverPurchasePlan.packs} full packs; supplied coverage ${paverPurchasePlan.suppliedAreaM2} m².`);
     if (!shouldPriceMaterial(paverSupplyMethod)) {
       const wasteText = paverSupplyMethod === "customer" && paverWastePercent.trim() && customerPaverOrder.quantity
         ? `; confirmed waste ${paverWastePercent}% => ${customerPaverOrder.quantity} m² customer order guidance`
         : "";
-      notes.push(`Pavers: ${materialSupplyLabel(paverSupplyMethod)}; measured ${quantities.pavingAreaM2} m²${wasteText}; no QuickQuote material supply charge.`);
+      notes.push(`Main-field pavers: ${materialSupplyLabel(paverSupplyMethod)}; measured ${mainPaverAreaM2} m²${wasteText}; no QuickQuote material supply charge.`);
     }
     if (isPositive(quantities.roadbaseTonnes) && !shouldPriceMaterial(roadbaseSupplyMethod)) notes.push(`${baseMaterialName}: ${materialSupplyLabel(roadbaseSupplyMethod)}; ${quantities.roadbaseTonnes} t; no QuickQuote material supply charge.`);
     if (isPositive(quantities.beddingSandOrderVolumeM3) && !shouldPriceMaterial(beddingSupplyMethod)) notes.push(`${beddingMaterialName}: ${materialSupplyLabel(beddingSupplyMethod)}; ${quantities.beddingSandOrderVolumeM3} m³; no QuickQuote material supply charge.`);
@@ -547,8 +592,9 @@ export function NewQuotePage() {
         paverWasteBasisPoints: paverPurchaseRule?.waste_basis_points ?? selectedPaver?.default_waste_basis_points ?? settings.default_paver_waste_basis_points,
         operationalContext,
       });
+      const borderScope = borderPlan ? ` Includes a ${borderPlan.courses}-course border / feature course over ${borderPlan.borderRunM} m run (${borderPlan.borderAreaM2} m²) using ${selectedBorderPaver?.item_name ?? "the confirmed border paver"}.` : "";
       const genericMessage = `${serviceType} quote for ${selectedJob?.label ?? "this job"}.`;
-      setCustomerMessage((current) => !current.trim() || current.trim() === genericMessage ? scopeDraft.message : current);
+      setCustomerMessage((current) => !current.trim() || current.trim() === genericMessage ? `${scopeDraft.message}${borderScope}` : current);
       setAssumptions((current) => current.trim() ? current : scopeDraft.assumptions.join("\n"));
       setExclusions((current) => current.trim() ? current : scopeDraft.exclusions.join("\n"));
       setCalculation(result);
@@ -582,7 +628,7 @@ export function NewQuotePage() {
           ...operationalAuditNotes(),
           ...(confirmedIntakeContext ? [`Confirmed intake context: ${confirmedIntakeContext}`] : []),
         ],
-        confirmationItems: ["Site quantities confirmed by estimator", "Material supply methods confirmed by estimator", "Operational requirements and Step 4 quantities confirmed by estimator"],
+        confirmationItems: ["Site quantities confirmed by estimator", "Material supply methods confirmed by estimator", ...(borderPlan ? ["Border run, course width and border material confirmed by estimator"] : []), "Operational requirements and Step 4 quantities confirmed by estimator"],
         paymentTerms: profile.payment_terms,
         validUntil: addDaysIso(profile.default_quote_valid_days),
       });
@@ -607,6 +653,12 @@ export function NewQuotePage() {
     if (/^(pavers?|base material|bedding material)$/i.test(match.target.trim())) return Boolean(itemId);
     return Boolean(match.itemId && itemId === match.itemId);
   };
+  const borderReady = !borderEnabled || Boolean(
+    borderPlan
+    && !borderCalculation.error
+    && materialRequirementReady({ required: true, supplyMethod: borderSupplyMethod, itemId: borderItemId })
+    && (!selectedBorderPaver || selectedBorderPaver.unit_code !== "each" || Boolean(borderPurchasePlan))
+  );
   const materialsReady = Boolean(
     quantities
     && !customerPaverOrder.error
@@ -614,6 +666,7 @@ export function NewQuotePage() {
     && confirmedMaterialSelectionReady(baseMatch, roadbaseItemId, roadbaseSupplyMethod, needsRoadbase)
     && confirmedMaterialSelectionReady(beddingMatch, beddingItemId, beddingSupplyMethod, needsBedding)
     && (!selectedPaver || selectedPaver.unit_code !== "each" || Boolean(paverPurchasePlan))
+    && borderReady
     && (!needsEdging || Boolean(edgeHaunching && edgeSandItem && edgeCementItem))
   );
   const step4Ready = workCostLinesReady(workLines) && requirementsReady && workConfirmed;
@@ -668,10 +721,21 @@ export function NewQuotePage() {
       {step === 2 && quantities ? <div className="space-y-4">
         <Card className="space-y-4">
           <div><h2 className="font-semibold text-slate-950">Material supply</h2><p className="mt-1 text-sm leading-6 text-slate-500">Only business-supplied materials require an approved price-book item. Customer-supplied, included or excluded materials keep their measured quantity but add no material supply price.</p></div>
-          <MaterialSupplyRow label={`Pavers · ${formatMaterialQuantity(quantities.pavingAreaM2)} m²`} supplyMethod={paverSupplyMethod} onSupplyMethodChange={(value) => { setPaverSupplyMethod(value); if (value !== "business") setPaverItemId(""); }} itemId={paverItemId} onItemChange={setPaverItemId} items={pavers} match={paverMatch} supplierReference={supplierPriceReference} />
+          <MaterialSupplyRow label={`${borderPlan ? "Main field pavers" : "Pavers"} · ${formatMaterialQuantity(mainPaverAreaM2)} m²`} supplyMethod={paverSupplyMethod} onSupplyMethodChange={(value) => { setPaverSupplyMethod(value); if (value !== "business") setPaverItemId(""); }} itemId={paverItemId} onItemChange={setPaverItemId} items={pavers} match={paverMatch} supplierReference={supplierPriceReference} />
           {paverSupplyMethod === "business" && !paverMatch.itemId && !/^(pavers?)$/i.test(paverMaterialName) ? <MissingMaterialApproval materialName={paverMaterialName} unitCode="m2" defaultWasteBasisPoints={settings?.default_paver_waste_basis_points ?? 500} onAdded={async (itemId) => { if (!business) return; const nextItems = await listPriceBookItems(business.businessId); setItems(nextItems); setPaverItemId(itemId); }} /> : null}
-          {paverPurchasePlan ? <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs leading-5 text-emerald-900"><strong>Full-pack purchase:</strong> {paverPurchasePlan.packs} packs · {formatMaterialQuantity(paverPurchasePlan.targetAreaM2)} m² target after {(paverPurchasePlan.wasteBasisPoints / 100).toFixed(0)}% waste · {formatMaterialQuantity(paverPurchasePlan.suppliedAreaM2)} m² supplied coverage. Pricing uses the approved per-pack price-book rate.</div> : selectedPaver?.unit_code === "each" && paverSupplyMethod === "business" ? <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700">This pack-priced paver item is missing its approved full-pack purchasing rule.</div> : null}
-          {paverSupplyMethod === "customer" ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-3"><Field label="Customer paver waste %" hint="Optional. This is order guidance only and is not passed to the pricing engine."><Input inputMode="decimal" value={paverWastePercent} onChange={(event) => setPaverWastePercent(event.target.value)} placeholder="e.g. 7" /></Field>{customerPaverOrder.error ? <div className="mt-2 text-xs font-semibold text-red-700">{customerPaverOrder.error}</div> : <div className="mt-2 text-xs leading-5 text-amber-900">Customer paver quantity: <strong>{customerPaverOrder.quantity ?? quantities.pavingAreaM2} m²</strong>{paverWastePercent.trim() ? ` including ${paverWastePercent}% waste` : " before any waste allowance"}. Material supply charge remains $0.</div>}</div> : null}
+          {paverPurchasePlan ? <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs leading-5 text-emerald-900"><strong>Main-field full-pack purchase:</strong> {paverPurchasePlan.packs} packs · {formatMaterialQuantity(paverPurchasePlan.targetAreaM2)} m² target after {(paverPurchasePlan.wasteBasisPoints / 100).toFixed(0)}% waste · {formatMaterialQuantity(paverPurchasePlan.suppliedAreaM2)} m² supplied coverage. Pricing uses the approved per-pack price-book rate.</div> : selectedPaver?.unit_code === "each" && paverSupplyMethod === "business" ? <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700">This pack-priced paver item is missing its approved full-pack purchasing rule.</div> : null}
+          {paverSupplyMethod === "customer" ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-3"><Field label="Customer paver waste %" hint="Optional. This is order guidance only and is not passed to the pricing engine."><Input inputMode="decimal" value={paverWastePercent} onChange={(event) => setPaverWastePercent(event.target.value)} placeholder="e.g. 7" /></Field>{customerPaverOrder.error ? <div className="mt-2 text-xs font-semibold text-red-700">{customerPaverOrder.error}</div> : <div className="mt-2 text-xs leading-5 text-amber-900">Customer main-field paver quantity: <strong>{customerPaverOrder.quantity ?? mainPaverAreaM2} m²</strong>{paverWastePercent.trim() ? ` including ${paverWastePercent}% waste` : " before any waste allowance"}. Material supply charge remains $0.</div>}</div> : null}
+
+          <div className="space-y-3 rounded-xl border border-slate-200 p-3">
+            <label className="flex items-start gap-3 text-sm"><input className="mt-1 h-4 w-4" type="checkbox" checked={borderEnabled} onChange={(event) => { const checked = event.target.checked; setBorderEnabled(checked); if (!checked) { setBorderRunM(""); setBorderCourseWidthMm(""); setBorderCourses("1"); setBorderItemId(""); } }} /><span><strong className="block text-slate-950">Border / feature course</strong><span className="mt-1 block text-xs leading-5 text-slate-500">Use a contractor-confirmed border course centreline run. QuickQuote converts linear metres to area and subtracts that area from the main paving field so it is never double-counted.</span></span></label>
+            {borderEnabled ? <>
+              <div className="grid grid-cols-3 gap-2"><Field label="Border run m" hint="Course centreline"><Input inputMode="decimal" value={borderRunM} onChange={(event) => setBorderRunM(event.target.value)} placeholder="e.g. 22.18" /></Field><Field label="Course width mm"><Input inputMode="decimal" value={borderCourseWidthMm} onChange={(event) => setBorderCourseWidthMm(event.target.value)} placeholder="190" /></Field><Field label="Courses"><Input inputMode="numeric" value={borderCourses} onChange={(event) => setBorderCourses(event.target.value)} /></Field></div>
+              {borderCalculation.error ? <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">{borderCalculation.error}</div> : borderPlan ? <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs leading-5 text-emerald-900"><strong>Deterministic split:</strong> {formatMaterialQuantity(borderPlan.borderRunM)} m × {formatMaterialQuantity(borderPlan.courseWidthMm)} mm × {borderPlan.courses} course(s) = <strong>{formatMaterialQuantity(borderPlan.borderAreaM2)} m² border</strong>. Main field becomes <strong>{formatMaterialQuantity(borderPlan.mainFieldAreaM2)} m²</strong>. Total remains {formatMaterialQuantity(borderPlan.totalAreaM2)} m².</div> : <div className="rounded-lg bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600">Enter the confirmed border run and course width. Border run is separate from edge-haunching metres.</div>}
+              {borderPlan ? <MaterialSupplyRow label={`Border pavers · ${formatMaterialQuantity(borderPlan.borderAreaM2)} m²`} supplyMethod={borderSupplyMethod} onSupplyMethodChange={(value) => { setBorderSupplyMethod(value); if (value !== "business") setBorderItemId(""); }} itemId={borderItemId} onItemChange={setBorderItemId} items={pavers} /> : null}
+              {borderPurchasePlan ? <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs leading-5 text-emerald-900"><strong>Border full-pack purchase:</strong> {borderPurchasePlan.packs} packs · {formatMaterialQuantity(borderPurchasePlan.targetAreaM2)} m² target after {(borderPurchasePlan.wasteBasisPoints / 100).toFixed(0)}% waste · {formatMaterialQuantity(borderPurchasePlan.suppliedAreaM2)} m² supplied coverage.</div> : selectedBorderPaver?.unit_code === "each" && borderSupplyMethod === "business" ? <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">This pack-priced border item is missing its approved full-pack purchasing rule.</div> : null}
+            </> : null}
+          </div>
+
           {needsRoadbase ? <><MaterialSupplyRow label={`${baseMaterialName} · ${formatMaterialQuantity(quantities.roadbaseTonnes)} t`} supplyMethod={roadbaseSupplyMethod} onSupplyMethodChange={(value) => { setRoadbaseSupplyMethod(value); if (value !== "business") setRoadbaseItemId(""); }} itemId={roadbaseItemId} onItemChange={setRoadbaseItemId} items={baseMaterials} match={baseMatch} />{roadbaseSupplyMethod === "business" && !baseMatch.itemId && !/^base material$/i.test(baseMaterialName) ? <MissingMaterialApproval materialName={baseMaterialName} unitCode="tonne" defaultWasteBasisPoints={0} onAdded={async (itemId) => { if (!business) return; const nextItems = await listPriceBookItems(business.businessId); setItems(nextItems); setRoadbaseItemId(itemId); }} /> : null}</> : null}
           {needsBedding ? <><MaterialSupplyRow label={`${beddingMaterialName} · ${formatMaterialQuantity(quantities.beddingSandOrderVolumeM3)} m³`} supplyMethod={beddingSupplyMethod} onSupplyMethodChange={(value) => { setBeddingSupplyMethod(value); if (value !== "business") setBeddingItemId(""); }} itemId={beddingItemId} onItemChange={setBeddingItemId} items={bedding} match={beddingMatch} />{beddingSupplyMethod === "business" && !beddingMatch.itemId && !/^bedding material$/i.test(beddingMaterialName) ? <MissingMaterialApproval materialName={beddingMaterialName} unitCode="m3" defaultWasteBasisPoints={0} onAdded={async (itemId) => { if (!business) return; const nextItems = await listPriceBookItems(business.businessId); setItems(nextItems); setBeddingItemId(itemId); }} /> : null}</> : null}
           {needsEdging && edgeHaunching ? <div className="space-y-3 rounded-xl border border-slate-200 p-3"><div className="text-sm font-semibold text-slate-950">Edge haunching · {formatMaterialQuantity(edgeHaunching.edgingM)} m</div><div className="rounded-lg bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-700"><strong>Edge haunching recipe:</strong> {formatMaterialQuantity(edgeHaunching.brickiesSandShovels)} shovels × {settings?.edging_shovel_litres ?? 6} L = <strong>{formatMaterialQuantity(edgeHaunching.brickiesSandM3, 3)} m³ brickies sand</strong> + <strong>{formatMaterialQuantity(edgeHaunching.cementBags)} × {settings?.edging_cement_bag_kg ?? 20} kg grey cement bag</strong>. Calculated from the saved business recipe; no extra edging waste is added.</div>{edgeSandItem && edgeCementItem ? <div className="space-y-2 text-xs text-slate-600"><div><strong className="text-slate-900">Sand:</strong> {edgeSandItem.item_name} · ${(edgeSandItem.unit_cost_cents_ex_gst / 100).toFixed(2)} ex GST / m³</div><div><strong className="text-slate-900">Cement:</strong> {edgeCementItem.item_name} · ${(edgeCementItem.unit_cost_cents_ex_gst / 100).toFixed(2)} ex GST / bag</div></div> : <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">Approved edge-haunching sand/cement price-book items are missing.</div>}</div> : null}
