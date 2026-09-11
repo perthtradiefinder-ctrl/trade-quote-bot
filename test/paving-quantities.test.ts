@@ -58,6 +58,26 @@ test("uses the separate confirmed excavation area for the 38.42/18/25 m² regres
   assert.equal(result.excavationVolumeM3, "1.25");
 });
 
+test("accepts an explicit zero excavation area as not required", () => {
+  const result = calculatePavingQuantities(pavingInput({
+    areaM2: "13.41",
+    excavationAreaM2: "0",
+    excavationDepthMm: "0",
+    baseDepthMm: "0",
+    beddingDepthMm: "40",
+    edgingM: "4",
+    factors: {
+      roadbaseCompactionFactorBasisPoints: 10_000,
+      roadbaseLooseDensityTonnesPerM3: "1",
+      beddingCompactionFactorBasisPoints: 11_000,
+    },
+  }));
+
+  assert.equal(result.excavationAreaM2, "0");
+  assert.equal(result.excavationVolumeM3, "0");
+  assert.equal(result.beddingSandOrderVolumeM3, "0.59004");
+});
+
 test("price-book waste is applied exactly once after the quantity engine", () => {
   const quantities = calculatePavingQuantities(pavingInput());
   const priced = calculateQuote({
