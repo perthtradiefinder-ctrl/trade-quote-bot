@@ -40,7 +40,7 @@ export function MissingMaterialApproval({ materialName, unitCode, defaultWasteBa
     if (!business || !reviewed || !codeValid) return;
     setSaving(true); setError(null);
     try {
-      const itemId = await upsertPriceBookItem(business.businessId, { itemCode: normalizedCode, itemName: materialName.trim(), description: "Added from a reviewed quote material requirement. Rate approved by estimator before quote pricing.", itemType: "material", unitCode, unitCostCentsExGst: audStringToCents(cost), unitSellCentsExGst: null, gstApplicable: true, defaultWasteBasisPoints, supplierName: supplier.trim() || undefined, isActive: true });
+      const itemId = await upsertPriceBookItem(business.businessId, { itemCode: normalizedCode, itemName: materialName.trim(), description: "Added from a reviewed quote material requirement. Rate approved by estimator before quote pricing.", itemType: "material", unitCode, unitCostCentsExGst: audStringToCents(cost), unitSellCentsExGst: null, gstApplicable: true, defaultWasteBasisPoints, supplierName: supplier.trim() || undefined, matchAliases: [], isActive: true });
       await onAdded(itemId); setOpen(false);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Material could not be added"); }
     finally { setSaving(false); }
