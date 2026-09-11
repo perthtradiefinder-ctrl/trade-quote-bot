@@ -65,6 +65,10 @@ function isPositive(value: string): boolean {
   return /^(0|[1-9][0-9]*)(?:\.[0-9]{1,5})?$/.test(value.trim()) && Number(value) > 0;
 }
 
+function isNonNegative(value: string): boolean {
+  return /^(0|[1-9][0-9]*)(?:\.[0-9]{1,5})?$/.test(value.trim());
+}
+
 function factorToBasisPoints(value: string, name: string): number {
   const match = /^(1|2|3|4|5)(?:\.([0-9]{1,4}))?$/.exec(value.trim());
   if (!match) throw new Error(`${name} must be a multiplier from 1.0000 to 5.0000`);
@@ -409,7 +413,8 @@ export function NewQuotePage() {
     try {
       const hasBase = isPositive(measurements.baseDepthMm);
       const hasBedding = isPositive(measurements.beddingDepthMm);
-      if (measurements.existingPaversRemovalAreaM2.trim() && !isPositive(measurements.existingPaversRemovalAreaM2)) throw new Error("Existing paver removal area must be a positive square-metre value");
+      if (measurements.existingPaversRemovalAreaM2.trim() && !isNonNegative(measurements.existingPaversRemovalAreaM2)) throw new Error("Existing paver removal area must be zero or a positive square-metre value");
+      if (measurements.excavationAreaM2.trim() && !isNonNegative(measurements.excavationAreaM2)) throw new Error("Excavation area must be zero or a positive square-metre value");
       if (hasBase && !measurements.roadbaseOrderFactor.trim()) throw new Error("Set the business base material order factor in Settings");
       if (hasBase && !measurements.roadbaseDensity.trim()) throw new Error("Set the business base material loose density in Settings");
       if (hasBedding && !measurements.beddingOrderFactor.trim()) throw new Error("Set the business bedding material order factor in Settings");
@@ -640,7 +645,7 @@ export function NewQuotePage() {
         <Card className="space-y-4">
           <div><h2 className="font-semibold text-slate-950">Measured site quantities</h2><p className="mt-1 text-sm leading-6 text-slate-500">Confirm the job measurements. QuickQuote uses your saved business calculation defaults unless this job needs an override.</p></div>
           <div className="grid grid-cols-2 gap-3"><Field label="Paving area m²"><Input inputMode="decimal" value={measurements.areaM2} onChange={(event) => updateMeasurement("areaM2", event.target.value)} /></Field><Field label="Edging m"><Input inputMode="decimal" value={measurements.edgingM} onChange={(event) => updateMeasurement("edgingM", event.target.value)} /></Field></div>
-          <div className="grid grid-cols-2 gap-3"><Field label="Existing paver removal m²" hint="Blank means the full paving area."><Input inputMode="decimal" value={measurements.existingPaversRemovalAreaM2} onChange={(event) => updateMeasurement("existingPaversRemovalAreaM2", event.target.value)} /></Field><Field label="Excavation area m²" hint="Blank means the full paving area."><Input inputMode="decimal" value={measurements.excavationAreaM2} onChange={(event) => updateMeasurement("excavationAreaM2", event.target.value)} /></Field></div>
+          <div className="grid grid-cols-2 gap-3"><Field label="Existing paver removal m²" hint="Enter 0 for none. Leave blank only when removal covers the full paving area."><Input inputMode="decimal" value={measurements.existingPaversRemovalAreaM2} onChange={(event) => updateMeasurement("existingPaversRemovalAreaM2", event.target.value)} /></Field><Field label="Excavation area m²" hint="Enter 0 for none. Leave blank only when excavation covers the full paving area."><Input inputMode="decimal" value={measurements.excavationAreaM2} onChange={(event) => updateMeasurement("excavationAreaM2", event.target.value)} /></Field></div>
           <div className="grid grid-cols-3 gap-2"><Field label="Excav. mm"><Input inputMode="decimal" value={measurements.excavationDepthMm} onChange={(event) => updateMeasurement("excavationDepthMm", event.target.value)} /></Field><Field label="Base mm"><Input inputMode="decimal" value={measurements.baseDepthMm} onChange={(event) => updateMeasurement("baseDepthMm", event.target.value)} /></Field><Field label="Bedding mm"><Input inputMode="decimal" value={measurements.beddingDepthMm} onChange={(event) => updateMeasurement("beddingDepthMm", event.target.value)} /></Field></div>
           {(isPositive(measurements.baseDepthMm) || isPositive(measurements.beddingDepthMm)) ? <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
             <div className="flex items-start justify-between gap-3"><div><div className="text-sm font-semibold text-slate-950">Calculation defaults</div><div className="mt-1 text-xs leading-5 text-slate-500">Saved once for the business. These are not re-entered on every quote.</div></div><Link to="/settings" className="text-xs font-semibold text-slate-600 underline">Settings</Link></div>

@@ -67,3 +67,26 @@ test("review scope preserves the separate 38.42/18/25 m² areas", () => {
     "Excavation is limited to the confirmed 25 m² scope area.",
   ]);
 });
+
+test("explicit zero removal and excavation areas mean not required instead of full area", () => {
+  const draft = buildCustomerScopeDraft({
+    serviceType: "Remove and replace paving",
+    areaM2: "13.41",
+    existingPaversRemovalAreaM2: "0",
+    excavationAreaM2: "0",
+    excavationDepthMm: "100",
+    baseDepthMm: "0",
+    beddingDepthMm: "40",
+    edgingM: "4",
+    baseMaterialName: "Base material",
+    beddingMaterialName: "Brickies sand",
+    paverMaterialName: "Atlas Nuovo Pave 190x190x60mm",
+    paverWasteBasisPoints: 500,
+    operationalContext: "No existing paver removal. No excavation. Access good for brick barrow.",
+  });
+
+  assert.doesNotMatch(draft.message, /Remove existing paving/i);
+  assert.doesNotMatch(draft.message, /Excavate and prepare/i);
+  assert.match(draft.message, /40 mm of brickies sand bedding/i);
+  assert.match(draft.message, /13\.41 m²/);
+});
