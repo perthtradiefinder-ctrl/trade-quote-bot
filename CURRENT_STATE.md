@@ -246,6 +246,20 @@ Verification:
 
 No schema, RLS, price-book rate, markup, GST, waste, or quote-immutability contract was changed.
 
+### Production iPhone retest — PASS
+
+On 11 September 2026 the product owner retested the real 13.41 m² quote on the live iPhone production interface and supplied screenshots proving:
+
+- `Existing paver removal m² = 0` is accepted with no validation error;
+- `Excavation area m² = 0` is accepted and remains explicit zero;
+- calculated excavation is `0 m³ · 0 m² at 0 mm`;
+- base material is `0 t`;
+- bedding material is `0.59 m³` from the saved 1.1x bedding order factor;
+- edging remains `4 m`;
+- the estimator can confirm the site quantities and the `Materials` button becomes enabled.
+
+The explicit-zero production regression is therefore CLOSED.
+
 ## GATE 6 — XERO
 
 Status: NOT YET STARTED IN THIS CHECKPOINT.
@@ -270,9 +284,9 @@ Existing source/live schema may contain Xero scaffolding, but Gate 6 must not be
 ## SESSION HANDOVER
 
 CURRENT GATE: Gate 6 — Xero; real-job production UAT regression validation is being completed before resuming Gate 6 work
-STATUS: Gates 1–5 PASS; Materials approved-item override and explicit-zero scope regressions are patched, tested, merged and production-deployed; iPhone retest still required
-COMPLETED: PR #34 fixed Step 3 approved-material override/Nuovo matching; PR #35 fixed explicit `0` removal/excavation semantics end-to-end; both code paths are in verified production
+STATUS: Gates 1–5 PASS; explicit-zero scope regression is patched, tested, production-deployed and iPhone-retested PASS; Materials approved-item override remains to be re-proven in the same real quote
+COMPLETED: PR #34 fixed Step 3 approved-material override/Nuovo matching; PR #35 fixed explicit `0` removal/excavation semantics end-to-end; production iPhone evidence now confirms `0` correctly means not required and Step 2 proceeds to Materials
 TESTS: PR #35 full `npm test` PASS; clean database replay/pgTAP PASS; build/function validation PASS; main push full `npm test` PASS; main build/function validation PASS; exact production SHA verification PASS; production API smoke tests PASS
 PRODUCTION STATE: Netlify production serves exact application SHA `e431b0f267420e6cfe9c746afdbef61cac24cd82` at deploy `6aa3c3e58a7e0fbc909f191e`; this checkpoint documentation commit is intentionally `[skip ci]`; no schema, RLS, pricing-formula, price-book-rate or quote-immutability change was made
-BLOCKERS: iPhone UAT must confirm `0` now means not required and Step 2 proceeds; Step 3 must still be retested with Nuovo Pave/bedding selections; mixed Charcoal/Limestone paver quantity split remains unresolved and must not be replaced by guessed quantities; Gate 6 Xero is still not production-proven
-NEXT EXACT ACTION: Refresh the live QuickQuote app on iPhone, enter `0` for both Existing paver removal m² and Excavation area m², calculate physical quantities, confirm the result shows no removal/no excavation and proceeds to Materials, then continue the same quote to re-prove Nuovo/bedding Materials readiness.
+BLOCKERS: Step 3 must still be retested with Nuovo Pave/bedding selections; mixed Charcoal/Limestone paver quantity split remains unresolved and must not be replaced by guessed quantities; Gate 6 Xero is still not production-proven
+NEXT EXACT ACTION: Continue this same production quote into Materials, confirm the intended approved Nuovo Pave and bedding selections, and prove `Labour & equipment` becomes enabled; then address the separate deterministic mixed Charcoal/Limestone border quantity split before resuming Gate 6 Xero.
