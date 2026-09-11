@@ -53,17 +53,8 @@ function scoreCandidate(target: string, item: PriceBookItem): { score: number; e
   return { score: Math.round((coverage * 80) + (precision * 20)), exact: false };
 }
 
-function uniqueApprovedPavingBeddingItem(items: PriceBookItem[]): PriceBookItem | null {
-  const candidates = items.filter((item) => /\bpaving\s+bedding\b/i.test(item.item_name));
-  return candidates.length === 1 ? candidates[0] : null;
-}
-
 export function findApprovedMaterialMatch(items: PriceBookItem[], target: string, kind: MaterialKind): ApprovedMaterialMatch {
   const cleanTarget = target.trim();
-  if (kind === "bedding" && /^bedding material$/i.test(cleanTarget)) {
-    const approvedDefault = uniqueApprovedPavingBeddingItem(items);
-    if (approvedDefault) return { itemId: approvedDefault.id, confidence: "strong", target: materialSlotTarget(kind), requestedTarget: cleanTarget, matchedName: approvedDefault.item_name, closestName: approvedDefault.item_name, reason: "The business has one unambiguous approved paving-bedding item. It may be changed by the estimator before pricing." };
-  }
   if (!cleanTarget || /^(pavers?|base material|bedding material|edging)$/i.test(cleanTarget)) return { itemId: null, confidence: "none", target: cleanTarget, requestedTarget: cleanTarget, matchedName: null, closestName: null, reason: "No specific material name was supplied." };
   const ranked = items.map((item) => ({ item, ...scoreCandidate(cleanTarget, item) })).sort((left, right) => right.score - left.score || left.item.item_name.localeCompare(right.item.item_name));
   const best = ranked[0];
@@ -103,8 +94,6 @@ function extractNamedPaverFromLine(line: string): string | null {
 
 export function inferPaverMaterialName(context: string): string {
   const lines = context.split(/\n+/).map((line) => line.trim()).filter(Boolean);
-  // Prefer a named replacement product anywhere in confirmed text. This prevents
-  // demolition phrases such as "existing pavers pictured" becoming the material to buy.
   for (const line of lines) {
     const named = extractNamedPaverFromLine(line);
     if (named && /\b(?:flagstone|pave|stone|brick)\b/i.test(named)) return named;
