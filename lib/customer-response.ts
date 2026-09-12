@@ -77,6 +77,7 @@ export type PublicCustomerQuoteBundle = {
     primaryColor?: string | null;
     accentColor?: string | null;
     tagline?: string | null;
+    hasLogo?: boolean;
   } | null;
   visual?: {
     makeoverId?: string;
@@ -125,6 +126,7 @@ const forbiddenPublicKeys = new Set([
   "engineVersion",
   "bucketId",
   "objectPath",
+  "logoStoragePath",
   "sha256Checksum",
   "byteSize",
 ]);
