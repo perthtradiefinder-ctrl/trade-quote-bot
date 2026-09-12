@@ -1,7 +1,15 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Button, Card, ErrorBanner, Field, Input, LoadingBlock, Page, PageHeader } from "../components/ui";
 import { useBusiness } from "../features/business/BusinessProvider";
-import { loadBusinessPricingContext } from "../lib/data";
+import {
+  beginXeroConnection,
+  loadXeroStatus,
+  loadXeroSyncCandidates,
+  syncAcceptedQuoteToXero,
+  type XeroStatus,
+  type XeroSyncCandidate,
+} from "../features/xero/xero";
+import { formatCents, loadBusinessPricingContext } from "../lib/data";
 import { savePricingSettings } from "../lib/settings";
 import type { BusinessProfile } from "../lib/types";
 
@@ -38,6 +46,7 @@ function parseDensity(value: string): number {
 export function SettingsPage() {
   const { business } = useBusiness();
   const canManage = business?.role === "owner" || business?.role === "admin";
+  const canConnectXero = business?.role === "owner";
   const [profile, setProfile] = useState<BusinessProfile | null>(null);
   const [markup, setMarkup] = useState("30");
   const [deposit, setDeposit] = useState("0");
@@ -48,6 +57,11 @@ export function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [xeroStatus, setXeroStatus] = useState<XeroStatus | null>(null);
+  const [xeroCandidates, setXeroCandidates] = useState<XeroSyncCandidate[]>([]);
+  const [xeroLoading, setXeroLoading] = useState(false);
+  const [xeroBusy, setXeroBusy] = useState<string | null>(null);
+  const [xeroError, setXeroError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!business) return;
@@ -63,6 +77,28 @@ export function SettingsPage() {
     }).catch((cause) => setError(cause instanceof Error ? cause.message : "Settings failed to load"))
       .finally(() => setLoading(false));
   }, [business?.businessId]);
+
+  const refreshXero = async () => {
+    if (!business || !canManage) return;
+    setXeroLoading(true);
+    setXeroError(null);
+    try {
+      const [status, candidates] = await Promise.all([
+        loadXeroStatus(business.businessId),
+        loadXeroSyncCandidates(business.businessId),
+      ]);
+      setXeroStatus(status);
+      setXeroCandidates(candidates);
+    } catch (cause) {
+      setXeroError(cause instanceof Error ? cause.message : "Xero status failed to load");
+    } finally {
+      setXeroLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void refreshXero();
+  }, [business?.businessId, canManage]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -93,6 +129,35 @@ export function SettingsPage() {
       setSaving(false);
     }
   }
+
+  const connectXero = async () => {
+    if (!business || !canConnectXero) return;
+    setXeroBusy("connect");
+    setXeroError(null);
+    try {
+      await beginXeroConnection(business.businessId);
+    } catch (cause) {
+      setXeroError(cause instanceof Error ? cause.message : "Xero connection could not start");
+      setXeroBusy(null);
+    }
+  };
+
+  const syncXero = async (candidate: XeroSyncCandidate) => {
+    if (!business || !canManage) return;
+    setXeroBusy(candidate.quoteVersionId);
+    setXeroError(null);
+    try {
+      await syncAcceptedQuoteToXero(business.businessId, candidate.quoteVersionId);
+      await refreshXero();
+    } catch (cause) {
+      setXeroError(cause instanceof Error ? cause.message : "Xero sync failed");
+      await refreshXero();
+    } finally {
+      setXeroBusy(null);
+    }
+  };
+
+  const xeroCallback = new URLSearchParams(window.location.search).get("xero");
 
   return (
     <Page>
@@ -133,6 +198,56 @@ export function SettingsPage() {
             {canManage ? <Button type="submit" className="w-full" disabled={saving}>{saving ? "Saving…" : "Save settings"}</Button> : <p className="rounded-xl bg-slate-100 p-3 text-sm text-slate-600">Owner or admin access is required to change settings.</p>}
             {saved ? <p className="text-center text-sm font-medium text-emerald-700">Settings saved.</p> : null}
           </form>
+
+          {canManage ? (
+            <Card className="space-y-4">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-950">Xero</h2>
+                <p className="mt-1 text-xs leading-5 text-slate-500">Only accepted immutable quote versions can be sent to Xero. QuickQuote remains the source of truth for quote values.</p>
+              </div>
+              {xeroCallback === "connected" ? <p className="rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-800">Xero organisation connected.</p> : null}
+              {xeroCallback && xeroCallback !== "connected" ? <p className="rounded-xl bg-amber-50 p-3 text-sm font-medium text-amber-800">Xero connection was not completed. You can safely try again.</p> : null}
+              {xeroError ? <ErrorBanner message={xeroError} /> : null}
+              {xeroLoading ? <LoadingBlock label="Checking Xero…" /> : (
+                <>
+                  <div className="rounded-xl bg-slate-50 p-3 text-sm">
+                    <div className="font-semibold text-slate-900">{xeroStatus?.status === "connected" ? "Connected" : xeroStatus?.status === "reconnect_required" ? "Reconnect required" : "Not connected"}</div>
+                    {xeroStatus?.tenantName ? <div className="mt-1 text-slate-600">{xeroStatus.tenantName}</div> : null}
+                    {xeroStatus?.settings ? <div className="mt-1 text-xs text-slate-500">Revenue account {xeroStatus.settings.revenueAccountCode} · invoice due {xeroStatus.settings.invoiceDueDays} days</div> : null}
+                  </div>
+                  {canConnectXero ? <Button type="button" className="w-full" disabled={xeroBusy !== null} onClick={connectXero}>{xeroBusy === "connect" ? "Opening Xero…" : xeroStatus?.status === "connected" ? "Reconnect Xero" : "Connect Xero"}</Button> : <p className="text-xs leading-5 text-slate-500">Only the business owner can connect or reconnect Xero.</p>}
+
+                  {xeroStatus?.status === "connected" ? (
+                    <div>
+                      <h3 className="text-sm font-semibold text-slate-900">Accepted quotes</h3>
+                      {xeroCandidates.length === 0 ? <p className="mt-2 text-sm text-slate-500">No accepted quotes are waiting for Xero.</p> : (
+                        <div className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200">
+                          {xeroCandidates.map((candidate) => {
+                            const succeeded = candidate.syncStatus === "succeeded";
+                            const busy = xeroBusy === candidate.quoteVersionId;
+                            return (
+                              <div key={candidate.quoteVersionId} className="p-3 text-sm">
+                                <div className="flex items-start gap-3">
+                                  <div className="min-w-0 flex-1">
+                                    <div className="font-semibold">Q-{String(candidate.quoteNumber).padStart(4, "0")} · Version {candidate.versionNumber}</div>
+                                    <div className="mt-1 text-xs text-slate-500">{candidate.customerName} · {candidate.jobLabel}</div>
+                                    <div className="mt-1 font-medium">{formatCents(candidate.totalCentsIncGst)}</div>
+                                    {succeeded ? <div className="mt-1 text-xs font-medium text-emerald-700">Synced as {candidate.xeroInvoiceNumber ?? "Xero draft invoice"}</div> : null}
+                                    {candidate.syncStatus === "failed" ? <div className="mt-1 text-xs font-medium text-amber-700">Retry safe · {candidate.errorCode ?? "previous attempt failed"}</div> : null}
+                                  </div>
+                                  {!succeeded ? <Button type="button" variant="secondary" disabled={xeroBusy !== null || candidate.syncStatus === "running"} onClick={() => syncXero(candidate)}>{busy ? "Syncing…" : candidate.syncStatus === "failed" ? "Retry" : "Sync"}</Button> : null}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  ) : null}
+                </>
+              )}
+            </Card>
+          ) : null}
         </div>
       )}
     </Page>
