@@ -62,5 +62,5 @@ test("real Nuovo job does not duplicate bedding and preserves confirmed main/bor
   assert.doesNotMatch(draft.message, /bedding bedding/i);
   assert.match(draft.message, /Charcoal main field/i);
   assert.match(draft.message, /Limestone border/i);
-  assert.match(draft.message, /1-course/i);
+  assert.match(draft.message, /1 course inset/i);
 });
