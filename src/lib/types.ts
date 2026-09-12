@@ -54,12 +54,49 @@ export type BusinessProfile = {
   contact_name: string | null;
   contact_email: string | null;
   contact_phone: string | null;
+  address_line_1?: string | null;
+  address_line_2?: string | null;
+  suburb?: string | null;
+  state?: string | null;
+  postcode?: string | null;
+  website?: string | null;
   gst_registered: boolean;
   gst_rate_basis_points: number;
   currency_code: string;
   default_quote_valid_days: number;
   quote_number_prefix: string;
   payment_terms: string | null;
+  logo_storage_path?: string | null;
+  brand_primary_color?: string;
+  brand_accent_color?: string;
+  brand_tagline?: string | null;
+};
+
+export type JobMakeover = {
+  id: string;
+  business_id: string;
+  job_id: string;
+  source_job_file_id: string;
+  concept_job_file_id: string;
+  visual_spec: Record<string, unknown>;
+  approved_at: string;
+};
+
+export type QuotePresentation = {
+  includeHeroImage: boolean;
+  includeBeforePhoto: boolean;
+  includeProjectDetails: boolean;
+  includeSelectedProducts: boolean;
+  includeScope: boolean;
+  includeInclusions: boolean;
+  includeExclusions: boolean;
+  includeQuoteSummary: boolean;
+  includeTerms: boolean;
+  includeCustomNotes: boolean;
+  showSubtotalExGst: boolean;
+  showGst: boolean;
+  showDepositAndBalance: boolean;
+  customNotes?: string;
 };
 
 export type PricingSettings = {

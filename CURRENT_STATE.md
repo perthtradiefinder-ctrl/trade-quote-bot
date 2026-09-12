@@ -1,6 +1,6 @@
 # CURRENT_STATE
 
-Last verified: 2026-09-11 Australia/Perth
+Last verified: 2026-09-13 Australia/Perth
 
 ## CURRENT GATE
 
@@ -46,6 +46,12 @@ Gate 6 may now begin. Do not start Gate 7 until Xero OAuth, contact sync, accept
 - Live alias migration: `20260911175500_price_book_match_aliases` / Supabase migration `price_book_match_aliases`.
 - Current verified Netlify production build SHA: `23c310800e179985cfbc8f922aa2926d08ef9493`.
 - Main workflow run #349 verified exact-SHA production deployment and production API smoke tests.
+- MakQuote finishing branch: `feature/makquote-v1-finish-20260912`.
+- MakQuote finishing PR #40: OPEN, not merged.
+- Exact verified MakQuote branch head before this checkpoint update: `1b0e162756caa81657fd5fb79d11130571cb8661`.
+- Exact-head QuickQuote CI/CD run `34724807595` / run #362: PASS.
+- Exact-head Gate 1 Database Replay run `34724807621` / run #89: PASS.
+- No MakQuote branch migration has been applied to live Supabase and no MakQuote branch commit has been deployed to production.
 
 ## GATE 2 — PASS
 
@@ -309,6 +315,53 @@ Verification:
 
 Production iPhone retest of the alias-based match is still required before closing this regression.
 
+## MAKQUOTE V1 FINISHING BRANCH VERIFICATION — 13 SEPTEMBER 2026
+
+The requested Quote Builder, branding, makeover-persistence and customer-output integration finishing batch is implemented on `feature/makquote-v1-finish-20260912` under PR #40. This checkpoint records branch verification only. Nothing from this branch has been merged to `main`, applied to live Supabase or deployed to Netlify production.
+
+Exact branch head verified before this CURRENT_STATE update:
+
+`1b0e162756caa81657fd5fb79d11130571cb8661`
+
+Implemented in the branch:
+
+- protected Quote Builder presentation controls without a second pricing engine;
+- presentation input sanitisation that ignores financial-like fields and preserves immutable deterministic totals;
+- contractor branding settings with snapshotted branding on immutable quote versions;
+- explicit Makeover approval/persistence tied to the exact business/job;
+- immutable `quote_version_presentations` and `quote_version_visuals` snapshots;
+- customer web quote rendering from the immutable branding/presentation snapshot;
+- secure token-authorised access to snapshotted contractor logo, before-photo and concept-image assets without exposing private storage paths or service credentials;
+- customer-safe visual specification limited to product/size/colour/pattern/border appearance and carrying no financial values;
+- deterministic PDF/JPEG customer output continues to use immutable saved totals and presentation/branding controls;
+- associated Node and pgTAP security/regression coverage.
+
+Exact-head verification results:
+
+- QuickQuote CI/CD run `34724807595` / run #362: PASS;
+- `npm ci --no-audit --no-fund`: PASS;
+- full `npm test`: PASS;
+- `npm run build`: PASS;
+- Netlify function validation: PASS;
+- production deployment job: correctly SKIPPED for the pull-request branch;
+- Gate 1 Database Replay run `34724807621` / run #89: PASS;
+- clean local Supabase start: PASS;
+- rebuild from all source-controlled migrations: PASS;
+- pgTAP database tests: PASS;
+- local Supabase shutdown: PASS.
+
+No exact-head failure remains to inspect. The branch is green for the requested verification scope.
+
+Important output limitation retained for final UAT: the customer web quote can securely render the snapshotted contractor logo and approved Makeover images. The deterministic PDF renderer uses the immutable branding/presentation snapshot but does not yet embed those private image pixels; this must not be represented as completed image embedding unless separately implemented and tested.
+
+Controlled release state:
+
+- PR #40 remains OPEN;
+- no controlled merge has been performed;
+- no MakQuote migration has been applied to live Supabase;
+- production remains on the previously verified production baseline;
+- final iPhone UAT must occur only after the single controlled merge → production migration/deployment → exact-SHA verification sequence.
+
 ## GATE 6 — XERO
 
 Status: NOT YET STARTED IN THIS CHECKPOINT.
@@ -332,10 +385,10 @@ Existing source/live schema may contain Xero scaffolding, but Gate 6 must not be
 
 ## SESSION HANDOVER
 
-CURRENT GATE: Gate 6 — Xero; real-job production UAT regression validation is being completed before resuming Gate 6 work
-STATUS: Gates 1–5 PASS; explicit-zero scope regression is CLOSED; business-controlled material alias matching is merged, migrated and exact-SHA production-deployed, awaiting iPhone retest
-COMPLETED: PR #34 fixed Step 3 approved-material override/Nuovo matching; PR #35 fixed explicit `0` removal/excavation semantics end-to-end; PR #37 replaced the temporary bedding fallback with deterministic owner/admin-controlled Price Book aliases and seeded Brickies sand, Crackerdust and Nuovo aliases
-TESTS: PR #37 full `npm test` PASS; clean database replay/pgTAP PASS; build/function validation PASS; main workflow #349 full test/build/function validation PASS; exact production SHA verification PASS; production API smoke tests PASS; live alias data and RPC permissions verified
-PRODUCTION STATE: Netlify production serves exact application SHA `23c310800e179985cfbc8f922aa2926d08ef9493`; live Supabase contains `match_aliases` plus the audited `upsert_price_book_item_v2` RPC; no pricing formula, quantity formula, approved rate, GST, waste or quote-immutability rule changed
-BLOCKERS: Production iPhone must prove `Brickies sand` now resolves through the Price Book alias and that `Labour & equipment` becomes enabled; mixed Charcoal/Limestone paver quantity split remains unresolved and must not be replaced by guessed quantities; Gate 6 Xero is still not production-proven
-NEXT EXACT ACTION: Refresh the live QuickQuote app on iPhone and start/re-extract the real quote so the new alias resolver sees the original wording; confirm `Brickies sand for paving bedding` auto-selects with the approved rate and `Labour & equipment` becomes enabled. Then address the deterministic mixed Charcoal/Limestone border quantity split before resuming Gate 6 Xero.
+CURRENT GATE: Gate 6 — Xero; MakQuote V1 finishing branch verification is complete before the controlled production release sequence
+STATUS: Gates 1–5 PASS; MakQuote PR #40 exact-head branch verification PASS; branch remains unmerged and production unchanged
+COMPLETED: Quote Builder, contractor branding snapshotting, approved Makeover persistence, immutable presentation/visual snapshots, secure customer visual/logo asset delivery and customer-output integration are implemented on `feature/makquote-v1-finish-20260912`; exact head `1b0e162756caa81657fd5fb79d11130571cb8661` passed all requested branch verification
+TESTS: QuickQuote CI/CD run `34724807595` PASS including `npm ci`, full `npm test`, `npm run build` and Netlify function validation; Gate 1 Database Replay run `34724807621` PASS including clean migration replay and pgTAP; branch production deploy correctly skipped
+PRODUCTION STATE: unchanged from the previously verified production baseline; PR #40 is OPEN; no MakQuote migration has been applied to live Supabase and no MakQuote branch commit has been deployed to production
+BLOCKERS: none in the requested exact-head branch verification; final production release still requires the single controlled merge, live migration/deployment, exact-SHA verification and final iPhone UAT; existing mixed Charcoal/Limestone quantity-split and alias-production-UAT items remain separate recorded product/UAT concerns
+NEXT EXACT ACTION: prepare the single controlled PR #40 merge to `main`, then apply the required production migration/deployment, verify production serves the exact merged Git SHA and only then run final iPhone UAT. Do not perform the merge or production changes until explicitly proceeding with that release step.

@@ -1,12 +1,15 @@
+import { readQuoteBuilderDraft } from "../features/quotes/presentation";
 import { supabase } from "./supabase";
 import type {
   BusinessProfile,
   Customer,
   Job,
+  JobMakeover,
   PriceBookItem,
   PricingCalculation,
   PricingInput,
   PricingSettings,
+  QuotePresentation,
   QuoteSummary,
 } from "./types";
 
@@ -93,7 +96,6 @@ export async function uploadJobPhoto(args: {
 }): Promise<{ fileId: string; jobId: string; fileKind: string; objectPath: string }> {
   if (!/^image\/(jpeg|png|webp)$/i.test(args.blob.type)) throw new Error("Use a JPEG, PNG or WebP photo");
   if (args.blob.size < 1 || args.blob.size > 10 * 1024 * 1024) throw new Error("Photo must be under 10 MB");
-
   const extension = args.blob.type === "image/png" ? "png" : args.blob.type === "image/webp" ? "webp" : "jpg";
   const objectPath = `${args.businessId}/${args.jobId}/${crypto.randomUUID()}.${extension}`;
   const { error: uploadError } = await supabase.storage.from("quickquote-job-files").upload(objectPath, args.blob, {
@@ -102,7 +104,6 @@ export async function uploadJobPhoto(args: {
     upsert: false,
   });
   fail(uploadError);
-
   const { data, error } = await supabase.rpc("api_register_job_file", {
     p_business_id: args.businessId,
     p_job_id: args.jobId,
@@ -115,22 +116,77 @@ export async function uploadJobPhoto(args: {
   return { ...(data as { fileId: string; jobId: string; fileKind: string }), objectPath };
 }
 
-export async function extractJobIntake(args: {
+export async function approveJobMakeover(args: {
   businessId: string;
-  text: string;
-  images: string[];
-}): Promise<JobIntakeSuggestion> {
+  jobId: string;
+  sourceBlob: Blob;
+  conceptBlob: Blob;
+  visualSpec: Record<string, unknown>;
+}): Promise<{ makeoverId: string; approvedAt: string }> {
+  const [source, concept] = await Promise.all([
+    uploadJobPhoto({ businessId: args.businessId, jobId: args.jobId, blob: args.sourceBlob, originalFilename: "makeover-before.jpg" }),
+    uploadJobPhoto({ businessId: args.businessId, jobId: args.jobId, blob: args.conceptBlob, originalFilename: "makeover-approved.png" }),
+  ]);
+  const { data, error } = await supabase.rpc("api_approve_job_makeover", {
+    p_business_id: args.businessId,
+    p_job_id: args.jobId,
+    p_source_job_file_id: source.fileId,
+    p_concept_job_file_id: concept.fileId,
+    p_visual_spec: args.visualSpec,
+  });
+  fail(error);
+  return data as { makeoverId: string; approvedAt: string };
+}
+
+export async function listApprovedJobMakeovers(businessId: string, jobId: string): Promise<JobMakeover[]> {
+  const { data, error } = await supabase.from("job_makeovers")
+    .select("id, business_id, job_id, source_job_file_id, concept_job_file_id, visual_spec, approved_at")
+    .eq("business_id", businessId)
+    .eq("job_id", jobId)
+    .order("approved_at", { ascending: false });
+  fail(error);
+  return (data ?? []) as JobMakeover[];
+}
+
+export async function uploadBrandLogo(args: { businessId: string; blob: Blob }): Promise<string> {
+  if (!/^image\/(png|jpeg|webp|svg\+xml)$/i.test(args.blob.type)) throw new Error("Use a PNG, JPG, WebP or SVG logo");
+  if (args.blob.size < 1 || args.blob.size > 5 * 1024 * 1024) throw new Error("Logo must be under 5 MB");
+  const extension = args.blob.type === "image/svg+xml" ? "svg" : args.blob.type === "image/png" ? "png" : args.blob.type === "image/webp" ? "webp" : "jpg";
+  const objectPath = `${args.businessId}/logo-${crypto.randomUUID()}.${extension}`;
+  const { error } = await supabase.storage.from("makquote-brand-assets").upload(objectPath, args.blob, {
+    cacheControl: "3600",
+    contentType: args.blob.type,
+    upsert: false,
+  });
+  fail(error);
+  return objectPath;
+}
+
+export async function saveBusinessBranding(args: {
+  businessId: string;
+  primaryColor: string;
+  accentColor: string;
+  tagline?: string;
+  logoStoragePath?: string | null;
+}): Promise<void> {
+  const { error } = await supabase.rpc("api_update_business_branding", {
+    p_business_id: args.businessId,
+    p_primary_color: args.primaryColor,
+    p_accent_color: args.accentColor,
+    p_tagline: args.tagline ?? null,
+    p_logo_storage_path: args.logoStoragePath ?? null,
+  });
+  fail(error);
+}
+
+export async function extractJobIntake(args: { businessId: string; text: string; images: string[] }): Promise<JobIntakeSuggestion> {
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   fail(sessionError);
   const accessToken = sessionData.session?.access_token;
   if (!accessToken) throw new Error("Sign in again to use AI job intake");
-
   const response = await fetch("/api/extract-job", {
     method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${accessToken}`,
-    },
+    headers: { "content-type": "application/json", authorization: `Bearer ${accessToken}` },
     body: JSON.stringify({ businessId: args.businessId, text: args.text, images: args.images.slice(0, 3) }),
   });
   const body = await response.json().catch(() => ({})) as { result?: JobIntakeSuggestion; error?: string };
@@ -172,13 +228,10 @@ export async function listPriceBookItems(businessId: string): Promise<PriceBookI
   })) as PriceBookItem[];
 }
 
-export async function loadBusinessPricingContext(businessId: string): Promise<{
-  profile: BusinessProfile;
-  settings: PricingSettings;
-}> {
+export async function loadBusinessPricingContext(businessId: string): Promise<{ profile: BusinessProfile; settings: PricingSettings }> {
   const [profileResult, settingsResult] = await Promise.all([
     supabase.from("business_profiles")
-      .select("business_id, legal_name, abn, contact_name, contact_email, contact_phone, gst_registered, gst_rate_basis_points, currency_code, default_quote_valid_days, quote_number_prefix, payment_terms")
+      .select("business_id, legal_name, abn, contact_name, contact_email, contact_phone, address_line_1, address_line_2, suburb, state, postcode, website, gst_registered, gst_rate_basis_points, currency_code, default_quote_valid_days, quote_number_prefix, payment_terms, logo_storage_path, brand_primary_color, brand_accent_color, brand_tagline")
       .eq("business_id", businessId)
       .single(),
     supabase.from("business_pricing_settings")
@@ -237,8 +290,13 @@ export async function createQuoteVersion(args: {
   confirmationItems: string[];
   paymentTerms?: string | null;
   validUntil?: string | null;
+  presentation?: QuotePresentation;
+  makeoverId?: string | null;
 }): Promise<{ quoteId: string; quoteNumber: number; versionId: string; versionNumber: number }> {
-  const { data, error } = await supabase.rpc("api_create_quote_version_v2", {
+  const builderDraft = readQuoteBuilderDraft(args.jobId);
+  const presentation = args.presentation ?? builderDraft.presentation;
+  const makeoverId = args.makeoverId === undefined ? builderDraft.makeoverId : args.makeoverId;
+  const { data, error } = await supabase.rpc("api_create_quote_version_v3", {
     p_business_id: args.businessId,
     p_idempotency_key: crypto.randomUUID(),
     p_customer_id: args.customerId,
@@ -253,6 +311,8 @@ export async function createQuoteVersion(args: {
       confirmationItems: args.confirmationItems,
       paymentTerms: args.paymentTerms ?? null,
       validUntil: args.validUntil ?? null,
+      presentation,
+      makeoverId,
     },
   });
   fail(error);

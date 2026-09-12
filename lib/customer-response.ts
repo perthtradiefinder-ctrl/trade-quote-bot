@@ -50,6 +50,42 @@ export type PublicCustomerQuoteBundle = {
     itemType: string;
     lineTotalCentsIncGst: number;
   }>;
+  presentation?: {
+    includeHeroImage?: boolean;
+    includeBeforePhoto?: boolean;
+    includeProjectDetails?: boolean;
+    includeSelectedProducts?: boolean;
+    includeScope?: boolean;
+    includeInclusions?: boolean;
+    includeExclusions?: boolean;
+    includeQuoteSummary?: boolean;
+    includeTerms?: boolean;
+    includeCustomNotes?: boolean;
+    showSubtotalExGst?: boolean;
+    showGst?: boolean;
+    showDepositAndBalance?: boolean;
+    customNotes?: string;
+  } | null;
+  branding?: {
+    displayName?: string | null;
+    legalName?: string | null;
+    abn?: string | null;
+    contactName?: string | null;
+    contactEmail?: string | null;
+    contactPhone?: string | null;
+    website?: string | null;
+    primaryColor?: string | null;
+    accentColor?: string | null;
+    tagline?: string | null;
+    hasLogo?: boolean;
+  } | null;
+  visual?: {
+    makeoverId?: string;
+    visualSpec?: Record<string, unknown>;
+    disclaimer?: string;
+    hasBeforePhoto?: boolean;
+    hasConceptImage?: boolean;
+  } | null;
 };
 
 export type PublicCustomerResponse = {
@@ -90,6 +126,7 @@ const forbiddenPublicKeys = new Set([
   "engineVersion",
   "bucketId",
   "objectPath",
+  "logoStoragePath",
   "sha256Checksum",
   "byteSize",
 ]);
@@ -154,4 +191,7 @@ export function assertPublicCustomerQuoteBundle(value: unknown): asserts value i
   if (lineTotal !== bundle.calculation.totalCentsIncGst) {
     throw new Error("Customer quote lines do not match the immutable saved total");
   }
+  if (bundle.presentation && typeof bundle.presentation !== "object") throw new Error("Customer quote presentation is invalid");
+  if (bundle.branding && typeof bundle.branding !== "object") throw new Error("Customer quote branding is invalid");
+  if (bundle.visual && typeof bundle.visual !== "object") throw new Error("Customer quote visual is invalid");
 }

@@ -38,6 +38,28 @@ function resolveOptionalScopeArea(value: string | undefined, fullArea: number): 
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : fullArea;
 }
 
+function withPurpose(materialName: string, purpose: "base" | "bedding"): string {
+  const clean = materialName.trim().toLowerCase();
+  if (!clean) return purpose === "bedding" ? "bedding material" : "base material";
+  if (purpose === "bedding" && /\bbedding\b/.test(clean)) return clean;
+  if (purpose === "base" && /\bbase\b/.test(clean)) return clean;
+  return `${clean} ${purpose}`;
+}
+
+function confirmedColourSummary(context: string): string | null {
+  const normalized = context.replace(/\s+/g, " ").trim();
+  const main = /(?:main(?:\s+paving)?\s+colour|main\s+field(?:\s+colour)?)\s*[:=-]?\s*([a-z][a-z -]{1,30})/i.exec(normalized)?.[1]?.trim();
+  const border = /([a-z][a-z -]{1,30})\s+(?:feature\s+)?border/i.exec(normalized)?.[1]?.trim()
+    ?? /border(?:\s+colour)?\s*[:=-]?\s*([a-z][a-z -]{1,30})/i.exec(normalized)?.[1]?.trim();
+  const courses = /(?:border[^.;,]{0,45})\b([1-9])\s*course(?:s)?\b/i.exec(normalized)?.[1]
+    ?? /\b([1-9])\s*course(?:s)?\s+(?:inset\s+)?border\b/i.exec(normalized)?.[1];
+  const inset = /\b([1-9])\s*course(?:s)?\s+in\b/i.exec(normalized)?.[1]
+    ?? /\b([1-9])\s*course(?:s)?\s+inset\b/i.exec(normalized)?.[1];
+  if (!main && !border) return null;
+  const detail = [main ? `${main} main field` : null, border ? `${border} border` : null, courses ? `${courses}-course` : null, inset ? `${inset} course${inset === "1" ? "" : "s"} inset` : null].filter(Boolean);
+  return detail.join(" · ");
+}
+
 export function buildCustomerScopeDraft(input: CustomerScopeInput): CustomerScopeDraft {
   const parts: string[] = [];
   const area = Number(input.areaM2);
@@ -52,8 +74,8 @@ export function buildCustomerScopeDraft(input: CustomerScopeInput): CustomerScop
     parts.push(`Remove existing paving over approximately ${displayNumber(String(removalArea))} m²`);
   }
   if (Number.isFinite(excavation) && excavation > 0 && Number.isFinite(excavationArea) && excavationArea > 0) parts.push(`Excavate and prepare approximately ${displayNumber(String(excavationArea))} m² to ${displayNumber(input.excavationDepthMm)} mm depth`);
-  if (Number.isFinite(base) && base > 0) parts.push(`Install and compact approximately ${displayNumber(input.baseDepthMm)} mm of ${input.baseMaterialName.toLowerCase()}`);
-  if (Number.isFinite(bedding) && bedding > 0) parts.push(`Install approximately ${displayNumber(input.beddingDepthMm)} mm of ${input.beddingMaterialName.toLowerCase()} bedding`);
+  if (Number.isFinite(base) && base > 0) parts.push(`Install and compact approximately ${displayNumber(input.baseDepthMm)} mm of ${withPurpose(input.baseMaterialName, "base")}`);
+  if (Number.isFinite(bedding) && bedding > 0) parts.push(`Install approximately ${displayNumber(input.beddingDepthMm)} mm of ${withPurpose(input.beddingMaterialName, "bedding")}`);
 
   const paverName = input.paverMaterialName && !/^pavers?$/i.test(input.paverMaterialName) ? input.paverMaterialName : "selected paving";
   if (Number.isFinite(area) && area > 0) {
@@ -63,6 +85,8 @@ export function buildCustomerScopeDraft(input: CustomerScopeInput): CustomerScop
   if (Number.isFinite(edging) && edging > 0) parts.push(`Haunch approximately ${displayNumber(input.edgingM)} m of exposed paving edge`);
 
   const accessLine = input.operationalContext.split(/\n+/).find((line) => /access/i.test(line) && /barrow|wheelbarrow|brick\s*barrow|easy|good/i.test(line));
+  const colourSummary = confirmedColourSummary(input.operationalContext);
+  if (colourSummary) parts.push(`Confirmed paving finish: ${colourSummary}`);
   const message = parts.map(sentence).join(" ");
 
   const assumptions: string[] = [];
@@ -73,55 +97,26 @@ export function buildCustomerScopeDraft(input: CustomerScopeInput): CustomerScop
   if (input.paverWasteBasisPoints > 0) assumptions.push(`Paver supply allows ${(input.paverWasteBasisPoints / 100).toFixed(0)}% waste; full-pack products are rounded up to complete packs for purchasing.`);
 
   const exclusions: string[] = [];
-  if (/cartage\s+(?:excluded|extra|separate)|exclud(?:e|es|ed|ing)\s+cartage/i.test(input.operationalContext)) {
-    exclusions.push("Paver supplier cartage is excluded unless added as a separate approved delivery charge.");
-  }
+  if (/cartage\s+(?:excluded|extra|separate)|exclud(?:e|es|ed|ing)\s+cartage/i.test(input.operationalContext)) exclusions.push("Paver supplier cartage is excluded unless added as a separate approved delivery charge.");
 
   return { message, assumptions, exclusions };
 }
 
-export type CustomerPricingLine = {
-  item_name: string;
-  item_type: string;
-  line_total_cents_inc_gst: number;
-};
-
-export type CustomerPricingGroup = {
-  key: string;
-  title: string;
-  description: string;
-  totalCentsIncGst: number;
-};
+export type CustomerPricingLine = { item_name: string; item_type: string; line_total_cents_inc_gst: number };
+export type CustomerPricingGroup = { key: string; title: string; description: string; totalCentsIncGst: number };
 
 export function groupCustomerPricingLines(lines: CustomerPricingLine[]): CustomerPricingGroup[] {
   let works = 0;
   let disposal = 0;
   let additional = 0;
-
   for (const line of lines) {
     if (line.item_type === "disposal") disposal += line.line_total_cents_inc_gst;
     else if (["material", "labour", "equipment"].includes(line.item_type)) works += line.line_total_cents_inc_gst;
     else additional += line.line_total_cents_inc_gst;
   }
-
   const groups: CustomerPricingGroup[] = [];
-  if (works > 0) groups.push({
-    key: "paving-works",
-    title: "Paving works – supply, preparation & installation",
-    description: "Includes approved paving materials, base and bedding preparation, installation labour, compaction equipment and edge haunching required for the quoted scope.",
-    totalCentsIncGst: works,
-  });
-  if (disposal > 0) groups.push({
-    key: "disposal",
-    title: "Removal & waste disposal",
-    description: "Approved disposal allowance for material removed as part of the quoted works.",
-    totalCentsIncGst: disposal,
-  });
-  if (additional > 0) groups.push({
-    key: "additional",
-    title: "Additional quoted works",
-    description: "Other approved charges included in this quote.",
-    totalCentsIncGst: additional,
-  });
+  if (works > 0) groups.push({ key: "paving-works", title: "Paving works – supply, preparation & installation", description: "Includes approved paving materials, base and bedding preparation, installation labour, compaction equipment and edge haunching required for the quoted scope.", totalCentsIncGst: works });
+  if (disposal > 0) groups.push({ key: "disposal", title: "Removal & waste disposal", description: "Approved disposal allowance for material removed as part of the quoted works.", totalCentsIncGst: disposal });
+  if (additional > 0) groups.push({ key: "additional", title: "Additional quoted works", description: "Other approved charges included in this quote.", totalCentsIncGst: additional });
   return groups;
 }
