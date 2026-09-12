@@ -28,7 +28,7 @@ function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
 }
 
 async function loadBundle(businessId: string, quoteVersionId: string): Promise<CustomerQuoteBundle> {
-  const { data, error } = await supabase.rpc("api_get_quote_document_bundle", {
+  const { data, error } = await supabase.rpc("api_get_quote_document_bundle_v2", {
     p_business_id: businessId,
     p_quote_version_id: quoteVersionId,
   });
@@ -161,8 +161,8 @@ export async function shareCustomerQuoteFiles(businessId: string, quoteVersionId
   if (typeof navigator.share === "function" && (!navigator.canShare || navigator.canShare({ files }))) {
     try {
       await navigator.share({
-        title: `${quoteLabel(bundle.quote.quoteNumber)} - ${bundle.business.displayName}`,
-        text: `Quote ${quoteLabel(bundle.quote.quoteNumber)} from ${bundle.business.displayName}`,
+        title: `${quoteLabel(bundle.quote.quoteNumber)} - ${bundle.branding?.displayName || bundle.business.displayName}`,
+        text: `Quote ${quoteLabel(bundle.quote.quoteNumber)} from ${bundle.branding?.displayName || bundle.business.displayName}`,
         files,
       });
       return "shared";
