@@ -1,3 +1,4 @@
+import { readQuoteBuilderDraft } from "../features/quotes/presentation";
 import { supabase } from "./supabase";
 import type {
   BusinessProfile,
@@ -292,6 +293,9 @@ export async function createQuoteVersion(args: {
   presentation?: QuotePresentation;
   makeoverId?: string | null;
 }): Promise<{ quoteId: string; quoteNumber: number; versionId: string; versionNumber: number }> {
+  const builderDraft = readQuoteBuilderDraft(args.jobId);
+  const presentation = args.presentation ?? builderDraft.presentation;
+  const makeoverId = args.makeoverId === undefined ? builderDraft.makeoverId : args.makeoverId;
   const { data, error } = await supabase.rpc("api_create_quote_version_v3", {
     p_business_id: args.businessId,
     p_idempotency_key: crypto.randomUUID(),
@@ -307,8 +311,8 @@ export async function createQuoteVersion(args: {
       confirmationItems: args.confirmationItems,
       paymentTerms: args.paymentTerms ?? null,
       validUntil: args.validUntil ?? null,
-      presentation: args.presentation ?? {},
-      makeoverId: args.makeoverId ?? null,
+      presentation,
+      makeoverId,
     },
   });
   fail(error);
