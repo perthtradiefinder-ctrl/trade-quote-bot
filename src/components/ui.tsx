@@ -1,20 +1,27 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, PropsWithChildren, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 
 export const qq = {
-  ink: "#0b1016",
-  inkSoft: "#151c24",
-  orange: "#ff9200",
-  orangeDeep: "#e67f00",
-  canvas: "#f3f4f6",
-  line: "#d9dee6",
+  ink: "#1F2328",
+  inkSoft: "#2B3138",
+  orange: "#FF6400",
+  orangeDeep: "#E85B00",
+  canvas: "#FAFAFA",
+  line: "#E5E7EB",
+  muted: "#6B7280",
 };
 
-export function QuickQuoteMark({ size = 38 }: { size?: number }) {
+/**
+ * Stable internal component name retained to avoid needless churn. The visible
+ * mark is the locked MAKQUOTE MQ monogram: geometric M + circular Q with an
+ * orange arc/tail. `inverse` is for dark surfaces.
+ */
+export function QuickQuoteMark({ size = 38, inverse = false }: { size?: number; inverse?: boolean }) {
+  const base = inverse ? "#FFFFFF" : qq.ink;
   return (
-    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true">
-      <path d="M24 3 42 13.5v21L24 45 6 34.5v-21L24 3Z" stroke="#ff9200" strokeWidth="5" strokeLinejoin="round" />
-      <path d="M16 18.5 24 14l8 4.5v9L24 32l-8-4.5v-9Z" stroke="#ff9200" strokeWidth="4" strokeLinejoin="round" />
-      <path d="m27.5 28.5 8 8" stroke="#ff9200" strokeWidth="4.5" strokeLinecap="round" />
+    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-label="MakQuote MQ mark" role="img">
+      <path d="M5 54V12h11l16 18 16-18h6v13L32 49 14 29v25H5Z" fill={base} />
+      <path d="M39 12a23 23 0 1 1-5.6 44.9l7.4-10.1A11.5 11.5 0 1 0 45 24.3L39 12Z" fill="#FF6400" />
+      <path d="M39 33h10l12 16-8 6-14-18v-4Z" fill="#FF6400" />
     </svg>
   );
 }
@@ -27,7 +34,7 @@ export function PageHeader({ title, description, action }: { title: string; desc
   return (
     <div className="mb-5 flex items-start justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="text-2xl font-extrabold tracking-[-0.035em] text-[#0b1016] sm:text-3xl">{title}</h1>
+        <h1 className="text-2xl font-extrabold tracking-[-0.035em] text-[#1F2328] sm:text-3xl">{title}</h1>
         {description ? <p className="mt-1 text-sm leading-6 text-slate-500">{description}</p> : null}
       </div>
       {action}
@@ -41,10 +48,10 @@ export function Card({ children, className = "" }: PropsWithChildren<{ className
 
 export function Button({ className = "", variant = "primary", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "danger" }) {
   const styles = variant === "primary"
-    ? "bg-[#ff9200] text-[#0b1016] shadow-[0_7px_20px_rgba(255,146,0,0.22)] hover:bg-[#f58a00]"
+    ? "bg-[#FF6400] text-white shadow-[0_7px_20px_rgba(255,100,0,0.22)] hover:bg-[#E85B00]"
     : variant === "danger"
       ? "bg-red-600 text-white hover:bg-red-500"
-      : "border border-slate-300 bg-white text-[#0b1016] hover:bg-slate-50";
+      : "border border-slate-300 bg-white text-[#1F2328] hover:bg-slate-50";
   return <button className={`min-h-12 rounded-xl px-4 text-sm font-extrabold transition disabled:cursor-not-allowed disabled:opacity-45 ${styles} ${className}`} {...props} />;
 }
 
@@ -58,7 +65,7 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
   );
 }
 
-const controlClass = "min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base font-medium text-[#0b1016] outline-none transition placeholder:font-normal placeholder:text-slate-400 focus:border-[#ff9200] focus:ring-3 focus:ring-orange-100";
+const controlClass = "min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base font-medium text-[#1F2328] outline-none transition placeholder:font-normal placeholder:text-slate-400 focus:border-[#FF6400] focus:ring-3 focus:ring-orange-100";
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={controlClass} {...props} />;
@@ -87,7 +94,7 @@ export function Status({ value }: { value: string }) {
 export function EmptyState({ title, body }: { title: string; body: string }) {
   return (
     <div className="rounded-[18px] border border-dashed border-slate-300 bg-white px-5 py-10 text-center">
-      <p className="font-extrabold text-[#0b1016]">{title}</p>
+      <p className="font-extrabold text-[#1F2328]">{title}</p>
       <p className="mx-auto mt-1 max-w-md text-sm leading-6 text-slate-500">{body}</p>
     </div>
   );
