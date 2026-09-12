@@ -1,6 +1,6 @@
 begin;
 
-select plan(22);
+select plan(25);
 
 select has_table('public', 'job_makeovers', 'job_makeovers exists');
 select has_table('public', 'quote_version_presentations', 'quote_version_presentations exists');
@@ -24,10 +24,13 @@ select has_trigger('public', 'quote_version_visuals', 'quote_version_visuals_imm
 select has_function('public', 'api_approve_job_makeover', array['uuid','uuid','uuid','uuid','jsonb'], 'makeover approval RPC exists');
 select has_function('public', 'api_create_quote_version_v3', array['uuid','uuid','uuid','uuid','jsonb','jsonb'], 'quote version v3 RPC exists');
 select has_function('public', 'service_get_customer_quote_visual_asset_by_token', array['text','text'], 'service-only visual asset lookup exists');
+select has_function('public', 'service_get_customer_quote_brand_asset_by_token', array['text'], 'service-only brand asset lookup exists');
 
 select ok(pg_catalog.has_function_privilege('authenticated', 'public.api_approve_job_makeover(uuid,uuid,uuid,uuid,jsonb)', 'EXECUTE'), 'authenticated estimator path can approve a makeover through RPC');
 select ok(not pg_catalog.has_function_privilege('authenticated', 'public.service_get_customer_quote_visual_asset_by_token(text,text)', 'EXECUTE'), 'customer visual storage lookup is not browser executable');
 select ok(pg_catalog.has_function_privilege('service_role', 'public.service_get_customer_quote_visual_asset_by_token(text,text)', 'EXECUTE'), 'service role can resolve visual storage after token validation');
+select ok(not pg_catalog.has_function_privilege('authenticated', 'public.service_get_customer_quote_brand_asset_by_token(text)', 'EXECUTE'), 'customer logo storage lookup is not browser executable');
+select ok(pg_catalog.has_function_privilege('service_role', 'public.service_get_customer_quote_brand_asset_by_token(text)', 'EXECUTE'), 'service role can resolve snapshotted logo after token validation');
 
 select ok(
   pg_catalog.pg_get_functiondef('private.build_public_customer_quote_bundle(uuid,uuid)'::regprocedure) !~* 'objectPath|bucketId|unitCostCentsExGst|grossProfit|markupBasisPoints',
