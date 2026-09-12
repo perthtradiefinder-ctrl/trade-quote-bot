@@ -1,7 +1,12 @@
 import { Check, ImagePlus, Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { Button, Card, ErrorBanner, Field, Input, Page, PageHeader, Select } from "../components/ui";
+import { Link, useSearchParams } from "react-router-dom";
+import { Button, Card, ErrorBanner, Field, Input, LoadingBlock, Page, PageHeader, Select } from "../components/ui";
+import { useBusiness } from "../features/business/BusinessProvider";
+import { readQuoteBuilderDraft, writeQuoteBuilderDraft } from "../features/quotes/presentation";
+import { approveJobMakeover, listJobs } from "../lib/data";
 import { supabase } from "../lib/supabase";
+import type { Job } from "../lib/types";
 
 type Point = { x: number; y: number };
 
@@ -12,6 +17,12 @@ function readImage(file: File): Promise<string> {
     reader.onerror = () => reject(new Error("Photo could not be read"));
     reader.readAsDataURL(file);
   });
+}
+
+async function dataUrlBlob(value: string): Promise<Blob> {
+  const response = await fetch(value);
+  if (!response.ok) throw new Error("Makeover image could not be prepared for storage");
+  return response.blob();
 }
 
 async function authToken(): Promise<string> {
@@ -38,8 +49,12 @@ function polygonMask(width: number, height: number, points: Point[]): string {
 }
 
 export function MakeoverPage() {
+  const { business } = useBusiness();
+  const [searchParams] = useSearchParams();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [jobId, setJobId] = useState(searchParams.get("job") ?? "");
   const [source, setSource] = useState("");
   const [points, setPoints] = useState<Point[]>([]);
   const [product, setProduct] = useState("Atlas Nuovo Pave");
@@ -51,9 +66,19 @@ export function MakeoverPage() {
   const [borderCourses, setBorderCourses] = useState("1");
   const [borderPosition, setBorderPosition] = useState("1 course inset");
   const [generated, setGenerated] = useState("");
-  const [approved, setApproved] = useState(false);
+  const [approvedId, setApprovedId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!business) return;
+    setLoading(true);
+    void listJobs(business.businessId)
+      .then((next) => setJobs(next.filter((job) => !["completed", "cancelled"].includes(job.status))))
+      .catch((cause) => setError(cause instanceof Error ? cause.message : "Jobs failed to load"))
+      .finally(() => setLoading(false));
+  }, [business?.businessId]);
 
   useEffect(() => {
     if (!source) return;
@@ -103,7 +128,7 @@ export function MakeoverPage() {
     if (file.size > 3_000_000) return setError("Use a photo smaller than 3 MB");
     setError(null);
     setGenerated("");
-    setApproved(false);
+    setApprovedId(null);
     setSource(await readImage(file));
   }
 
@@ -117,12 +142,28 @@ export function MakeoverPage() {
     draw(imageRef.current, next);
   }
 
+  function visualSpec(): Record<string, unknown> {
+    return {
+      product: product.trim(),
+      size: size.trim(),
+      mainColour: mainColour.trim(),
+      pattern: pattern.trim(),
+      border: {
+        enabled: borderEnabled,
+        colour: borderEnabled ? borderColour.trim() : null,
+        courses: borderEnabled ? Number(borderCourses || "1") : 0,
+        position: borderEnabled ? borderPosition.trim() : null,
+      },
+    };
+  }
+
   async function generate() {
     const canvas = canvasRef.current;
     if (!canvas || !source || points.length < 3) return setError("Upload a photo and mark at least 3 points around the paving area");
+    if (!jobId) return setError("Select the job before generating a quote concept");
     setBusy(true);
     setError(null);
-    setApproved(false);
+    setApprovedId(null);
     try {
       const token = await authToken();
       const response = await fetch("/api/generate-makeover", {
@@ -146,12 +187,38 @@ export function MakeoverPage() {
     }
   }
 
+  async function approve() {
+    if (!business || !jobId || !source || !generated) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const [sourceBlob, conceptBlob] = await Promise.all([dataUrlBlob(source), dataUrlBlob(generated)]);
+      const saved = await approveJobMakeover({
+        businessId: business.businessId,
+        jobId,
+        sourceBlob,
+        conceptBlob,
+        visualSpec: visualSpec(),
+      });
+      const draft = readQuoteBuilderDraft(jobId);
+      writeQuoteBuilderDraft(jobId, { ...draft, makeoverId: saved.makeoverId });
+      setApprovedId(saved.makeoverId);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Makeover approval could not be stored");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (loading) return <Page><LoadingBlock label="Loading Paver Makeover…" /></Page>;
+
   return (
     <Page>
       <PageHeader title="Paver Makeover" description="Visualise contractor-confirmed paving selections. This tool never measures or prices the job." />
       {error ? <ErrorBanner message={error} /> : null}
       <div className="space-y-4">
         <Card className="space-y-4">
+          <Field label="Job"><Select value={jobId} onChange={(event) => { setJobId(event.target.value); setGenerated(""); setApprovedId(null); }}><option value="">Select job</option>{jobs.map((job) => <option key={job.id} value={job.id}>{job.label}</option>)}</Select></Field>
           <div className="rounded-xl border border-orange-200 bg-orange-50 p-3 text-xs leading-5 text-orange-900"><strong>AI visualises. MakQuote calculates. Contractor confirms.</strong> The marked photo area is visual only and never changes measured m², border run, waste, purchasing or price.</div>
           <label className="flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white text-sm font-extrabold text-[#1F2328]"><ImagePlus size={19} /> Choose site photo<input className="hidden" type="file" accept="image/*" onChange={(event) => void choosePhoto(event)} /></label>
           {source ? <><p className="text-xs leading-5 text-slate-500">Tap around the paving area to create a polygon. Use Reset if you need to mark it again.</p><canvas ref={canvasRef} onPointerDown={mark} className="w-full touch-none rounded-xl border border-slate-200 bg-slate-100" /><Button type="button" variant="secondary" className="w-full" onClick={() => { setPoints([]); draw(imageRef.current, []); }}><Trash2 size={17} className="mr-2 inline" /> Reset marked area</Button></> : null}
@@ -164,10 +231,10 @@ export function MakeoverPage() {
           <div className="grid grid-cols-2 gap-3"><Field label="Main colour"><Input value={mainColour} onChange={(event) => setMainColour(event.target.value)} /></Field><Field label="Pattern"><Input value={pattern} onChange={(event) => setPattern(event.target.value)} /></Field></div>
           <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-3 text-sm"><input type="checkbox" className="mt-1 h-4 w-4" checked={borderEnabled} onChange={(event) => setBorderEnabled(event.target.checked)} /><span><strong className="block">Border / feature course</strong><span className="text-xs text-slate-500">Visual instruction only. Confirmed border quantity stays in Materials.</span></span></label>
           {borderEnabled ? <div className="grid gap-3 sm:grid-cols-3"><Field label="Border colour"><Input value={borderColour} onChange={(event) => setBorderColour(event.target.value)} /></Field><Field label="Courses"><Input inputMode="numeric" value={borderCourses} onChange={(event) => setBorderCourses(event.target.value)} /></Field><Field label="Position"><Select value={borderPosition} onChange={(event) => setBorderPosition(event.target.value)}><option>Outer edge</option><option>1 course inset</option><option>2 courses inset</option><option>Custom inset</option></Select></Field></div> : null}
-          <Button type="button" className="w-full" disabled={busy || !source || points.length < 3} onClick={() => void generate()}><Sparkles size={18} className="mr-2 inline" />{busy ? "Generating…" : "Generate Makeover"}</Button>
+          <Button type="button" className="w-full" disabled={busy || !jobId || !source || points.length < 3} onClick={() => void generate()}><Sparkles size={18} className="mr-2 inline" />{busy ? "Generating…" : "Generate Makeover"}</Button>
         </Card>
 
-        {generated ? <Card className="space-y-3"><h2 className="font-bold text-slate-950">Concept result</h2><img src={generated} alt="Generated paving concept" className="w-full rounded-xl border border-slate-200" /><p className="text-xs leading-5 text-slate-500"><strong>Concept visualisation:</strong> indicative only. Final appearance may vary with site conditions, lighting, product batch and installation details. Confirmed quote specifications and measurements remain authoritative.</p><div className="grid grid-cols-2 gap-2"><Button variant="secondary" onClick={() => { setGenerated(""); setApproved(false); }}>Regenerate</Button><Button onClick={() => setApproved(true)}><Check size={17} className="mr-1 inline" /> Approve for quote</Button></div>{approved ? <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-bold text-emerald-800">Approved concept selected. The quote-version attachment step will preserve the approved image with the immutable quote.</div> : null}</Card> : null}
+        {generated ? <Card className="space-y-3"><h2 className="font-bold text-slate-950">Concept result</h2><img src={generated} alt="Generated paving concept" className="w-full rounded-xl border border-slate-200" /><p className="text-xs leading-5 text-slate-500"><strong>Concept visualisation:</strong> indicative only. Final appearance may vary with site conditions, lighting, product batch and installation details. Confirmed quote specifications and measurements remain authoritative.</p><div className="grid grid-cols-2 gap-2"><Button variant="secondary" disabled={busy} onClick={() => { setGenerated(""); setApprovedId(null); }}>Regenerate</Button><Button disabled={busy || Boolean(approvedId)} onClick={() => void approve()}><Check size={17} className="mr-1 inline" /> {approvedId ? "Approved" : busy ? "Saving…" : "Approve for quote"}</Button></div>{approvedId ? <><div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-bold text-emerald-800">Approved concept stored against this job and selected for the next immutable quote version.</div><Link to={`/quote-builder?job=${encodeURIComponent(jobId)}`} className="block text-center text-sm font-semibold text-slate-700 underline">Review in Quote Builder</Link></> : null}</Card> : null}
       </div>
     </Page>
   );
