@@ -60,10 +60,7 @@ export async function prepareCustomerResponseLink(args: {
   return { ...(data as Omit<PreparedCustomerResponseLink, "url">), url: buildCustomerResponseLink(window.location.origin, token) };
 }
 
-export async function listQuoteCustomerResponses(
-  businessId: string,
-  quoteId: string,
-): Promise<QuoteCustomerResponseEvidence[]> {
+export async function listQuoteCustomerResponses(businessId: string, quoteId: string): Promise<QuoteCustomerResponseEvidence[]> {
   const { data, error } = await supabase.rpc("api_list_quote_customer_responses", {
     p_business_id: businessId,
     p_quote_id: quoteId,
@@ -79,9 +76,7 @@ async function customerResponseRequest(body: Record<string, unknown>): Promise<u
     body: JSON.stringify(body),
   });
   const payload = await response.json().catch(() => ({})) as { result?: unknown; error?: string };
-  if (!response.ok || payload.result === undefined) {
-    throw new Error(payload.error ?? "Customer quote link is unavailable or expired");
-  }
+  if (!response.ok || payload.result === undefined) throw new Error(payload.error ?? "Customer quote link is unavailable or expired");
   return payload.result;
 }
 
@@ -89,6 +84,18 @@ export async function loadPublicCustomerResponse(token: string): Promise<PublicC
   const view = await customerResponseRequest({ action: "view", token }) as PublicCustomerResponseView;
   assertPublicCustomerQuoteBundle(view.bundle);
   return view;
+}
+
+export async function loadPublicQuoteVisualAsset(token: string, assetKind: "before" | "concept"): Promise<string> {
+  const response = await fetch("/api/customer-quote-asset", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ token, assetKind }),
+  });
+  if (!response.ok) throw new Error("Customer quote image is unavailable");
+  const blob = await response.blob();
+  if (!blob.type.startsWith("image/") || blob.size < 1) throw new Error("Customer quote image is unavailable");
+  return URL.createObjectURL(blob);
 }
 
 export async function submitPublicCustomerResponse(args: {
