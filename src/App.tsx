@@ -2,6 +2,7 @@ import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { LoadingBlock } from "./components/ui";
 import { useAuth } from "./features/auth/AuthProvider";
 import { AppShell } from "./layouts/AppShell";
+import { BrandingPage } from "./pages/BrandingPage";
 import { CustomerDetailPage } from "./pages/CustomerDetailPage";
 import { CustomerResponsePage } from "./pages/CustomerResponsePage";
 import { CustomerFormPage } from "./pages/CustomerFormPage";
@@ -15,6 +16,7 @@ import { MakeoverPage } from "./pages/MakeoverPage";
 import { NewQuotePage } from "./pages/NewQuotePage";
 import { PriceBookItemFormPage } from "./pages/PriceBookItemFormPage";
 import { PriceBookPage } from "./pages/PriceBookPage";
+import { QuoteBuilderPage } from "./pages/QuoteBuilderPage";
 import { QuoteDetailPage } from "./pages/QuoteDetailPage";
 import { QuotesPage } from "./pages/QuotesPage";
 import { SettingsPage } from "./pages/SettingsPage";
@@ -45,10 +47,12 @@ export function App() {
           <Route path="quotes/describe" element={<DescribeJobPage />} />
           <Route path="quotes/new" element={<NewQuotePage />} />
           <Route path="quotes/:quoteId" element={<QuoteDetailPage />} />
+          <Route path="quote-builder" element={<QuoteBuilderPage />} />
           <Route path="makeover" element={<MakeoverPage />} />
           <Route path="price-book" element={<PriceBookPage />} />
           <Route path="price-book/new" element={<PriceBookItemFormPage />} />
           <Route path="price-book/:itemId/edit" element={<PriceBookItemFormPage />} />
+          <Route path="branding" element={<BrandingPage />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>
       </Route>
