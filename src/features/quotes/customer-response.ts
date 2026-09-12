@@ -86,7 +86,7 @@ export async function loadPublicCustomerResponse(token: string): Promise<PublicC
   return view;
 }
 
-export async function loadPublicQuoteVisualAsset(token: string, assetKind: "before" | "concept"): Promise<string> {
+export async function loadPublicQuoteAsset(token: string, assetKind: "before" | "concept" | "logo"): Promise<string> {
   const response = await fetch("/api/customer-quote-asset", {
     method: "POST",
     headers: { "content-type": "application/json" },
