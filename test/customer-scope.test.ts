@@ -21,9 +21,26 @@ test("customer pricing groups hide labour and equipment detail while preserving 
     { item_name: "Plate compactor", item_type: "equipment", line_total_cents_inc_gst: 20000 },
     { item_name: "3m3 skip", item_type: "disposal", line_total_cents_inc_gst: 50000 },
   ]);
-  assert.deepEqual(groups.map((group) => group.title), ["Paving works – supply, preparation & installation", "Removal & waste disposal"]);
+  assert.deepEqual(groups.map((group) => group.title), ["Paving works – supply & installation", "Removal & waste disposal"]);
   assert.equal(groups.reduce((sum, group) => sum + group.totalCentsIncGst, 0), 470000);
   assert.equal(groups.some((group) => /casual|compactor/i.test(group.title)), false);
+  assert.match(groups[0].description, /approved materials/i);
+  assert.match(groups[0].description, /installation labour/i);
+  assert.match(groups[0].description, /approved equipment/i);
+});
+
+test("quoted works only describes categories actually present in the saved quote", () => {
+  const groups = groupCustomerPricingLines([
+    { item_name: "Atlas Nuovo Pave 190x190x60mm", item_type: "material", line_total_cents_inc_gst: 71719 },
+    { item_name: "Brickies sand for paving bedding", item_type: "material", line_total_cents_inc_gst: 6136 },
+    { item_name: "Landscape labourer - casual Level 2 loaded", item_type: "labour", line_total_cents_inc_gst: 43369 },
+    { item_name: "Skilled landscaper - casual Level 4 loaded", item_type: "labour", line_total_cents_inc_gst: 47167 },
+  ]);
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].title, "Paving works – supply & installation");
+  assert.equal(groups[0].totalCentsIncGst, 168391);
+  assert.match(groups[0].description, /approved materials and installation labour/i);
+  assert.doesNotMatch(groups[0].description, /base|compaction|equipment|haunch/i);
 });
 
 test("review scope preserves the separate 38.42/18/25 m² areas", () => {
