@@ -165,9 +165,9 @@ Post-migration production security spot-check PASS:
 
 No pricing formula, quantity formula, approved rate, markup, margin, waste, GST, deposit or quote-total rule was changed by these migrations.
 
-## FINAL PRODUCTION IPHONE UAT — PENDING
+## FINAL PRODUCTION IPHONE UAT — IN PROGRESS
 
-The merged code, live additive schema and exact-SHA Netlify deployment are ready for the final iPhone UAT. This checkpoint does not mark the new MakQuote finishing workflow production-proven until that UAT is completed.
+The merged code, live additive schema and exact-SHA Netlify deployment are in production UAT. The customer-output defects found during the real 13.41 m² quote test were patched in PR #41; remaining final iPhone UAT items still require pass/fail evidence before the finishing workflow is treated as fully production-proven.
 
 Required final iPhone UAT coverage:
 
@@ -207,6 +207,44 @@ Authoritative expected real-job commercial values for regression comparison:
 
 Internal cost/profit/margin/markup values must not be exposed on the customer-facing quote.
 
+## PR #41 — CUSTOMER QUOTED-WORKS + MAKQUOTE COPY UAT FIX — MERGED / DEPLOYED
+
+PR #41 `UAT: customer-safe quoted works and MakQuote copy` was merged to `main` as:
+
+`d1179b46fd96646334a032449590a0ff4ef726c5`
+
+Implemented:
+
+- customer `Quoted works` description now conditionally describes only the actual saved included work categories instead of always claiming base, bedding, compaction equipment and edge haunching;
+- customer web preview and deterministic PDF grouping use the same customer-safe conditional description logic while preserving the immutable saved quote total;
+- remaining visible `QuickQuote` wording in the affected quote workflow/settings was replaced with `MakQuote`;
+- internal technical identifiers were deliberately left unchanged where not customer/user-visible to avoid unnecessary churn;
+- regression coverage added for conditional quoted-work descriptions and the real Atlas Nuovo Pave UAT wording.
+
+Pre-merge PR evidence:
+
+- full `npm test`: PASS;
+- `npm run build`: PASS;
+- Netlify function validation: PASS;
+- clean database replay / pgTAP: PASS.
+
+Main production release evidence for SHA `d1179b46fd96646334a032449590a0ff4ef726c5`:
+
+- verification job: PASS;
+- exact verified artifact deployment: PASS;
+- production `/build-sha.txt` exact-SHA verification: PASS;
+- production API smoke tests: PASS on the successful retry.
+
+The first production smoke attempt deployed the correct artifact and verified the exact SHA, but `/api/customer-response` returned a transient 502 for the deliberately invalid-token smoke request. Investigation confirmed the live rate-limit table/functions and customer-response SECURITY DEFINER functions existed and service-role execute grants were intact; no schema or security change was made. A single targeted deployment-job retry then passed all API smoke tests, including invalid/expired customer-response-token rejection.
+
+Current Netlify deploy after the successful retry:
+
+- deploy ID: `6aa6a056c2d4c68a4c354aaf`;
+- state: `ready`;
+- production serves exact application SHA `d1179b46fd96646334a032449590a0ff4ef726c5`.
+
+No pricing formula, quantity formula, approved rate, markup, margin, waste, GST, deposit, quote immutability, RLS or Xero behavior was changed by PR #41.
+
 ## GATE 6 — XERO
 
 Status: IMPLEMENTATION PRESENT, EXTERNAL PRODUCTION PROOF PENDING.
@@ -233,10 +271,10 @@ Gate 6 is not COMPLETE until this workflow is exercised against the intended Xer
 
 ## SESSION HANDOVER
 
-CURRENT GATE: Gate 6 — Xero; final MakQuote production iPhone UAT is the immediate release-validation task before completing the external Xero proof
-STATUS: PR #40 MERGED; main CI/build/function validation PASS; exact merge SHA deployed to production; MakQuote additive live Supabase migrations applied; post-migration security spot-check PASS; final iPhone UAT PENDING
-COMPLETED: guarded PR #40 merge; exact merge SHA `900e030c68f44d09b2860bd333b6ad1f1f14d251`; main workflow #364 full verification and production deployment; live MakQuote branding/Makeover/presentation migrations; live RLS/service-role security spot-check
-TESTS: full `npm test` PASS; `npm run build` PASS; Netlify function validation PASS; exact artifact SHA PASS; production `/build-sha.txt` exact-SHA PASS; production API smoke tests PASS; pre-merge clean database replay/pgTAP PASS; live post-migration security spot-check PASS
-PRODUCTION STATE: Netlify production serves exact application SHA `900e030c68f44d09b2860bd333b6ad1f1f14d251` from deploy `6aa5e2d6fa3838bb5377be0c`; live Supabase contains the three MakQuote additive migrations listed above; no production data was deleted
-BLOCKERS: final MakQuote iPhone UAT is not yet completed; Gate 6 Xero still requires real external OAuth/contact/accepted-quote/idempotency/duplicate-prevention proof
-NEXT EXACT ACTION: run the final iPhone UAT on `https://quickquote-paving-hardscapes.netlify.app` using the real 13.41 m² Charcoal/Limestone inset-border job and record pass/fail evidence. After launch-blocking UAT defects are resolved, complete the external Xero Gate 6 proof before starting Gate 7.
+CURRENT GATE: Gate 6 — Xero; final MakQuote production iPhone UAT remains the immediate release-validation task before completing external Xero proof
+STATUS: PR #41 MERGED and deployed; conditional customer `Quoted works` wording fixed; affected visible QuickQuote copy replaced with MakQuote; exact merged SHA production-verified; final iPhone UAT still IN PROGRESS
+COMPLETED: PR #41 merge to `d1179b46fd96646334a032449590a0ff4ef726c5`; conditional customer-safe quote grouping; MakQuote visible-copy correction in affected flow; regression tests; full CI/build/function validation; clean DB replay; exact-SHA production deploy; successful production API smoke retry
+TESTS: full `npm test` PASS; `npm run build` PASS; Netlify function validation PASS; clean database replay/pgTAP PASS; production exact-SHA PASS; production API smoke suite PASS after one targeted retry; live Supabase customer-response function/grant spot-check PASS
+PRODUCTION STATE: Netlify current deploy `6aa6a056c2d4c68a4c354aaf` is `ready` and serves exact application SHA `d1179b46fd96646334a032449590a0ff4ef726c5`; live Supabase schema/security remained unchanged by this UAT patch; no production data was deleted
+BLOCKERS: remaining final MakQuote iPhone UAT items still need pass/fail evidence; Gate 6 Xero still requires real external OAuth/contact/accepted-quote/idempotency/duplicate-prevention proof
+NEXT EXACT ACTION: on iPhone, reopen/recreate the real 13.41 m² customer quote and verify that `Quoted works` lists only actual included work and no visible QuickQuote branding remains in the customer-facing flow/PDF/JPEG. Record pass/fail; fix only launch-blocking UAT defects. Then complete the external Xero Gate 6 proof before Gate 7.
