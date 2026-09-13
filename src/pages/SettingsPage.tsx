@@ -161,7 +161,7 @@ export function SettingsPage() {
 
   return (
     <Page>
-      <PageHeader title="Settings" description="Approved business pricing and quantity rules used by QuickQuote." />
+      <PageHeader title="Settings" description="Approved business pricing and quantity rules used by MakQuote." />
       {error ? <ErrorBanner message={error} /> : null}
       {loading ? <LoadingBlock /> : (
         <div className="space-y-4">
@@ -203,7 +203,7 @@ export function SettingsPage() {
             <Card className="space-y-4">
               <div>
                 <h2 className="text-sm font-semibold text-slate-950">Xero</h2>
-                <p className="mt-1 text-xs leading-5 text-slate-500">Only accepted immutable quote versions can be sent to Xero. QuickQuote remains the source of truth for quote values.</p>
+                <p className="mt-1 text-xs leading-5 text-slate-500">Only accepted immutable quote versions can be sent to Xero. MakQuote remains the source of truth for quote values.</p>
               </div>
               {xeroCallback === "connected" ? <p className="rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-800">Xero organisation connected.</p> : null}
               {xeroCallback && xeroCallback !== "connected" ? <p className="rounded-xl bg-amber-50 p-3 text-sm font-medium text-amber-800">Xero connection was not completed. You can safely try again.</p> : null}

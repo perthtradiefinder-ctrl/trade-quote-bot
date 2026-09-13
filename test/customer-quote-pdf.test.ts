@@ -50,6 +50,22 @@ test("customer PDF is deterministic and uses immutable saved customer totals", (
   assert.doesNotMatch(text, /Gross profit|Gross margin|Cost ex GST/);
 });
 
+test("customer PDF quoted works only describes saved line categories", () => {
+  const input = bundle();
+  input.calculation = { ...input.calculation, subtotalCentsExGst: 153082, gstCents: 15309, totalCentsIncGst: 168391, depositCentsIncGst: 0 };
+  input.lines = [
+    { lineNumber: 1, itemCode: "NUOVO", itemName: "Atlas Nuovo Pave 190x190x60mm", itemType: "material", unitCode: "m2", quantity: "13.41", priceBookVersionNumber: 1, lineSellCentsExGst: 65199, gstCents: 6520, lineTotalCentsIncGst: 71719 },
+    { lineNumber: 2, itemCode: "SAND", itemName: "Brickies sand for paving bedding", itemType: "material", unitCode: "m3", quantity: "0.59004", priceBookVersionNumber: 1, lineSellCentsExGst: 5578, gstCents: 558, lineTotalCentsIncGst: 6136 },
+    { lineNumber: 3, itemCode: "LAB2", itemName: "Landscape labourer", itemType: "labour", unitCode: "hour", quantity: "8", priceBookVersionNumber: 1, lineSellCentsExGst: 39426, gstCents: 3943, lineTotalCentsIncGst: 43369 },
+    { lineNumber: 4, itemCode: "LAB4", itemName: "Skilled landscaper", itemType: "labour", unitCode: "hour", quantity: "8", priceBookVersionNumber: 1, lineSellCentsExGst: 42879, gstCents: 4288, lineTotalCentsIncGst: 47167 },
+  ];
+  const text = new TextDecoder().decode(renderCustomerQuotePdf(input));
+  assert.match(text, /Paving works - supply & installation/);
+  assert.match(text, /Includes approved materials and installation labour for the quoted scope/);
+  assert.doesNotMatch(text, /base and bedding preparation|compaction equipment|edge haunching/);
+  assert.match(text, /\$1,683\.91/);
+});
+
 test("customer PDF refuses a grouping total that differs from immutable quote total", () => {
   const invalid = bundle();
   invalid.calculation.totalCentsIncGst += 1;
