@@ -54,7 +54,7 @@ export function QuoteDetailPage() {
       {detail.quote.status === "accepted" ? (
         <div className="mb-4 flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
           <LockKeyhole size={18} className="mt-0.5 shrink-0" />
-          <div><strong className="block">Accepted version locked</strong><span className="mt-1 block text-xs leading-5 text-emerald-800">QuickQuote will not silently modify or replace this accepted customer quote.</span></div>
+          <div><strong className="block">Accepted version locked</strong><span className="mt-1 block text-xs leading-5 text-emerald-800">MakQuote will not silently modify or replace this accepted customer quote.</span></div>
         </div>
       ) : null}
 
@@ -161,7 +161,7 @@ function CustomerPreview({ detail, businessId, businessName }: { detail: QuoteDe
 
       <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
         <h3 className="text-sm font-semibold text-slate-900">Download or share this quote</h3>
-        <p className="mt-1 text-xs leading-5 text-slate-500">Files are created from this exact saved quote version. QuickQuote does not send customer email.</p>
+        <p className="mt-1 text-xs leading-5 text-slate-500">Files are created from this exact saved quote version. MakQuote does not send customer email.</p>
         <div className="mt-3 grid gap-2 sm:grid-cols-3">
           <Button variant="secondary" disabled={exportBlocked || exportBusy !== null} onClick={() => runExport("pdf", () => downloadCustomerQuotePdf(businessId, detail.version.id))}>
             <FileDown size={16} />{exportBusy === "pdf" ? "Preparing…" : "PDF"}
@@ -235,7 +235,7 @@ function CustomerResponseLinkPanel({ detail, businessId }: { detail: QuoteDetail
     }
     try {
       await navigator.share({
-        title: `QuickQuote Q-${String(detail.quote.quote_number).padStart(4, "0")}`,
+        title: `MakQuote Q-${String(detail.quote.quote_number).padStart(4, "0")}`,
         text: `Open and respond to quote version ${detail.version.version_number} from this secure link.`,
         url: prepared.url,
       });
@@ -263,7 +263,7 @@ function CustomerResponseLinkPanel({ detail, businessId }: { detail: QuoteDetail
             <Button variant="secondary" onClick={() => void copyLink()}><Copy size={16} /> Copy</Button>
             <Button onClick={() => void shareLink()}><Share2 size={16} /> Share link</Button>
           </div>
-          <p className="text-[11px] leading-4 text-slate-500">Share this link now. QuickQuote stores only its secure hash, not the link token.</p>
+          <p className="text-[11px] leading-4 text-slate-500">Share this link now. MakQuote stores only its secure hash, not the link token.</p>
         </div>
       ) : null}
       {error ? <div className="mt-3"><ErrorBanner message={error} /></div> : null}
