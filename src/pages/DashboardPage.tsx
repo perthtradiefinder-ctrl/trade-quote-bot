@@ -31,12 +31,7 @@ export function DashboardPage() {
   return (
     <main className="min-h-[calc(100vh-74px)] bg-[#1F2328] pb-28 text-white lg:pb-10">
       <div className="mx-auto w-full max-w-5xl px-4 pb-8 pt-5 sm:px-6 lg:px-8">
-        <section className="flex items-center justify-between gap-4">
-          <div className="min-w-0"><p className="text-xl font-black tracking-[-0.035em]">G&apos;day</p><p className="mt-1 truncate text-sm font-medium text-slate-400">{business?.displayName}</p></div>
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#FF6400] text-sm font-black text-white" aria-hidden="true">{(business?.displayName ?? "M").slice(0, 1).toUpperCase()}</div>
-        </section>
-
-        <div className="mt-5 grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3">
           <Link to="/quotes/describe" className="flex min-h-28 flex-col items-center justify-center rounded-[18px] bg-[#FF6400] px-3 text-center text-white shadow-[0_10px_28px_rgba(255,100,0,0.25)] transition hover:bg-[#E85B00]"><Plus size={28} strokeWidth={2.4} /><span className="mt-2 text-sm font-black">New Quote</span><span className="mt-1 text-[11px] font-medium text-orange-100">Speak, type or add photos</span></Link>
           <Link to="/makeover" className="flex min-h-28 flex-col items-center justify-center rounded-[18px] bg-white px-3 text-center text-[#1F2328] shadow-[0_8px_24px_rgba(0,0,0,0.18)]"><Image size={28} strokeWidth={2.2} /><span className="mt-2 text-sm font-black">Makeover</span><span className="mt-1 text-[11px] font-medium text-slate-500">Upload &amp; visualise</span></Link>
           <Link to="/quote-builder" className="flex min-h-24 flex-col items-center justify-center rounded-[18px] bg-white px-3 text-center text-[#1F2328] shadow-[0_8px_24px_rgba(0,0,0,0.18)]"><LayoutTemplate size={24} strokeWidth={2.2} /><span className="mt-2 text-sm font-black">Quote Builder</span><span className="mt-1 text-[11px] font-medium text-slate-500">Customer presentation</span></Link>
