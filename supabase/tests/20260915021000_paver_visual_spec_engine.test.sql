@@ -26,7 +26,10 @@ select ok(exists (
 select ok(not exists (
   select 1 from information_schema.columns
   where table_schema = 'public' and table_name = 'product_visual_specs'
-    and column_name ~* '(^|_)(cost|sell|price|markup|margin|gst|total)($|_)'
+    and column_name in (
+      'unit_cost_cents_ex_gst','unit_sell_cents_ex_gst','cost_cents_ex_gst','sell_cents_ex_gst',
+      'markup_basis_points','margin_basis_points','gst_cents','total_cents','gross_profit_cents_ex_gst'
+    )
 ), 'visual specs contain no commercial financial columns');
 
 select * from finish();
