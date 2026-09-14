@@ -1,4 +1,4 @@
-import { FileText, Home, LogOut, Menu, Plus, ReceiptText, Users } from "lucide-react";
+import { Home, LogOut, Menu, Plus, ReceiptText, Users } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { LoadingBlock, QuickQuoteMark } from "../components/ui";
 import { useAuth } from "../features/auth/AuthProvider";
@@ -9,7 +9,7 @@ const navItems = [
   { to: "/quotes", label: "Quotes", icon: ReceiptText },
   { to: "/quotes/describe", label: "Create", icon: Plus, create: true },
   { to: "/customers", label: "Customers", icon: Users },
-  { to: "/settings", label: "More", icon: Menu },
+  { to: "/more", label: "More", icon: Menu },
 ];
 
 export function AppShell() {
@@ -70,9 +70,6 @@ export function AppShell() {
               </NavLink>
             ))}
           </nav>
-          <button onClick={() => navigate("/price-book")} className="mt-8 flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-slate-400 transition hover:bg-white/6 hover:text-white">
-            <FileText size={19} /> Price Book
-          </button>
         </aside>
         <div className="min-w-0"><Outlet /></div>
       </div>
