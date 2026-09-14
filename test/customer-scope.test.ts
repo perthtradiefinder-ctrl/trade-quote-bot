@@ -72,7 +72,7 @@ test("real Nuovo job does not duplicate bedding and preserves confirmed main/bor
     baseMaterialName: "Base material",
     beddingMaterialName: "Brickies sand for paving bedding",
     paverMaterialName: "Atlas Nuovo Pave 190x190x60mm",
-    paverWasteBasisPoints: 1000,
+    paverWasteBasisPoints: 500,
     operationalContext: "Access good for brick barrow. Main paving colour Charcoal; Limestone border, 1 course; 1 course inset.",
   });
   assert.match(draft.message, /40 mm of brickies sand for paving bedding\./i);
@@ -80,4 +80,27 @@ test("real Nuovo job does not duplicate bedding and preserves confirmed main/bor
   assert.match(draft.message, /Charcoal main field/i);
   assert.match(draft.message, /Limestone border/i);
   assert.match(draft.message, /1 course inset/i);
+});
+
+test("voice intake phrasing preserves Limestone border colour and one-course inset position", () => {
+  const draft = buildCustomerScopeDraft({
+    serviceType: "New paving installation",
+    areaM2: "13.41",
+    existingPaversRemovalAreaM2: "0",
+    excavationAreaM2: "0",
+    excavationDepthMm: "0",
+    baseDepthMm: "0",
+    beddingDepthMm: "40",
+    edgingM: "4",
+    baseMaterialName: "Base material",
+    beddingMaterialName: "Brickies sand for paving bedding",
+    paverMaterialName: "Atlas Nuovo Pave 190x190x60mm",
+    paverWasteBasisPoints: 500,
+    operationalContext: "Access suitable for a brick barrow. Atlas Nuovo Pave 190 × 190 × 60 mm pavers. Main paving field: Charcoal, approximately 9.59 m². Feature border: Limestone, one course wide and positioned one course in from the outside perimeter; confirmed border run 20.1 m and approximately 3.82 m².",
+  });
+  assert.match(draft.message, /Charcoal main field/i);
+  assert.match(draft.message, /Limestone border/i);
+  assert.match(draft.message, /1-course/i);
+  assert.match(draft.message, /1 course inset/i);
+  assert.doesNotMatch(draft.message, /Feature border/i);
 });
