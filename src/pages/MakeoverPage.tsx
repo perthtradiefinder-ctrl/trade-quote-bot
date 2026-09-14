@@ -48,6 +48,16 @@ function polygonMask(width: number, height: number, points: Point[]): string {
   return canvas.toDataURL("image/png");
 }
 
+function generationSourceDataUrl(image: HTMLImageElement, width: number, height: number): string {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Photo canvas is unavailable");
+  context.drawImage(image, 0, 0, width, height);
+  return canvas.toDataURL("image/jpeg", 0.9);
+}
+
 export function MakeoverPage() {
   const { business } = useBusiness();
   const [searchParams] = useSearchParams();
@@ -159,7 +169,8 @@ export function MakeoverPage() {
 
   async function generate() {
     const canvas = canvasRef.current;
-    if (!canvas || !source || points.length < 3) return setError("Upload a photo and mark at least 3 points around the paving area");
+    const image = imageRef.current;
+    if (!canvas || !image || !source || points.length < 3) return setError("Upload a photo and mark at least 3 points around the paving area");
     if (!jobId) return setError("Select the job before generating a quote concept");
     setBusy(true);
     setError(null);
@@ -170,7 +181,7 @@ export function MakeoverPage() {
         method: "POST",
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
         body: JSON.stringify({
-          imageDataUrl: source,
+          imageDataUrl: generationSourceDataUrl(image, canvas.width, canvas.height),
           maskDataUrl: polygonMask(canvas.width, canvas.height, points),
           paver: { name: product, size, mainColour, borderColour },
           pattern,
