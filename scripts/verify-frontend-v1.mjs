@@ -14,9 +14,11 @@ const files = await Promise.all([
   readFile("src/App.tsx", "utf8"),
   readFile("src/pages/QuoteBuilderPage.tsx", "utf8"),
   readFile("src/pages/MakeoverPage.tsx", "utf8"),
+  readFile("src/pages/DashboardPage.tsx", "utf8"),
+  readFile("public/assets/makquote-mq-logo.svg", "utf8"),
 ]);
 
-const [pkg, supabaseClient, auth, business, wizard, quoteDetail, data, pricingFunction, extractFunction, netlify, app, quoteBuilder, makeover] = files;
+const [pkg, supabaseClient, auth, business, wizard, quoteDetail, data, pricingFunction, extractFunction, netlify, app, quoteBuilder, makeover, dashboard, makquoteLogo] = files;
 
 for (const dependency of ["react", "vite", "@supabase/supabase-js", "tailwindcss"]) {
   if (!pkg.includes(`\"${dependency}\"`)) throw new Error(`Frontend dependency missing: ${dependency}`);
@@ -53,6 +55,15 @@ for (const protectedPhrase of ["Commercial facts are protected", "cannot be edit
   if (!quoteBuilder.includes(protectedPhrase)) throw new Error(`Quote Builder protection missing: ${protectedPhrase}`);
 }
 if (!makeover.includes("Approve for quote") || !makeover.includes("approveJobMakeover") || !makeover.includes("visual only")) throw new Error("Paver Makeover must require explicit approval and remain visual-only");
+
+
+if (dashboard.includes("/assets/makquote-dashboard-logo.jpg")) throw new Error("Dashboard must not render the broken combined MakQuote JPG hero");
+for (const phrase of ["/assets/makquote-mq-logo.svg", "MEASURE. VISUALISE. COST. QUOTE.", "PAVING", "object-contain", "loading=\"eager\"", "decoding=\"async\""]) {
+  if (!dashboard.includes(phrase)) throw new Error(`Dashboard hero contract missing: ${phrase}`);
+}
+if (!makquoteLogo.includes("<svg") || !makquoteLogo.includes("mq-silver") || !makquoteLogo.includes("mq-orange")) {
+  throw new Error("MakQuote dashboard MQ logo asset must be a standalone vector logo");
+}
 
 for (const route of ["customers", "customers/:customerId", "customers/:customerId/jobs/new", "jobs/:jobId", "quotes/new", "quotes/:quoteId", "quote-builder", "makeover", "branding", "price-book", "settings"]) {
   if (!app.includes(route)) throw new Error(`MakQuote route missing: ${route}`);
