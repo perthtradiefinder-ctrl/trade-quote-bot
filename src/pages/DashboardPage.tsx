@@ -1,7 +1,7 @@
 import { ArrowRight, Image, LayoutTemplate, Plus, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { EmptyState, ErrorBanner, LoadingBlock, Status } from "../components/ui";
+import { EmptyState, ErrorBanner, LoadingBlock, QuickQuoteMark, Status } from "../components/ui";
 import { useBusiness } from "../features/business/BusinessProvider";
 import { listCustomers, listJobs, listQuotes } from "../lib/data";
 import type { Customer, Job, QuoteSummary } from "../lib/types";
@@ -19,10 +19,10 @@ const dashboardBackground = {
 const makquoteHeroTexture = {
   backgroundColor: "#12161C",
   backgroundImage: [
-    "radial-gradient(circle at 17% 18%, rgba(255,100,0,0.22), transparent 26%)",
-    "linear-gradient(116deg, transparent 0 70%, rgba(255,100,0,0.64) 70.2%, rgba(255,100,0,0.1) 71%, transparent 73%)",
-    "linear-gradient(145deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02) 42%, rgba(0,0,0,0.42))",
-    "repeating-linear-gradient(122deg, rgba(255,255,255,0.032) 0px, rgba(255,255,255,0.032) 1px, transparent 1px, transparent 15px)",
+    "radial-gradient(circle at 15% 18%, rgba(255,100,0,0.18), transparent 28%)",
+    "linear-gradient(116deg, transparent 0 72%, rgba(255,100,0,0.58) 72.2%, rgba(255,100,0,0.12) 73%, transparent 75%)",
+    "linear-gradient(145deg, rgba(255,255,255,0.07), rgba(255,255,255,0.018) 42%, rgba(0,0,0,0.38))",
+    "repeating-linear-gradient(122deg, rgba(255,255,255,0.028) 0px, rgba(255,255,255,0.028) 1px, transparent 1px, transparent 15px)",
   ].join(","),
 };
 
@@ -58,16 +58,14 @@ export function DashboardPage() {
           style={makquoteHeroTexture}
         >
           <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.06),transparent_46%,rgba(0,0,0,0.24))]" />
-          <img
-            src="/assets/makquote-full-logo.svg"
-            alt="MakQuote logo"
-            width={760}
-            height={230}
-            loading="eager"
-            decoding="async"
-            className="relative h-auto w-full max-w-[350px] shrink-0 object-contain drop-shadow-[0_12px_18px_rgba(0,0,0,0.5)] sm:max-w-[420px]"
-          />
-          <p className="relative mt-1 text-[10px] font-black text-slate-100 sm:text-xs">MEASURE. VISUALISE. COST. QUOTE.</p>
+          <div className="relative flex flex-col items-center drop-shadow-[0_12px_18px_rgba(0,0,0,0.52)]" aria-label="MakQuote logo">
+            <QuickQuoteMark size={96} inverse />
+            <h1 className="mt-2 text-[42px] font-black leading-none sm:text-[54px]">
+              <span className="bg-gradient-to-b from-white via-[#D8D8D8] to-[#8A8A8A] bg-clip-text text-transparent">MAK</span>
+              <span className="bg-gradient-to-b from-[#FF8A2A] via-[#FF6400] to-[#D94F00] bg-clip-text text-transparent">QUOTE</span>
+            </h1>
+          </div>
+          <p className="relative mt-3 text-[10px] font-black text-slate-100 sm:text-xs">MEASURE. VISUALISE. COST. QUOTE.</p>
           <p className="relative mt-1 text-[12px] font-black text-[#FF6400] sm:text-sm">PAVING</p>
         </section>
 

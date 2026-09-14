@@ -1,6 +1,6 @@
 # CURRENT_STATE
 
-Last verified: 2026-09-13 Australia/Perth
+Last verified: 2026-09-14 Australia/Perth
 
 ## CURRENT GATE
 
@@ -61,6 +61,25 @@ The following remain V1.1+ and are not required for this release:
 - custom customer domains;
 - automatic supplier/live price feeds.
 
+
+## PR #50 — MAKQUOTE HOME HERO SAFARI UAT FIX — MERGED
+
+Follow-up Home dashboard UAT correction for iPhone Safari.
+
+Problem observed in production after PR #49:
+
+- the full-logo SVG wordmark rendered too dark/faded on iPhone Safari;
+- the rebuilt asset still did not closely match the supplied premium MakQuote artwork;
+- the Home hero looked like an image/card rather than a clean top-centred premium header.
+
+Resolution:
+
+- dashboard hero renders a Safari-safe DOM logo composition using the existing locked MQ mark plus real `MAKQUOTE` text;
+- slogan remains centred as `MEASURE. VISUALISE. COST. QUOTE.`;
+- `PAVING` remains centred beneath the slogan;
+- no broken combined JPG, MQ-only SVG asset or full-wordmark SVG asset is rendered by the dashboard;
+- existing Home buttons, stats, Recent Quotes and navigation remain unchanged;
+- deterministic pricing, quote versioning, customer response, Supabase/RLS and Xero flows are unchanged.
 ## PR #40 — MAKQUOTE V1 FINISHING INTEGRATION — MERGED
 
 PR #40 `MakQuote V1 finishing integration` was merged only after the guarded release-candidate head remained unchanged and its exact-head verification was green.
