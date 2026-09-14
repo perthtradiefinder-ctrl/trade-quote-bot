@@ -46,15 +46,37 @@ function withPurpose(materialName: string, purpose: "base" | "bedding"): string 
   return `${clean} ${purpose}`;
 }
 
+function normalizeCourseCount(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  const normalized = value.toLowerCase();
+  const words: Record<string, string> = {
+    one: "1",
+    two: "2",
+    three: "3",
+    four: "4",
+    five: "5",
+    six: "6",
+    seven: "7",
+    eight: "8",
+    nine: "9",
+  };
+  return words[normalized] ?? normalized;
+}
+
 function confirmedColourSummary(context: string): string | null {
   const normalized = context.replace(/\s+/g, " ").trim();
-  const main = /(?:main(?:\s+paving)?\s+colour|main\s+field(?:\s+colour)?)\s*[:=-]?\s*([a-z][a-z -]{1,30})/i.exec(normalized)?.[1]?.trim();
-  const border = /([a-z][a-z -]{1,30})\s+(?:feature\s+)?border/i.exec(normalized)?.[1]?.trim()
-    ?? /border(?:\s+colour)?\s*[:=-]?\s*([a-z][a-z -]{1,30})/i.exec(normalized)?.[1]?.trim();
-  const courses = /(?:border[^.;,]{0,45})\b([1-9])\s*course(?:s)?\b/i.exec(normalized)?.[1]
-    ?? /\b([1-9])\s*course(?:s)?\s+(?:inset\s+)?border\b/i.exec(normalized)?.[1];
-  const inset = /\b([1-9])\s*course(?:s)?\s+in\b/i.exec(normalized)?.[1]
-    ?? /\b([1-9])\s*course(?:s)?\s+inset\b/i.exec(normalized)?.[1];
+  const main = /(?:main(?:\s+paving)?\s+field(?:\s+colour)?|main(?:\s+paving)?\s+colour)\s*[:=-]?\s*([a-z][a-z -]{1,30}?)(?=[,.;]|$)/i.exec(normalized)?.[1]?.trim()
+    ?? /(?:main(?:\s+paving)?\s+colour|main\s+field(?:\s+colour)?)\s*[:=-]?\s*([a-z][a-z -]{1,30})/i.exec(normalized)?.[1]?.trim();
+  const border = /(?:feature\s+)?border(?:\s+colour)?\s*[:=-]\s*([a-z][a-z -]{1,30}?)(?=[,.;]|$)/i.exec(normalized)?.[1]?.trim()
+    ?? /\b([a-z][a-z -]{1,30}?)\s+(?:feature\s+)?border\b/i.exec(normalized)?.[1]?.trim();
+  const courses = normalizeCourseCount(
+    /(?:feature\s+)?border[^.;]{0,100}?\b([1-9]|one|two|three|four|five|six|seven|eight|nine)\s*course(?:s)?\b/i.exec(normalized)?.[1]
+      ?? /\b([1-9]|one|two|three|four|five|six|seven|eight|nine)\s*course(?:s)?\s+(?:wide\s+)?(?:feature\s+)?border\b/i.exec(normalized)?.[1],
+  );
+  const inset = normalizeCourseCount(
+    /positioned\s+([1-9]|one|two|three|four|five|six|seven|eight|nine)\s*course(?:s)?\s+in\b/i.exec(normalized)?.[1]
+      ?? /\b([1-9]|one|two|three|four|five|six|seven|eight|nine)\s*course(?:s)?\s+(?:inset|in\b)/i.exec(normalized)?.[1],
+  );
   if (!main && !border) return null;
   const detail = [main ? `${main} main field` : null, border ? `${border} border` : null, courses ? `${courses}-course` : null, inset ? `${inset} course${inset === "1" ? "" : "s"} inset` : null].filter(Boolean);
   return detail.join(" · ");
