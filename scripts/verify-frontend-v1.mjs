@@ -15,7 +15,7 @@ const files = await Promise.all([
   readFile("src/pages/QuoteBuilderPage.tsx", "utf8"),
   readFile("src/pages/MakeoverPage.tsx", "utf8"),
   readFile("src/pages/DashboardPage.tsx", "utf8"),
-  readFile("public/assets/makquote-mq-logo.svg", "utf8"),
+  readFile("public/assets/makquote-full-logo.svg", "utf8"),
 ]);
 
 const [pkg, supabaseClient, auth, business, wizard, quoteDetail, data, pricingFunction, extractFunction, netlify, app, quoteBuilder, makeover, dashboard, makquoteLogo] = files;
@@ -58,11 +58,12 @@ if (!makeover.includes("Approve for quote") || !makeover.includes("approveJobMak
 
 
 if (dashboard.includes("/assets/makquote-dashboard-logo.jpg")) throw new Error("Dashboard must not render the broken combined MakQuote JPG hero");
-for (const phrase of ["/assets/makquote-mq-logo.svg", "MEASURE. VISUALISE. COST. QUOTE.", "PAVING", "object-contain", "loading=\"eager\"", "decoding=\"async\""]) {
+if (dashboard.includes("/assets/makquote-mq-logo.svg")) throw new Error("Dashboard must render the full MakQuote wordmark, not only the MQ mark");
+for (const phrase of ["/assets/makquote-full-logo.svg", "MEASURE. VISUALISE. COST. QUOTE.", "PAVING", "object-contain", "max-w-[350px]", "loading=\"eager\"", "decoding=\"async\""]) {
   if (!dashboard.includes(phrase)) throw new Error(`Dashboard hero contract missing: ${phrase}`);
 }
-if (!makquoteLogo.includes("<svg") || !makquoteLogo.includes("mq-silver") || !makquoteLogo.includes("mq-orange")) {
-  throw new Error("MakQuote dashboard MQ logo asset must be a standalone vector logo");
+if (!makquoteLogo.includes("<svg") || !makquoteLogo.includes("mq-word-silver") || !makquoteLogo.includes("mq-word-orange") || !makquoteLogo.includes(">MAK<") || !makquoteLogo.includes(">QUOTE<")) {
+  throw new Error("MakQuote dashboard logo asset must be a standalone full wordmark vector logo");
 }
 
 for (const route of ["customers", "customers/:customerId", "customers/:customerId/jobs/new", "jobs/:jobId", "quotes/new", "quotes/:quoteId", "quote-builder", "makeover", "branding", "price-book", "settings"]) {
