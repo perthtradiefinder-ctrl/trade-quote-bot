@@ -1,7 +1,7 @@
 import { ArrowRight, Image, LayoutTemplate, Plus, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { EmptyState, ErrorBanner, LoadingBlock, QuickQuoteMark, Status } from "../components/ui";
+import { EmptyState, ErrorBanner, LoadingBlock, Status } from "../components/ui";
 import { useBusiness } from "../features/business/BusinessProvider";
 import { listCustomers, listJobs, listQuotes } from "../lib/data";
 import type { Customer, Job, QuoteSummary } from "../lib/types";
@@ -43,11 +43,11 @@ export function DashboardPage() {
       <div className="pointer-events-none absolute right-[-16%] top-0 h-[300px] w-[62%] rotate-[35deg] border-l border-[#FF6400]/70 bg-gradient-to-r from-transparent via-[#FF6400]/5 to-[#FF6400]/15 shadow-[-2px_0_18px_rgba(255,100,0,0.35)]" />
       <div className="relative mx-auto w-full max-w-5xl px-4 pb-8 pt-4 sm:px-6 lg:px-8 lg:pt-6">
         <section className="flex flex-col items-center justify-center pb-6 pt-1 text-center sm:pb-8">
-          <div className="drop-shadow-[0_12px_20px_rgba(0,0,0,0.5)]"><QuickQuoteMark size={92} inverse /></div>
-          <div className="mt-1 text-[31px] font-black leading-none tracking-[-0.055em] sm:text-4xl">
-            <span className="bg-gradient-to-b from-white via-[#D8D8D8] to-[#8A8A8A] bg-clip-text text-transparent">MAK</span><span className="bg-gradient-to-b from-[#FF8A2A] via-[#FF6400] to-[#D94F00] bg-clip-text text-transparent">QUOTE</span>
-          </div>
-          <div className="mt-2 text-[9px] font-bold uppercase tracking-[0.29em] text-slate-200 sm:text-[10px]">Measure. Visualise. Cost. Quote.</div>
+          <img
+            src="/assets/makquote-dashboard-logo.jpg"
+            alt="MakQuote — Measure. Visualise. Cost. Quote."
+            className="w-full max-w-[420px] rounded-[6px] object-contain drop-shadow-[0_12px_20px_rgba(0,0,0,0.5)]"
+          />
           <div className="mt-2 text-[10px] font-black uppercase tracking-[0.32em] text-slate-400">Paving</div>
         </section>
 
