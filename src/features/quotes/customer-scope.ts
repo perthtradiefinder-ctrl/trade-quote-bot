@@ -68,6 +68,7 @@ function confirmedColourSummary(context: string): string | null {
   const main = /(?:main(?:\s+paving)?\s+field(?:\s+colour)?|main(?:\s+paving)?\s+colour)\s*[:=-]?\s*([a-z][a-z -]{1,30}?)(?=[,.;]|$)/i.exec(normalized)?.[1]?.trim()
     ?? /(?:main(?:\s+paving)?\s+colour|main\s+field(?:\s+colour)?)\s*[:=-]?\s*([a-z][a-z -]{1,30})/i.exec(normalized)?.[1]?.trim();
   const border = /(?:feature\s+)?border(?:\s+colour)?\s*[:=-]\s*([a-z][a-z -]{1,30}?)(?=[,.;]|$)/i.exec(normalized)?.[1]?.trim()
+    ?? /(?:feature\s+)?border(?:\s+colour)?\s+([a-z][a-z -]{1,30}?)(?=\s*[,.;])/i.exec(normalized)?.[1]?.trim()
     ?? /\b([a-z][a-z -]{1,30}?)\s+(?:feature\s+)?border\b/i.exec(normalized)?.[1]?.trim();
   const courses = normalizeCourseCount(
     /(?:feature\s+)?border[^.;]{0,100}?\b([1-9]|one|two|three|four|five|six|seven|eight|nine)\s*course(?:s)?\b/i.exec(normalized)?.[1]
@@ -80,6 +81,15 @@ function confirmedColourSummary(context: string): string | null {
   if (!main && !border) return null;
   const detail = [main ? `${main} main field` : null, border ? `${border} border` : null, courses ? `${courses}-course` : null, inset ? `${inset} course${inset === "1" ? "" : "s"} inset` : null].filter(Boolean);
   return detail.join(" · ");
+}
+
+function confirmedPatternSummary(context: string): string | null {
+  const normalized = context.replace(/\s+/g, " ").trim();
+  const supported = "herringbone|basket\\s+weave|stretcher\\s+bond|stack\\s+bond|running\\s+bond";
+  const pattern = new RegExp(`\\b(${supported})\\s+(?:laying\\s+)?pattern(?:\\s+confirmed)?\\b`, "i").exec(normalized)?.[1]
+    ?? new RegExp(`(?:laying\\s+)?pattern\\s*[:=-]\\s*(${supported})\\b`, "i").exec(normalized)?.[1];
+  if (!pattern) return null;
+  return pattern.toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 export function buildCustomerScopeDraft(input: CustomerScopeInput): CustomerScopeDraft {
@@ -109,6 +119,8 @@ export function buildCustomerScopeDraft(input: CustomerScopeInput): CustomerScop
   const accessLine = input.operationalContext.split(/\n+/).find((line) => /access/i.test(line) && /barrow|wheelbarrow|brick\s*barrow|easy|good/i.test(line));
   const colourSummary = confirmedColourSummary(input.operationalContext);
   if (colourSummary) parts.push(`Confirmed paving finish: ${colourSummary}`);
+  const patternSummary = confirmedPatternSummary(input.operationalContext);
+  if (patternSummary) parts.push(`Confirmed laying pattern: ${patternSummary}`);
   const message = parts.map(sentence).join(" ");
 
   const assumptions: string[] = [];
