@@ -62,7 +62,7 @@ if (dashboard.includes("/assets/makquote-mq-logo.svg")) throw new Error("Dashboa
 for (const phrase of ["/assets/makquote-full-logo.svg", "MEASURE. VISUALISE. COST. QUOTE.", "PAVING", "object-contain", "max-w-[350px]", "loading=\"eager\"", "decoding=\"async\""]) {
   if (!dashboard.includes(phrase)) throw new Error(`Dashboard hero contract missing: ${phrase}`);
 }
-if (!makquoteLogo.includes("<svg") || !makquoteLogo.includes("mq-word-silver") || !makquoteLogo.includes("mq-word-orange")) {
+if (!makquoteLogo.includes("<svg") || !makquoteLogo.includes("mq-word-silver") || !makquoteLogo.includes("mq-word-orange") || !makquoteLogo.includes(">MAK<") || !makquoteLogo.includes(">QUOTE<")) {
   throw new Error("MakQuote dashboard logo asset must be a standalone full wordmark vector logo");
 }
 
