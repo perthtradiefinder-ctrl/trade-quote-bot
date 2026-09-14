@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="230" viewBox="0 0 760 230" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">MakQuote full logo</title>
+  <desc id="desc">Premium MQ monogram and MAKQUOTE wordmark.</desc>
+  <defs>
+    <linearGradient id="mq-mark-silver" x1="205" y1="8" x2="392" y2="142" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset="0.34" stop-color="#D8D8D8"/>
+      <stop offset="0.68" stop-color="#8F8F8F"/>
+      <stop offset="1" stop-color="#F5F5F5"/>
+    </linearGradient>
+    <linearGradient id="mq-mark-orange" x1="434" y1="10" x2="512" y2="150" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FF9A38"/>
+      <stop offset="0.5" stop-color="#FF6400"/>
+      <stop offset="1" stop-color="#D94F00"/>
+    </linearGradient>
+    <linearGradient id="mq-word-silver" x1="34" y1="146" x2="355" y2="214" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset="0.45" stop-color="#D0D0D0"/>
+      <stop offset="1" stop-color="#8F8F8F"/>
+    </linearGradient>
+    <linearGradient id="mq-word-orange" x1="388" y1="146" x2="725" y2="214" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FF8A26"/>
+      <stop offset="0.5" stop-color="#FF6400"/>
+      <stop offset="1" stop-color="#D94F00"/>
+    </linearGradient>
+    <filter id="premium-depth" x="0" y="0" width="760" height="230" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="8" stdDeviation="5" flood-color="#000000" flood-opacity="0.48"/>
+    </filter>
+  </defs>
+  <g filter="url(#premium-depth)">
+    <path d="M197 130V20h30l48 54 48-54h18v35l-66 72-55-62v65h-23Z" fill="url(#mq-mark-silver)"/>
+    <path d="M421 20a61 61 0 1 1-15 119l20-27a30.5 30.5 0 1 0 11-59.5L421 20Z" fill="url(#mq-mark-orange)"/>
+    <path d="M421 78h28l45 53h-37l-36-43V78Z" fill="url(#mq-mark-orange)"/>
+    <path d="M69 198v-65h18l26 32 26-32h18v65h-20v-35l-24 29h-2l-24-29v35H69Z" fill="url(#mq-word-silver)"/>
+    <path d="M172 198l31-65h23l31 65h-23l-5-11h-31l-5 11h-21Zm33-27h17l-8-18-9 18Z" fill="url(#mq-word-silver)"/>
+    <path d="M269 198v-65h21v25l27-25h29l-31 28 33 37h-29l-20-23-9 8v15h-21Z" fill="url(#mq-word-silver)"/>
+    <path d="M393 199c-25 0-43-15-43-34s18-34 43-34 43 15 43 34c0 8-3 15-8 21l11 12h-25l-3-4c-6 3-12 5-18 5Zm0-18c12 0 22-7 22-16s-10-16-22-16-22 7-22 16 10 16 22 16Z" fill="url(#mq-word-orange)"/>
+    <path d="M452 170v-37h22v36c0 8 7 13 18 13s18-5 18-13v-36h22v37c0 18-15 29-40 29s-40-11-40-29Z" fill="url(#mq-word-orange)"/>
+    <path d="M548 198v-65h63v17h-42v8h38v16h-38v8h43v16h-64Z" fill="url(#mq-word-orange)"/>
+    <path d="M647 198v-48h-27v-17h76v17h-27v48h-22Z" fill="url(#mq-word-orange)"/>
+    <path d="M707 198v-65h21v65h-21Z" fill="url(#mq-word-orange)" opacity="0"/>
+  </g>
+</svg>
