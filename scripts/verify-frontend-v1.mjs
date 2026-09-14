@@ -15,10 +15,9 @@ const files = await Promise.all([
   readFile("src/pages/QuoteBuilderPage.tsx", "utf8"),
   readFile("src/pages/MakeoverPage.tsx", "utf8"),
   readFile("src/pages/DashboardPage.tsx", "utf8"),
-  readFile("public/assets/makquote-full-logo.svg", "utf8"),
 ]);
 
-const [pkg, supabaseClient, auth, business, wizard, quoteDetail, data, pricingFunction, extractFunction, netlify, app, quoteBuilder, makeover, dashboard, makquoteLogo] = files;
+const [pkg, supabaseClient, auth, business, wizard, quoteDetail, data, pricingFunction, extractFunction, netlify, app, quoteBuilder, makeover, dashboard] = files;
 
 for (const dependency of ["react", "vite", "@supabase/supabase-js", "tailwindcss"]) {
   if (!pkg.includes(`\"${dependency}\"`)) throw new Error(`Frontend dependency missing: ${dependency}`);
@@ -57,13 +56,11 @@ for (const protectedPhrase of ["Commercial facts are protected", "cannot be edit
 if (!makeover.includes("Approve for quote") || !makeover.includes("approveJobMakeover") || !makeover.includes("visual only")) throw new Error("Paver Makeover must require explicit approval and remain visual-only");
 
 
-if (dashboard.includes("/assets/makquote-dashboard-logo.jpg")) throw new Error("Dashboard must not render the broken combined MakQuote JPG hero");
-if (dashboard.includes("/assets/makquote-mq-logo.svg")) throw new Error("Dashboard must render the full MakQuote wordmark, not only the MQ mark");
-for (const phrase of ["/assets/makquote-full-logo.svg", "MEASURE. VISUALISE. COST. QUOTE.", "PAVING", "object-contain", "max-w-[350px]", "loading=\"eager\"", "decoding=\"async\""]) {
-  if (!dashboard.includes(phrase)) throw new Error(`Dashboard hero contract missing: ${phrase}`);
+for (const brokenHero of ["/assets/makquote-dashboard-logo.jpg", "/assets/makquote-mq-logo.svg", "/assets/makquote-full-logo.svg"]) {
+  if (dashboard.includes(brokenHero)) throw new Error(`Dashboard must not render image-based MakQuote hero asset: ${brokenHero}`);
 }
-if (!makquoteLogo.includes("<svg") || !makquoteLogo.includes("mq-word-silver") || !makquoteLogo.includes("mq-word-orange") || !makquoteLogo.includes(">MAK<") || !makquoteLogo.includes(">QUOTE<")) {
-  throw new Error("MakQuote dashboard logo asset must be a standalone full wordmark vector logo");
+for (const phrase of ["QuickQuoteMark", ">MAK<", ">QUOTE<", "MEASURE. VISUALISE. COST. QUOTE.", "PAVING", "bg-clip-text", "text-transparent"]) {
+  if (!dashboard.includes(phrase)) throw new Error(`Dashboard hero contract missing: ${phrase}`);
 }
 
 for (const route of ["customers", "customers/:customerId", "customers/:customerId/jobs/new", "jobs/:jobId", "quotes/new", "quotes/:quoteId", "quote-builder", "makeover", "branding", "price-book", "settings"]) {
