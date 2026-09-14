@@ -82,6 +82,15 @@ function confirmedColourSummary(context: string): string | null {
   return detail.join(" · ");
 }
 
+function confirmedPatternSummary(context: string): string | null {
+  const normalized = context.replace(/\s+/g, " ").trim();
+  const supported = "herringbone|basket\\s+weave|stretcher\\s+bond|stack\\s+bond|running\\s+bond";
+  const pattern = new RegExp(`\\b(${supported})\\s+(?:laying\\s+)?pattern(?:\\s+confirmed)?\\b`, "i").exec(normalized)?.[1]
+    ?? new RegExp(`(?:laying\\s+)?pattern\\s*[:=-]\\s*(${supported})\\b`, "i").exec(normalized)?.[1];
+  if (!pattern) return null;
+  return pattern.toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
 export function buildCustomerScopeDraft(input: CustomerScopeInput): CustomerScopeDraft {
   const parts: string[] = [];
   const area = Number(input.areaM2);
@@ -109,6 +118,8 @@ export function buildCustomerScopeDraft(input: CustomerScopeInput): CustomerScop
   const accessLine = input.operationalContext.split(/\n+/).find((line) => /access/i.test(line) && /barrow|wheelbarrow|brick\s*barrow|easy|good/i.test(line));
   const colourSummary = confirmedColourSummary(input.operationalContext);
   if (colourSummary) parts.push(`Confirmed paving finish: ${colourSummary}`);
+  const patternSummary = confirmedPatternSummary(input.operationalContext);
+  if (patternSummary) parts.push(`Confirmed laying pattern: ${patternSummary}`);
   const message = parts.map(sentence).join(" ");
 
   const assumptions: string[] = [];
