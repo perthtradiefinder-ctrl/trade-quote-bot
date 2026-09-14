@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, Image, LayoutTemplate, Palette, Plus, Users } from "lucide-react";
+import { ArrowRight, Image, LayoutTemplate, Plus, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { EmptyState, ErrorBanner, LoadingBlock, Status } from "../components/ui";
@@ -40,9 +40,7 @@ export function DashboardPage() {
           <Link to="/quotes/describe" className="flex min-h-28 flex-col items-center justify-center rounded-[18px] bg-[#FF6400] px-3 text-center text-white shadow-[0_10px_28px_rgba(255,100,0,0.25)] transition hover:bg-[#E85B00]"><Plus size={28} strokeWidth={2.4} /><span className="mt-2 text-sm font-black">New Quote</span><span className="mt-1 text-[11px] font-medium text-orange-100">Speak, type or add photos</span></Link>
           <Link to="/makeover" className="flex min-h-28 flex-col items-center justify-center rounded-[18px] bg-white px-3 text-center text-[#1F2328] shadow-[0_8px_24px_rgba(0,0,0,0.18)]"><Image size={28} strokeWidth={2.2} /><span className="mt-2 text-sm font-black">Makeover</span><span className="mt-1 text-[11px] font-medium text-slate-500">Upload &amp; visualise</span></Link>
           <Link to="/quote-builder" className="flex min-h-24 flex-col items-center justify-center rounded-[18px] bg-white px-3 text-center text-[#1F2328] shadow-[0_8px_24px_rgba(0,0,0,0.18)]"><LayoutTemplate size={24} strokeWidth={2.2} /><span className="mt-2 text-sm font-black">Quote Builder</span><span className="mt-1 text-[11px] font-medium text-slate-500">Customer presentation</span></Link>
-          <Link to="/branding" className="flex min-h-24 flex-col items-center justify-center rounded-[18px] bg-white px-3 text-center text-[#1F2328] shadow-[0_8px_24px_rgba(0,0,0,0.18)]"><Palette size={24} strokeWidth={2.2} /><span className="mt-2 text-sm font-black">Branding</span><span className="mt-1 text-[11px] font-medium text-slate-500">Logo, colours &amp; tagline</span></Link>
           <Link to="/customers" className="flex min-h-24 flex-col items-center justify-center rounded-[18px] bg-white px-3 text-center text-[#1F2328] shadow-[0_8px_24px_rgba(0,0,0,0.18)]"><Users size={24} strokeWidth={2.2} /><span className="mt-2 text-sm font-black">Customers</span></Link>
-          <Link to="/price-book" className="flex min-h-24 flex-col items-center justify-center rounded-[18px] bg-white px-3 text-center text-[#1F2328] shadow-[0_8px_24px_rgba(0,0,0,0.18)]"><BookOpen size={24} strokeWidth={2.2} /><span className="mt-2 text-sm font-black">Price Book</span></Link>
         </div>
 
         {error ? <div className="mt-4"><ErrorBanner message={error} /></div> : null}
