@@ -12,16 +12,30 @@ export const qq = {
 
 /**
  * Stable internal component name retained to avoid needless churn. The visible
- * mark is the locked MAKQUOTE MQ monogram: geometric M + circular Q with an
- * orange arc/tail. `inverse` is for dark surfaces.
+ * mark is the locked MAKQUOTE MQ monogram. The premium treatment uses metallic
+ * silver and orange gradients on dark surfaces while preserving the same mark.
  */
 export function QuickQuoteMark({ size = 38, inverse = false }: { size?: number; inverse?: boolean }) {
-  const base = inverse ? "#FFFFFF" : qq.ink;
+  const base = inverse ? "url(#mq-silver)" : qq.ink;
+  const orange = inverse ? "url(#mq-orange)" : qq.orange;
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-label="MakQuote MQ mark" role="img">
+      <defs>
+        <linearGradient id="mq-silver" x1="8" y1="7" x2="52" y2="57" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#FFFFFF" />
+          <stop offset="0.34" stopColor="#D9D9D9" />
+          <stop offset="0.7" stopColor="#8C8C8C" />
+          <stop offset="1" stopColor="#F5F5F5" />
+        </linearGradient>
+        <linearGradient id="mq-orange" x1="40" y1="9" x2="58" y2="56" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#FF8A2A" />
+          <stop offset="0.48" stopColor="#FF6400" />
+          <stop offset="1" stopColor="#D94F00" />
+        </linearGradient>
+      </defs>
       <path d="M5 54V12h11l16 18 16-18h6v13L32 49 14 29v25H5Z" fill={base} />
-      <path d="M39 12a23 23 0 1 1-5.6 44.9l7.4-10.1A11.5 11.5 0 1 0 45 24.3L39 12Z" fill="#FF6400" />
-      <path d="M39 33h10l12 16-8 6-14-18v-4Z" fill="#FF6400" />
+      <path d="M39 12a23 23 0 1 1-5.6 44.9l7.4-10.1A11.5 11.5 0 1 0 45 24.3L39 12Z" fill={orange} />
+      <path d="M39 33h10l12 16-8 6-14-18v-4Z" fill={orange} />
     </svg>
   );
 }
