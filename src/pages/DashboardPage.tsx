@@ -1,10 +1,20 @@
 import { ArrowRight, Image, LayoutTemplate, Plus, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { EmptyState, ErrorBanner, LoadingBlock, Status } from "../components/ui";
+import { EmptyState, ErrorBanner, LoadingBlock, QuickQuoteMark, Status } from "../components/ui";
 import { useBusiness } from "../features/business/BusinessProvider";
 import { listCustomers, listJobs, listQuotes } from "../lib/data";
 import type { Customer, Job, QuoteSummary } from "../lib/types";
+
+const dashboardBackground = {
+  backgroundColor: "#111418",
+  backgroundImage: [
+    "radial-gradient(circle at 20% 18%, rgba(255,100,0,0.16), transparent 24%)",
+    "radial-gradient(circle at 74% 34%, rgba(255,255,255,0.035), transparent 30%)",
+    "linear-gradient(135deg, rgba(255,255,255,0.025) 0%, rgba(255,255,255,0) 30%, rgba(0,0,0,0.22) 70%)",
+    "repeating-linear-gradient(118deg, rgba(255,255,255,0.018) 0px, rgba(255,255,255,0.018) 1px, transparent 1px, transparent 14px)",
+  ].join(","),
+};
 
 export function DashboardPage() {
   const { business } = useBusiness();
@@ -29,20 +39,30 @@ export function DashboardPage() {
   const activeJobs = useMemo(() => jobs.filter((job) => !["completed", "cancelled"].includes(job.status)).length, [jobs]);
 
   return (
-    <main className="min-h-[calc(100vh-74px)] bg-[#1F2328] pb-28 text-white lg:pb-10">
-      <div className="mx-auto w-full max-w-5xl px-4 pb-8 pt-5 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-2 gap-3">
-          <Link to="/quotes/describe" className="flex min-h-28 flex-col items-center justify-center rounded-[18px] bg-[#FF6400] px-3 text-center text-white shadow-[0_10px_28px_rgba(255,100,0,0.25)] transition hover:bg-[#E85B00]"><Plus size={28} strokeWidth={2.4} /><span className="mt-2 text-sm font-black">New Quote</span><span className="mt-1 text-[11px] font-medium text-orange-100">Speak, type or add photos</span></Link>
-          <Link to="/makeover" className="flex min-h-28 flex-col items-center justify-center rounded-[18px] bg-white px-3 text-center text-[#1F2328] shadow-[0_8px_24px_rgba(0,0,0,0.18)]"><Image size={28} strokeWidth={2.2} /><span className="mt-2 text-sm font-black">Makeover</span><span className="mt-1 text-[11px] font-medium text-slate-500">Upload &amp; visualise</span></Link>
-          <Link to="/quote-builder" className="flex min-h-24 flex-col items-center justify-center rounded-[18px] bg-white px-3 text-center text-[#1F2328] shadow-[0_8px_24px_rgba(0,0,0,0.18)]"><LayoutTemplate size={24} strokeWidth={2.2} /><span className="mt-2 text-sm font-black">Quote Builder</span><span className="mt-1 text-[11px] font-medium text-slate-500">Customer presentation</span></Link>
-          <Link to="/customers" className="flex min-h-24 flex-col items-center justify-center rounded-[18px] bg-white px-3 text-center text-[#1F2328] shadow-[0_8px_24px_rgba(0,0,0,0.18)]"><Users size={24} strokeWidth={2.2} /><span className="mt-2 text-sm font-black">Customers</span></Link>
+    <main className="relative min-h-screen overflow-hidden pb-28 text-white lg:pb-10" style={dashboardBackground}>
+      <div className="pointer-events-none absolute right-[-16%] top-0 h-[300px] w-[62%] rotate-[35deg] border-l border-[#FF6400]/70 bg-gradient-to-r from-transparent via-[#FF6400]/5 to-[#FF6400]/15 shadow-[-2px_0_18px_rgba(255,100,0,0.35)]" />
+      <div className="relative mx-auto w-full max-w-5xl px-4 pb-8 pt-4 sm:px-6 lg:px-8 lg:pt-6">
+        <section className="flex flex-col items-center justify-center pb-6 pt-1 text-center sm:pb-8">
+          <div className="drop-shadow-[0_12px_20px_rgba(0,0,0,0.5)]"><QuickQuoteMark size={92} inverse /></div>
+          <div className="mt-1 text-[31px] font-black leading-none tracking-[-0.055em] sm:text-4xl">
+            <span className="bg-gradient-to-b from-white via-[#D8D8D8] to-[#8A8A8A] bg-clip-text text-transparent">MAK</span><span className="bg-gradient-to-b from-[#FF8A2A] via-[#FF6400] to-[#D94F00] bg-clip-text text-transparent">QUOTE</span>
+          </div>
+          <div className="mt-2 text-[9px] font-bold uppercase tracking-[0.29em] text-slate-200 sm:text-[10px]">Measure. Visualise. Cost. Quote.</div>
+          <div className="mt-2 text-[10px] font-black uppercase tracking-[0.32em] text-slate-400">Paving</div>
+        </section>
+
+        <div className="grid grid-cols-2 gap-3 sm:gap-4">
+          <Link to="/quotes/describe" className="flex min-h-28 flex-col items-center justify-center rounded-[22px] bg-[#FF6400] px-3 text-center text-white shadow-[0_14px_34px_rgba(255,100,0,0.28)] transition hover:bg-[#E85B00] sm:min-h-32"><Plus size={32} strokeWidth={2.35} /><span className="mt-2 text-[15px] font-black sm:text-base">New Quote</span><span className="mt-1 text-[11px] font-medium text-orange-100 sm:text-xs">Speak, type or add photos</span></Link>
+          <Link to="/makeover" className="flex min-h-28 flex-col items-center justify-center rounded-[22px] bg-white px-3 text-center text-[#1F2328] shadow-[0_12px_30px_rgba(0,0,0,0.34)] sm:min-h-32"><Image size={30} strokeWidth={2.2} /><span className="mt-2 text-[15px] font-black sm:text-base">Makeover</span><span className="mt-1 text-[11px] font-medium text-slate-500 sm:text-xs">Upload &amp; visualise</span></Link>
+          <Link to="/quote-builder" className="flex min-h-24 flex-col items-center justify-center rounded-[22px] bg-white px-3 text-center text-[#1F2328] shadow-[0_12px_30px_rgba(0,0,0,0.34)] sm:min-h-28"><LayoutTemplate size={25} strokeWidth={2.2} /><span className="mt-2 text-[15px] font-black sm:text-base">Quote Builder</span><span className="mt-1 text-[11px] font-medium text-slate-500 sm:text-xs">Customer presentation</span></Link>
+          <Link to="/customers" className="flex min-h-24 flex-col items-center justify-center rounded-[22px] bg-white px-3 text-center text-[#1F2328] shadow-[0_12px_30px_rgba(0,0,0,0.34)] sm:min-h-28"><Users size={26} strokeWidth={2.2} /><span className="mt-2 text-[15px] font-black sm:text-base">Customers</span></Link>
         </div>
 
         {error ? <div className="mt-4"><ErrorBanner message={error} /></div> : null}
         {loading ? <LoadingBlock label="Loading dashboard…" /> : <>
-          <section className="mt-5 overflow-hidden rounded-[18px] bg-white text-[#1F2328] shadow-[0_8px_24px_rgba(0,0,0,0.18)]"><div className="border-b border-slate-100 px-4 py-3 text-[11px] font-black uppercase tracking-[0.12em] text-slate-500">This week</div><div className="grid grid-cols-3 divide-x divide-slate-200">{[[String(quotes.length), "Quotes"], [String(accepted), "Accepted"], [String(activeJobs), "Active jobs"]].map(([value, label]) => <div key={label} className="px-3 py-4 text-center"><div className="text-2xl font-black tracking-[-0.04em]">{value}</div><div className="mt-1 text-[10px] font-bold text-slate-500">{label}</div></div>)}</div></section>
-          <div className="mt-6 flex items-end justify-between gap-3"><div><p className="text-[11px] font-black uppercase tracking-[0.12em] text-[#FF6400]">Recent quotes</p><h2 className="mt-1 text-xl font-black tracking-[-0.03em]">Latest work</h2></div><Link to="/quotes" className="text-xs font-bold text-slate-400 hover:text-white">View all</Link></div>
-          <div className="mt-3 overflow-hidden rounded-[18px] bg-white text-[#1F2328] shadow-[0_8px_24px_rgba(0,0,0,0.18)]">
+          <section className="mt-5 overflow-hidden rounded-[22px] bg-white text-[#1F2328] shadow-[0_12px_30px_rgba(0,0,0,0.34)]"><div className="border-b border-slate-100 px-4 py-3 text-[11px] font-black uppercase tracking-[0.14em] text-slate-500">This week</div><div className="grid grid-cols-3 divide-x divide-slate-200">{[[String(quotes.length), "Quotes"], [String(accepted), "Accepted"], [String(activeJobs), "Active jobs"]].map(([value, label]) => <div key={label} className="px-3 py-4 text-center"><div className="text-2xl font-black tracking-[-0.04em]">{value}</div><div className="mt-1 text-[10px] font-bold text-slate-500">{label}</div></div>)}</div></section>
+          <div className="mt-6 flex items-end justify-between gap-3"><div><p className="text-[11px] font-black uppercase tracking-[0.14em] text-[#FF6400]">Recent quotes</p><h2 className="mt-1 text-xl font-black tracking-[-0.03em]">Latest work</h2></div><Link to="/quotes" className="text-xs font-bold text-slate-400 hover:text-white">View all</Link></div>
+          <div className="mt-3 overflow-hidden rounded-[22px] bg-white text-[#1F2328] shadow-[0_12px_30px_rgba(0,0,0,0.34)]">
             {quotes.length === 0 ? <div className="p-4"><EmptyState title="No quotes yet" body="Create your first quote from site measurements and your approved Price Book." /></div> : quotes.slice(0, 6).map((quote, index) => { const job = jobById.get(quote.job_id); const customer = job ? customerById.get(job.customer_id) : undefined; return <Link key={quote.id} to={`/quotes/${quote.id}`} className={`flex min-h-[76px] items-center gap-3 px-4 py-3 transition hover:bg-slate-50 ${index ? "border-t border-slate-100" : ""}`}><div className="min-w-0 flex-1"><div className="flex min-w-0 items-center gap-2"><span className="truncate text-sm font-black">{customer?.display_name ?? "Customer"} <span className="font-medium text-slate-400">—</span> {job?.label ?? "Quote"}</span></div><div className="mt-1 flex items-center gap-2 text-[11px] text-slate-500"><span>Q-{String(quote.quote_number).padStart(4, "0")}</span><Status value={quote.status} /></div></div><ArrowRight size={18} className="shrink-0 text-slate-400" /></Link>; })}
           </div>
         </>}
