@@ -1,5 +1,5 @@
 import { Home, LogOut, Menu, Plus, ReceiptText, Users } from "lucide-react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { LoadingBlock, QuickQuoteMark } from "../components/ui";
 import { useAuth } from "../features/auth/AuthProvider";
 import { useBusiness } from "../features/business/BusinessProvider";
@@ -16,6 +16,8 @@ export function AppShell() {
   const { signOut } = useAuth();
   const { memberships, business, loading, error, selectBusiness } = useBusiness();
   const navigate = useNavigate();
+  const location = useLocation();
+  const isDashboard = location.pathname === "/";
 
   if (loading) return <LoadingBlock label="Loading business…" />;
   if (error) return <div className="min-h-screen bg-[#1F2328] p-6 text-sm text-red-300">{error}</div>;
@@ -34,43 +36,47 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen bg-[#FAFAFA] text-[#1F2328]">
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#1F2328]/98 text-white backdrop-blur">
-        <div className="mx-auto flex h-[74px] max-w-7xl items-center gap-3 px-4 sm:px-6 lg:px-8">
-          <button onClick={() => navigate("/")} className="flex min-w-0 items-center gap-2.5 text-left" aria-label="MakQuote dashboard">
-            <QuickQuoteMark size={42} inverse />
-            <div className="min-w-0 leading-none">
-              <div className="truncate text-[16px] font-black tracking-[-0.035em]">MAK<span className="text-[#FF6400]">QUOTE</span></div>
-              <div className="mt-1 truncate text-[8px] font-bold uppercase tracking-[0.15em] text-slate-300">Measure. Visualise. Cost. Quote.</div>
-              <div className="mt-1 truncate text-[8px] font-bold uppercase tracking-[0.18em] text-slate-500">Paving</div>
+      {!isDashboard ? (
+        <header className="sticky top-0 z-40 border-b border-white/10 bg-[#1F2328]/98 text-white backdrop-blur">
+          <div className="mx-auto flex h-[74px] max-w-7xl items-center gap-3 px-4 sm:px-6 lg:px-8">
+            <button onClick={() => navigate("/")} className="flex min-w-0 items-center gap-2.5 text-left" aria-label="MakQuote dashboard">
+              <QuickQuoteMark size={42} inverse />
+              <div className="min-w-0 leading-none">
+                <div className="truncate text-[16px] font-black tracking-[-0.035em]">MAK<span className="text-[#FF6400]">QUOTE</span></div>
+                <div className="mt-1 truncate text-[8px] font-bold uppercase tracking-[0.15em] text-slate-300">Measure. Visualise. Cost. Quote.</div>
+                <div className="mt-1 truncate text-[8px] font-bold uppercase tracking-[0.18em] text-slate-500">Paving</div>
+              </div>
+            </button>
+
+            <div className="ml-auto flex items-center gap-2">
+              {memberships.length > 1 ? (
+                <select
+                  aria-label="Active business"
+                  className="max-w-40 rounded-lg border border-white/15 bg-[#2B3138] px-2 py-2 text-xs text-white outline-none focus:border-[#FF6400]"
+                  value={business.businessId}
+                  onChange={(event) => selectBusiness(event.target.value)}
+                >
+                  {memberships.map((item) => <option key={item.businessId} value={item.businessId}>{item.displayName}</option>)}
+                </select>
+              ) : null}
+              <button onClick={() => void signOut()} className="grid h-11 w-11 place-items-center rounded-xl text-slate-400 transition hover:bg-white/10 hover:text-white" aria-label="Sign out"><LogOut size={20} /></button>
             </div>
-          </button>
-
-          <div className="ml-auto flex items-center gap-2">
-            {memberships.length > 1 ? (
-              <select
-                aria-label="Active business"
-                className="max-w-40 rounded-lg border border-white/15 bg-[#2B3138] px-2 py-2 text-xs text-white outline-none focus:border-[#FF6400]"
-                value={business.businessId}
-                onChange={(event) => selectBusiness(event.target.value)}
-              >
-                {memberships.map((item) => <option key={item.businessId} value={item.businessId}>{item.displayName}</option>)}
-              </select>
-            ) : null}
-            <button onClick={() => void signOut()} className="grid h-11 w-11 place-items-center rounded-xl text-slate-400 transition hover:bg-white/10 hover:text-white" aria-label="Sign out"><LogOut size={20} /></button>
           </div>
-        </div>
-      </header>
+        </header>
+      ) : null}
 
-      <div className="lg:grid lg:grid-cols-[220px_1fr]">
-        <aside className="hidden min-h-[calc(100vh-74px)] border-r border-white/8 bg-[#1F2328] p-4 lg:block">
-          <nav className="space-y-1.5">
-            {navItems.map(({ to, label, icon: Icon, end, create }) => (
-              <NavLink key={to} to={to} end={end} className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold transition ${create ? "mt-3 bg-[#FF6400] text-white hover:bg-[#E85B00]" : isActive ? "bg-white/10 text-[#FF6400]" : "text-slate-400 hover:bg-white/6 hover:text-white"}`}>
-                <Icon size={19} strokeWidth={2.1} />{label}
-              </NavLink>
-            ))}
-          </nav>
-        </aside>
+      <div className={isDashboard ? "" : "lg:grid lg:grid-cols-[220px_1fr]"}>
+        {!isDashboard ? (
+          <aside className="hidden min-h-[calc(100vh-74px)] border-r border-white/8 bg-[#1F2328] p-4 lg:block">
+            <nav className="space-y-1.5">
+              {navItems.map(({ to, label, icon: Icon, end, create }) => (
+                <NavLink key={to} to={to} end={end} className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold transition ${create ? "mt-3 bg-[#FF6400] text-white hover:bg-[#E85B00]" : isActive ? "bg-white/10 text-[#FF6400]" : "text-slate-400 hover:bg-white/6 hover:text-white"}`}>
+                  <Icon size={19} strokeWidth={2.1} />{label}
+                </NavLink>
+              ))}
+            </nav>
+          </aside>
+        ) : null}
         <div className="min-w-0"><Outlet /></div>
       </div>
 
