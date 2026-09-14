@@ -62,6 +62,24 @@ The following remain V1.1+ and are not required for this release:
 - automatic supplier/live price feeds.
 
 
+## PR #51 — MAKQUOTE REFERENCE LOGO LOCKUP UAT FIX
+
+Follow-up Home/app logo UAT correction from supplied reference logos.
+
+Problem observed in production after PR #50:
+
+- the Home hero still used an oversized reconstructed code wordmark instead of the compact MakQuote reference lockup;
+- the app shell had a second independent logo approximation, so MakQuote branding could render inconsistently across pages;
+- the hero height and proportions still did not match the supplied compact premium artwork on iPhone Safari.
+
+Resolution:
+
+- added a single Safari-safe MakQuote reference lockup asset at `/assets/makquote-reference-lockup.svg`;
+- added shared `MakQuoteLogoLockup` rendering for dashboard, app shell, and no-business state;
+- Home dashboard now renders the compact reference lockup over the existing texture layer with `PAVING` centred beneath it;
+- removed the oversized DOM wordmark from the Home hero while preserving the existing button grid, stats, recent quotes and navigation;
+- deterministic pricing, quote versioning, customer response, Supabase/RLS and Xero flows are unchanged.
+
 ## PR #50 — MAKQUOTE HOME HERO SAFARI UAT FIX — MERGED
 
 Follow-up Home dashboard UAT correction for iPhone Safari.

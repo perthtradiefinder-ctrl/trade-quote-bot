@@ -15,9 +15,11 @@ const files = await Promise.all([
   readFile("src/pages/QuoteBuilderPage.tsx", "utf8"),
   readFile("src/pages/MakeoverPage.tsx", "utf8"),
   readFile("src/pages/DashboardPage.tsx", "utf8"),
+  readFile("src/components/ui.tsx", "utf8"),
+  readFile("public/assets/makquote-reference-lockup.svg", "utf8"),
 ]);
 
-const [pkg, supabaseClient, auth, business, wizard, quoteDetail, data, pricingFunction, extractFunction, netlify, app, quoteBuilder, makeover, dashboard] = files;
+const [pkg, supabaseClient, auth, business, wizard, quoteDetail, data, pricingFunction, extractFunction, netlify, app, quoteBuilder, makeover, dashboard, ui, makquoteLogo] = files;
 
 for (const dependency of ["react", "vite", "@supabase/supabase-js", "tailwindcss"]) {
   if (!pkg.includes(`\"${dependency}\"`)) throw new Error(`Frontend dependency missing: ${dependency}`);
@@ -57,10 +59,16 @@ if (!makeover.includes("Approve for quote") || !makeover.includes("approveJobMak
 
 
 for (const brokenHero of ["/assets/makquote-dashboard-logo.jpg", "/assets/makquote-mq-logo.svg", "/assets/makquote-full-logo.svg"]) {
-  if (dashboard.includes(brokenHero)) throw new Error(`Dashboard must not render image-based MakQuote hero asset: ${brokenHero}`);
+  if (dashboard.includes(brokenHero) || ui.includes(brokenHero)) throw new Error(`MakQuote logo must not render obsolete broken asset: ${brokenHero}`);
 }
-for (const phrase of ["QuickQuoteMark", ">MAK<", ">QUOTE<", "MEASURE. VISUALISE. COST. QUOTE.", "PAVING", "bg-clip-text", "text-transparent"]) {
+for (const phrase of ["MakQuoteLogoLockup", "showPaving"]) {
   if (!dashboard.includes(phrase)) throw new Error(`Dashboard hero contract missing: ${phrase}`);
+}
+for (const phrase of ["/assets/makquote-reference-lockup.svg", "MakQuote - MEASURE. VISUALISE. COST. QUOTE.", "object-contain", "PAVING"]) {
+  if (!ui.includes(phrase)) throw new Error(`Shared MakQuote lockup contract missing: ${phrase}`);
+}
+for (const phrase of ["MAKQUOTE", "MEASURE. VISUALISE. COST. QUOTE.", "mq-word-orange", "mq-mark-orange"]) {
+  if (!makquoteLogo.includes(phrase)) throw new Error(`MakQuote reference logo asset contract missing: ${phrase}`);
 }
 
 for (const route of ["customers", "customers/:customerId", "customers/:customerId/jobs/new", "jobs/:jobId", "quotes/new", "quotes/:quoteId", "quote-builder", "makeover", "branding", "price-book", "settings"]) {

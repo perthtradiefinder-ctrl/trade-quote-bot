@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="170" viewBox="0 0 520 170" role="img" aria-labelledby="title desc">
+  <title id="title">MakQuote logo</title>
+  <desc id="desc">MAKQUOTE - MEASURE. VISUALISE. COST. QUOTE.</desc>
+  <defs>
+    <linearGradient id="mq-mark-silver" x1="208" y1="20" x2="282" y2="94" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffffff"/>
+      <stop offset="0.32" stop-color="#dedede"/>
+      <stop offset="0.65" stop-color="#8f8f8f"/>
+      <stop offset="1" stop-color="#f7f7f7"/>
+    </linearGradient>
+    <linearGradient id="mq-mark-orange" x1="296" y1="21" x2="329" y2="99" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ff9a32"/>
+      <stop offset="0.48" stop-color="#ff6400"/>
+      <stop offset="1" stop-color="#d94f00"/>
+    </linearGradient>
+    <linearGradient id="mq-word-silver" x1="102" y1="92" x2="238" y2="150" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffffff"/>
+      <stop offset="0.42" stop-color="#dadada"/>
+      <stop offset="1" stop-color="#8c8c8c"/>
+    </linearGradient>
+    <linearGradient id="mq-word-orange" x1="252" y1="92" x2="421" y2="150" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ff8726"/>
+      <stop offset="0.52" stop-color="#ff6400"/>
+      <stop offset="1" stop-color="#d64f00"/>
+    </linearGradient>
+    <filter id="mq-shadow" x="-12%" y="-12%" width="124%" height="136%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="5" stdDeviation="3.2" flood-color="#000000" flood-opacity="0.44"/>
+    </filter>
+  </defs>
+  <g filter="url(#mq-shadow)">
+    <g transform="translate(198 18) scale(1.33)">
+      <path d="M5 54V12h11l16 18 16-18h6v13L32 49 14 29v25H5Z" fill="url(#mq-mark-silver)"/>
+      <path d="M39 12a23 23 0 1 1-5.6 44.9l7.4-10.1A11.5 11.5 0 1 0 45 24.3L39 12Z" fill="url(#mq-mark-orange)"/>
+      <path d="M39 33h10l12 16-8 6-14-18v-4Z" fill="url(#mq-mark-orange)"/>
+    </g>
+    <text x="260" y="123" text-anchor="middle" font-family="Arial Black, Montserrat, Arial, sans-serif" font-size="48" font-weight="900" letter-spacing="3">
+      <tspan fill="url(#mq-word-silver)">MAK</tspan><tspan fill="url(#mq-word-orange)">QUOTE</tspan>
+    </text>
+  </g>
+  <text x="260" y="153" text-anchor="middle" fill="#f1f5f9" font-family="Montserrat, Arial, sans-serif" font-size="10" font-weight="800" letter-spacing="6">MEASURE. VISUALISE. COST. QUOTE.</text>
+</svg>

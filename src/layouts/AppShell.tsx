@@ -1,6 +1,6 @@
 import { Home, LogOut, Menu, Plus, ReceiptText, Users } from "lucide-react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { LoadingBlock, QuickQuoteMark } from "../components/ui";
+import { LoadingBlock, MakQuoteLogoLockup } from "../components/ui";
 import { useAuth } from "../features/auth/AuthProvider";
 import { useBusiness } from "../features/business/BusinessProvider";
 
@@ -25,7 +25,7 @@ export function AppShell() {
     return (
       <div className="min-h-screen bg-[#1F2328] px-5 py-16 text-center text-white">
         <div className="mx-auto flex max-w-sm flex-col items-center">
-          <QuickQuoteMark size={58} inverse />
+          <MakQuoteLogoLockup size="compact" showPaving />
           <h1 className="mt-5 text-2xl font-extrabold tracking-[-0.035em]">No active MakQuote business</h1>
           <p className="mt-2 text-sm leading-6 text-slate-400">Your signed-in account does not currently have an active business membership.</p>
           <button className="mt-6 min-h-12 rounded-xl bg-[#FF6400] px-5 text-sm font-extrabold text-white" onClick={() => void signOut()}>Sign out</button>
@@ -40,12 +40,7 @@ export function AppShell() {
         <header className="sticky top-0 z-40 border-b border-white/10 bg-[#1F2328]/98 text-white backdrop-blur">
           <div className="mx-auto flex h-[74px] max-w-7xl items-center gap-3 px-4 sm:px-6 lg:px-8">
             <button onClick={() => navigate("/")} className="flex min-w-0 items-center gap-2.5 text-left" aria-label="MakQuote dashboard">
-              <QuickQuoteMark size={42} inverse />
-              <div className="min-w-0 leading-none">
-                <div className="truncate text-[16px] font-black tracking-[-0.035em]">MAK<span className="text-[#FF6400]">QUOTE</span></div>
-                <div className="mt-1 truncate text-[8px] font-bold uppercase tracking-[0.15em] text-slate-300">Measure. Visualise. Cost. Quote.</div>
-                <div className="mt-1 truncate text-[8px] font-bold uppercase tracking-[0.18em] text-slate-500">Paving</div>
-              </div>
+              <MakQuoteLogoLockup size="nav" />
             </button>
 
             <div className="ml-auto flex items-center gap-2">

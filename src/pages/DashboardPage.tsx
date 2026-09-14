@@ -1,7 +1,7 @@
 import { ArrowRight, Image, LayoutTemplate, Plus, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { EmptyState, ErrorBanner, LoadingBlock, QuickQuoteMark, Status } from "../components/ui";
+import { EmptyState, ErrorBanner, LoadingBlock, MakQuoteLogoLockup, Status } from "../components/ui";
 import { useBusiness } from "../features/business/BusinessProvider";
 import { listCustomers, listJobs, listQuotes } from "../lib/data";
 import type { Customer, Job, QuoteSummary } from "../lib/types";
@@ -54,19 +54,11 @@ export function DashboardPage() {
       <div className="relative mx-auto w-full max-w-5xl px-4 pb-8 pt-4 sm:px-6 lg:px-8 lg:pt-6">
         <section
           aria-label="MakQuote Paving dashboard header"
-          className="relative isolate -mx-4 mb-3 flex flex-col items-center overflow-hidden px-4 pb-5 pt-4 text-center shadow-[0_14px_34px_rgba(0,0,0,0.28)] sm:mx-0 sm:rounded-[18px] sm:border sm:border-white/10 sm:pb-6 sm:pt-5"
+          className="relative isolate -mx-4 mb-3 flex min-h-[174px] flex-col items-center justify-center overflow-hidden px-4 py-5 text-center shadow-[0_14px_34px_rgba(0,0,0,0.28)] sm:mx-0 sm:min-h-[196px] sm:rounded-[18px] sm:border sm:border-white/10 sm:py-6"
           style={makquoteHeroTexture}
         >
-          <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.06),transparent_46%,rgba(0,0,0,0.24))]" />
-          <div className="relative flex flex-col items-center drop-shadow-[0_12px_18px_rgba(0,0,0,0.52)]" aria-label="MakQuote logo">
-            <QuickQuoteMark size={96} inverse />
-            <h1 className="mt-2 text-[42px] font-black leading-none sm:text-[54px]">
-              <span className="bg-gradient-to-b from-white via-[#D8D8D8] to-[#8A8A8A] bg-clip-text text-transparent">MAK</span>
-              <span className="bg-gradient-to-b from-[#FF8A2A] via-[#FF6400] to-[#D94F00] bg-clip-text text-transparent">QUOTE</span>
-            </h1>
-          </div>
-          <p className="relative mt-3 text-[10px] font-black text-slate-100 sm:text-xs">MEASURE. VISUALISE. COST. QUOTE.</p>
-          <p className="relative mt-1 text-[12px] font-black text-[#FF6400] sm:text-sm">PAVING</p>
+          <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.055),transparent_50%,rgba(0,0,0,0.26))]" />
+          <MakQuoteLogoLockup className="relative" size="hero" showPaving />
         </section>
 
         <div className="grid grid-cols-2 gap-3 sm:gap-4">

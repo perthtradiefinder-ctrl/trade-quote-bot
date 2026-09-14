@@ -40,6 +40,40 @@ export function QuickQuoteMark({ size = 38, inverse = false }: { size?: number; 
   );
 }
 
+export function MakQuoteLogoLockup({
+  className = "",
+  size = "hero",
+  showPaving = false,
+}: {
+  className?: string;
+  size?: "hero" | "nav" | "compact";
+  showPaving?: boolean;
+}) {
+  const widthClass = size === "hero"
+    ? "w-[min(315px,78vw)] sm:w-[360px]"
+    : size === "nav"
+      ? "w-[145px] sm:w-[158px]"
+      : "w-[210px]";
+  const pavingClass = size === "hero"
+    ? "mt-1 text-[12px] sm:text-sm"
+    : "mt-0.5 text-[8px]";
+
+  return (
+    <div className={`flex flex-col items-center leading-none ${className}`} aria-label="MakQuote logo">
+      <img
+        src="/assets/makquote-reference-lockup.svg"
+        alt="MakQuote - MEASURE. VISUALISE. COST. QUOTE."
+        width={520}
+        height={170}
+        decoding="async"
+        draggable={false}
+        className={`block h-auto max-w-full select-none object-contain ${widthClass}`}
+      />
+      {showPaving ? <div className={`${pavingClass} font-black uppercase tracking-[0.04em] text-[#FF6400]`}>PAVING</div> : null}
+    </div>
+  );
+}
+
 export function Page({ children, className = "" }: PropsWithChildren<{ className?: string }>) {
   return <main className={`mx-auto w-full max-w-5xl px-4 pb-28 pt-5 sm:px-6 lg:px-8 lg:pb-10 ${className}`}>{children}</main>;
 }
