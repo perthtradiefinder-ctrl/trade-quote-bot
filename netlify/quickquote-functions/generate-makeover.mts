@@ -73,15 +73,22 @@ export default async function generateMakeover(req: Request, _context: Context):
     const borderColour = safe(body.paver?.borderColour, mainColour);
     const borderCourses = Number.isInteger(body.border?.courses) && Number(body.border?.courses) > 0 ? Number(body.border?.courses) : 1;
     const borderPosition = safe(body.border?.position, "outer edge");
+    const squarePaver = /^\s*190\s*[x×]\s*190\b/i.test(size);
+    const shapeInstruction = squarePaver
+      ? "The selected unit is a SQUARE paver: each visible paver face must read as approximately 1:1 width-to-length in perspective. Do not turn it into a long rectangular brick or stretcher paver."
+      : `Match the confirmed paver face proportions implied by ${size}; do not substitute a different brick/paver shape.`;
     const borderInstruction = borderEnabled
-      ? `Include ${borderCourses} course(s) of ${borderColour} feature border at ${borderPosition}; keep ${mainColour} as the main paving field.`
-      : "Do not invent a contrasting feature border.";
+      ? `Include exactly ${borderCourses} course(s) of ${borderColour} feature pavers at ${borderPosition}. The feature course must use the same confirmed ${size} unit size unless the user specification explicitly says otherwise. Keep ${mainColour} as the main paving field.`
+      : `NO contrasting border or feature course is selected. The entire masked paving area must use ${mainColour}; do not add cream, limestone, white, light-grey or any other contrasting edge strip.`;
 
     const prompt = [
       "Photorealistically renovate only the transparent masked paving region in this site photo.",
-      `Use ${product}, approximately ${size}, with ${mainColour} as the main field, laid in ${pattern}.`,
+      `The confirmed product is ${product}, size ${size}, main colour ${mainColour}, laid in ${pattern}.`,
+      shapeInstruction,
       borderInstruction,
-      "Respect the original camera angle, perspective, paving scale, edge boundaries, falls and visible geometry.",
+      "Treat the confirmed product size, paver shape, main colour and border on/off state as hard visual constraints, not suggestions.",
+      "Keep joint spacing narrow and realistic, maintain consistent paver module size across foreground and distance, and scale the paving using scene perspective rather than changing the product dimensions.",
+      "Respect the original camera angle, perspective, paving boundaries, falls and visible geometry.",
       "Preserve the house, walls, doors, fences, garden beds, drains, kerbs, plants and every unmasked object as photographed.",
       "Do not measure the job, infer quantities, add landscaping, move objects or alter architecture.",
       "This is an indicative visual customer preview only. Commercial measurements and pricing come from deterministic MakQuote data.",
@@ -102,7 +109,12 @@ export default async function generateMakeover(req: Request, _context: Context):
     }
     const first = result.data?.[0];
     if (first?.b64_json) return respond(200, { imageDataUrl: `data:image/png;base64,${first.b64_json}` });
-    if (first?.url) return respond(200, { imageDataUrl: first.url });
+    if (first?.url) {
+      const imageResponse = await fetch(first.url);
+      if (!imageResponse.ok) return respond(502, { error: "Generated image could not be prepared" });
+      const bytes = Buffer.from(await imageResponse.arrayBuffer());
+      return respond(200, { imageDataUrl: `data:image/png;base64,${bytes.toString("base64")}` });
+    }
     return respond(502, { error: "Image service returned no image" });
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : "Makeover generation failed";

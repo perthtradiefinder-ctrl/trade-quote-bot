@@ -19,10 +19,13 @@ function readImage(file: File): Promise<string> {
   });
 }
 
-async function dataUrlBlob(value: string): Promise<Blob> {
-  const response = await fetch(value);
-  if (!response.ok) throw new Error("Makeover image could not be prepared for storage");
-  return response.blob();
+function dataUrlBlob(value: string): Blob {
+  const match = /^data:(image\/(jpeg|png|webp));base64,(.+)$/s.exec(value);
+  if (!match) throw new Error("Makeover image could not be prepared for storage");
+  const binary = atob(match[3]);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return new Blob([bytes], { type: match[1] });
 }
 
 async function authToken(): Promise<string> {
@@ -203,7 +206,8 @@ export function MakeoverPage() {
     setBusy(true);
     setError(null);
     try {
-      const [sourceBlob, conceptBlob] = await Promise.all([dataUrlBlob(source), dataUrlBlob(generated)]);
+      const sourceBlob = dataUrlBlob(source);
+      const conceptBlob = dataUrlBlob(generated);
       const saved = await approveJobMakeover({
         businessId: business.businessId,
         jobId,
@@ -215,7 +219,7 @@ export function MakeoverPage() {
       writeQuoteBuilderDraft(jobId, { ...draft, makeoverId: saved.makeoverId });
       setApprovedId(saved.makeoverId);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Makeover approval could not be stored");
+      setError(cause instanceof Error ? `Approve failed: ${cause.message}` : "Makeover approval could not be stored");
     } finally {
       setBusy(false);
     }
