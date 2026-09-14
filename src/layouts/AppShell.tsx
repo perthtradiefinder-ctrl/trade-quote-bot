@@ -7,7 +7,7 @@ import { useBusiness } from "../features/business/BusinessProvider";
 const navItems = [
   { to: "/", label: "Home", icon: Home, end: true },
   { to: "/quotes", label: "Quotes", icon: ReceiptText },
-  { to: "/quotes/new", label: "Create", icon: Plus, create: true },
+  { to: "/quotes/describe", label: "Create", icon: Plus, create: true },
   { to: "/customers", label: "Customers", icon: Users },
   { to: "/settings", label: "More", icon: Menu },
 ];
