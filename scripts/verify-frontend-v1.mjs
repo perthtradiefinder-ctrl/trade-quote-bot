@@ -61,7 +61,7 @@ if (!makeover.includes("Approve for quote") || !makeover.includes("approveJobMak
 for (const brokenHero of ["/assets/makquote-dashboard-logo.jpg", "/assets/makquote-mq-logo.svg", "/assets/makquote-full-logo.svg"]) {
   if (dashboard.includes(brokenHero) || ui.includes(brokenHero)) throw new Error(`MakQuote logo must not render obsolete broken asset: ${brokenHero}`);
 }
-for (const phrase of ["MakQuoteLogoLockup", "showPaving", "MEASURE. VISUALISE. COST. QUOTE.", "PAVING"]) {
+for (const phrase of ["MakQuoteLogoLockup", "showPaving", "PAVING"]) {
   if (!dashboard.includes(phrase)) throw new Error(`Dashboard hero contract missing: ${phrase}`);
 }
 for (const phrase of ["/assets/makquote-reference-lockup.svg", "MakQuote - MEASURE. VISUALISE. COST. QUOTE.", "object-contain"]) {
