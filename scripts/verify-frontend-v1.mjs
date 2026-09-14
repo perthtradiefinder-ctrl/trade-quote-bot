@@ -61,10 +61,10 @@ if (!makeover.includes("Approve for quote") || !makeover.includes("approveJobMak
 for (const brokenHero of ["/assets/makquote-dashboard-logo.jpg", "/assets/makquote-mq-logo.svg", "/assets/makquote-full-logo.svg"]) {
   if (dashboard.includes(brokenHero) || ui.includes(brokenHero)) throw new Error(`MakQuote logo must not render obsolete broken asset: ${brokenHero}`);
 }
-for (const phrase of ["MakQuoteLogoLockup", "showPaving", "PAVING"]) {
+for (const phrase of ["MakQuoteLogoLockup", "showPaving"]) {
   if (!dashboard.includes(phrase)) throw new Error(`Dashboard hero contract missing: ${phrase}`);
 }
-for (const phrase of ["/assets/makquote-reference-lockup.svg", "MakQuote - MEASURE. VISUALISE. COST. QUOTE.", "object-contain"]) {
+for (const phrase of ["/assets/makquote-reference-lockup.svg", "MakQuote - MEASURE. VISUALISE. COST. QUOTE.", "object-contain", "PAVING"]) {
   if (!ui.includes(phrase)) throw new Error(`Shared MakQuote lockup contract missing: ${phrase}`);
 }
 for (const phrase of ["MAKQUOTE", "MEASURE. VISUALISE. COST. QUOTE.", "mq-word-orange", "mq-mark-orange"]) {
