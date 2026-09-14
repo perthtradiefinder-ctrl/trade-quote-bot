@@ -104,3 +104,26 @@ test("voice intake phrasing preserves Limestone border colour and one-course ins
   assert.match(draft.message, /1 course inset/i);
   assert.doesNotMatch(draft.message, /Feature border/i);
 });
+
+test("exact UAT intake preserves confirmed Herringbone laying pattern in customer output", () => {
+  const draft = buildCustomerScopeDraft({
+    serviceType: "New paving installation",
+    areaM2: "13.41",
+    existingPaversRemovalAreaM2: "0",
+    excavationAreaM2: "0",
+    excavationDepthMm: "0",
+    baseDepthMm: "0",
+    beddingDepthMm: "40",
+    edgingM: "4",
+    baseMaterialName: "Base material",
+    beddingMaterialName: "Brickies sand for paving bedding",
+    paverMaterialName: "Atlas Nuovo Pave 190x190x60mm",
+    paverWasteBasisPoints: 500,
+    operationalContext: "Access suitable for a brick barrow. Atlas Nuovo Pave 190 × 190 × 60 mm pavers. Main field charcoal, approximately 9.59 m². Feature border limestone, one course wide and one course in from the outside perimeter; confirmed border run 20.1 m and approximately 3.82 m². Herringbone laying pattern confirmed. Bedding: Brickies sand. Haunch: Brickies sand and grey cement. Paver product: Atlas Nuovo Pave 190x190x60mm. Bedding: Brickies sand for paving bedding. No existing paving removal required.",
+  });
+  assert.match(draft.message, /Charcoal main field/i);
+  assert.match(draft.message, /Limestone border/i);
+  assert.match(draft.message, /1-course/i);
+  assert.match(draft.message, /1 course inset/i);
+  assert.match(draft.message, /Confirmed laying pattern: Herringbone\./i);
+});
