@@ -16,6 +16,16 @@ const dashboardBackground = {
   ].join(","),
 };
 
+const makquoteHeroTexture = {
+  backgroundColor: "#15191F",
+  backgroundImage: [
+    "radial-gradient(circle at 18% 10%, rgba(255,100,0,0.18), transparent 28%)",
+    "radial-gradient(circle at 80% 18%, rgba(255,255,255,0.08), transparent 24%)",
+    "linear-gradient(145deg, rgba(255,255,255,0.08), rgba(255,255,255,0.015) 38%, rgba(0,0,0,0.34))",
+    "repeating-linear-gradient(122deg, rgba(255,255,255,0.035) 0px, rgba(255,255,255,0.035) 1px, transparent 1px, transparent 16px)",
+  ].join(","),
+};
+
 export function DashboardPage() {
   const { business } = useBusiness();
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -42,13 +52,23 @@ export function DashboardPage() {
     <main className="relative min-h-screen overflow-hidden pb-28 text-white lg:pb-10" style={dashboardBackground}>
       <div className="pointer-events-none absolute right-[-16%] top-0 h-[300px] w-[62%] rotate-[35deg] border-l border-[#FF6400]/70 bg-gradient-to-r from-transparent via-[#FF6400]/5 to-[#FF6400]/15 shadow-[-2px_0_18px_rgba(255,100,0,0.35)]" />
       <div className="relative mx-auto w-full max-w-5xl px-4 pb-8 pt-4 sm:px-6 lg:px-8 lg:pt-6">
-        <section className="flex flex-col items-center justify-center pb-6 pt-1 text-center sm:pb-8">
+        <section
+          aria-label="MakQuote Paving dashboard header"
+          className="relative isolate flex flex-col items-center overflow-hidden rounded-[24px] border border-white/10 px-4 pb-5 pt-5 text-center shadow-[0_18px_42px_rgba(0,0,0,0.34)] sm:pb-6 sm:pt-6"
+          style={makquoteHeroTexture}
+        >
+          <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.07),transparent_42%,rgba(0,0,0,0.2))]" />
           <img
-            src="/assets/makquote-dashboard-logo.jpg"
-            alt="MakQuote — Measure. Visualise. Cost. Quote."
-            className="w-full max-w-[420px] rounded-[6px] object-contain drop-shadow-[0_12px_20px_rgba(0,0,0,0.5)]"
+            src="/assets/makquote-mq-logo.svg"
+            alt="MakQuote MQ logo"
+            width={176}
+            height={176}
+            loading="eager"
+            decoding="async"
+            className="relative h-auto w-[148px] max-w-[45vw] shrink-0 object-contain drop-shadow-[0_14px_22px_rgba(0,0,0,0.55)] sm:w-[176px]"
           />
-          <div className="mt-2 text-[10px] font-black uppercase tracking-[0.32em] text-slate-400">Paving</div>
+          <p className="relative mt-3 text-[11px] font-black text-slate-100 sm:text-xs">MEASURE. VISUALISE. COST. QUOTE.</p>
+          <p className="relative mt-1 text-[12px] font-black text-[#FF6400] sm:text-sm">PAVING</p>
         </section>
 
         <div className="grid grid-cols-2 gap-3 sm:gap-4">
