@@ -68,6 +68,7 @@ function confirmedColourSummary(context: string): string | null {
   const main = /(?:main(?:\s+paving)?\s+field(?:\s+colour)?|main(?:\s+paving)?\s+colour)\s*[:=-]?\s*([a-z][a-z -]{1,30}?)(?=[,.;]|$)/i.exec(normalized)?.[1]?.trim()
     ?? /(?:main(?:\s+paving)?\s+colour|main\s+field(?:\s+colour)?)\s*[:=-]?\s*([a-z][a-z -]{1,30})/i.exec(normalized)?.[1]?.trim();
   const border = /(?:feature\s+)?border(?:\s+colour)?\s*[:=-]\s*([a-z][a-z -]{1,30}?)(?=[,.;]|$)/i.exec(normalized)?.[1]?.trim()
+    ?? /(?:feature\s+)?border(?:\s+colour)?\s+([a-z][a-z -]{1,30}?)(?=\s*[,.;])/i.exec(normalized)?.[1]?.trim()
     ?? /\b([a-z][a-z -]{1,30}?)\s+(?:feature\s+)?border\b/i.exec(normalized)?.[1]?.trim();
   const courses = normalizeCourseCount(
     /(?:feature\s+)?border[^.;]{0,100}?\b([1-9]|one|two|three|four|five|six|seven|eight|nine)\s*course(?:s)?\b/i.exec(normalized)?.[1]
