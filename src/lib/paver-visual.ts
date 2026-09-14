@@ -36,7 +36,7 @@ export function visualBorderBandPx(args: {
 }): number {
   const shortSide = Math.max(1, Math.min(args.polygonWidth || args.canvasWidth, args.polygonHeight || args.canvasHeight));
   const courses = Math.max(1, Math.min(4, Math.trunc(args.courses || 1)));
-  return Math.max(6, Math.min(80, shortSide * 0.035 * courses));
+  return Math.round(Math.max(6, Math.min(80, shortSide * 0.035 * courses)));
 }
 
 export function productShapeInstruction(spec: Pick<ProductVisualSpec, "shape" | "moduleWidthMm" | "moduleHeightMm">): string {
