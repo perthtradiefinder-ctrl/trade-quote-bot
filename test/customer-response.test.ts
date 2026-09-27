@@ -52,7 +52,7 @@ function installNetlifyEnv(): void {
       env: {
         get(name: string): string | undefined {
           if (name === "VITE_SUPABASE_URL") return "https://project.supabase.co";
-          if (name === "SUPABASE_SECTET_KEY") return serviceKey;
+          if (name === "SUPABASE_SECRET_KEY") return serviceKey;
           return undefined;
         },
       },
