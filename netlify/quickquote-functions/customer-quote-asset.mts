@@ -21,7 +21,7 @@ export default async function customerQuoteAsset(request: Request): Promise<Resp
     if (!isValidCustomerResponseToken(token) || !["before", "concept", "logo"].includes(assetKind)) return json(400, { error: "Customer quote asset is unavailable" });
 
     const supabaseUrl = env("VITE_SUPABASE_URL").replace(/\/$/, "");
-    const serviceKey = env("SUPABASE_SECRET_KEY") || env("SUPABASE_SECTET_KEY");
+    const serviceKey = env("SUPABASE_SECRET_KEY");
     if (!supabaseUrl || !serviceKey) return json(503, { error: "Customer quote asset service is not configured" });
 
     const hash = tokenHash(token);
