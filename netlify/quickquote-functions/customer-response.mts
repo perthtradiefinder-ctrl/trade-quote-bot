@@ -104,7 +104,7 @@ export default async (request: Request, context: Context): Promise<Response> => 
     }
 
     const supabaseUrl = env("VITE_SUPABASE_URL").replace(/\/$/, "");
-    const serviceKey = env("SUPABASE_SECRET_KEY") || env("SUPABASE_SECTET_KEY");
+    const serviceKey = env("SUPABASE_SECRET_KEY");
     if (!supabaseUrl || !serviceKey) return json(503, { error: "Customer response service is not configured" });
 
     const ipHash = requestIpHash(serviceKey, context, request);
