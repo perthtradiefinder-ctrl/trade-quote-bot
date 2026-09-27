@@ -246,7 +246,7 @@ async function handleCallback(request: Request): Promise<Response> {
   if (!code || state.length < 32) return finish("invalid");
 
   const supabaseUrl = env("VITE_SUPABASE_URL").replace(/\/$/, "");
-  const serviceKey = env("SUPABASE_SECRET_KEY") || env("SUPABASE_SECTET_KEY");
+  const serviceKey = env("SUPABASE_SECRET_KEY");
   const clientId = env("XERO_CLIENT_ID");
   const clientSecret = env("XERO_CLIENT_SECRET");
   const encryptionKey = env("XERO_TOKEN_ENCRYPTION_KEY");
@@ -302,7 +302,7 @@ async function handleSync(request: Request, body: Record<string, unknown>): Prom
 
   const supabaseUrl = env("VITE_SUPABASE_URL").replace(/\/$/, "");
   const publishableKey = env("VITE_SUPABASE_PUBLISHABLE_KEY");
-  const serviceKey = env("SUPABASE_SECRET_KEY") || env("SUPABASE_SECTET_KEY");
+  const serviceKey = env("SUPABASE_SECRET_KEY");
   const clientId = env("XERO_CLIENT_ID");
   const clientSecret = env("XERO_CLIENT_SECRET");
   const encryptionKey = env("XERO_TOKEN_ENCRYPTION_KEY");
