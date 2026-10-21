@@ -174,3 +174,10 @@ create trigger gate_contractor_approval_on_legacy_acceptance_link
 create trigger gate_contractor_approval_on_email_delivery
   before insert on public.quote_email_deliveries
   for each row execute function private.require_contractor_quote_approval();
+
+-- Also prohibit completing an earlier prepared email delivery after protection
+-- is enabled, unless the immutable version has been approved.
+create trigger gate_contractor_approval_on_email_completion
+  before update on public.quote_email_deliveries
+  for each row when (new.status = 'sent')
+  execute function private.require_contractor_quote_approval();
