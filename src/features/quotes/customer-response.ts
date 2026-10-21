@@ -108,3 +108,24 @@ export async function recordManualQuoteHandoff(args: {
   }
   return result;
 }
+
+
+export type QuoteManualHandoffEvidence = {
+  id: string;
+  channel: "email" | "sms" | "messaging" | "in_person";
+  quote_version_id: string;
+  recorded_at: string;
+};
+
+export async function listQuoteManualHandoffs(
+  businessId: string,
+  quoteId: string,
+): Promise<QuoteManualHandoffEvidence[]> {
+  const { data, error } = await supabase.from("quote_manual_handoffs")
+    .select("id,channel,quote_version_id,recorded_at")
+    .eq("business_id", businessId)
+    .eq("quote_id", quoteId)
+    .order("recorded_at", { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as QuoteManualHandoffEvidence[];
+}
