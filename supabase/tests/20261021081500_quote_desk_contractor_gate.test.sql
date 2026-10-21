@@ -1,6 +1,6 @@
 -- Quote Desk integration test: authorised contractor approval gates customer delivery.
 begin;
-select plan(20);
+select plan(22);
 
 insert into public.businesses (id,display_name) values
  ('a1111111-1111-4111-8111-111111111111','Quote Desk Contractor'),
@@ -27,8 +27,8 @@ insert into public.pricing_calculation_snapshots (
  cost_status,total_cost_cents_ex_gst,gross_profit_cents_ex_gst,gross_margin_basis_points,created_by_user_id
 ) values (
  'a5555555-5555-4555-8555-555555555555','a1111111-1111-4111-8111-111111111111',
- 'pricing-v2',repeat('a',64),'{}'::jsonb,'{}'::jsonb,150000,15000,165000,0,
- 'complete',100000,50000,3333,'a1111111-aaaa-4aaa-8aaa-111111111111');
+ 'pricing-v2',repeat('a',64),'{}'::jsonb,'{}'::jsonb,450000,45000,495000,0,
+ 'complete',90000,360000,8000,'a1111111-aaaa-4aaa-8aaa-111111111111');
 
 insert into public.quotes (id,business_id,job_id,quote_number,status,current_version_number)
 values ('a6666666-6666-4666-8666-666666666666','a1111111-1111-4111-8111-111111111111',
@@ -48,13 +48,13 @@ insert into public.price_book_items (
  id,business_id,item_code,item_name,item_type,unit_code,unit_cost_cents_ex_gst,
  unit_sell_cents_ex_gst,gst_applicable,default_waste_basis_points,current_version
 ) values ('ab111111-1111-4111-8111-111111111111','a1111111-1111-4111-8111-111111111111',
- 'SQM45','45 sqm paving supply and installation','material','fixed',100000,150000,true,0,1);
+ 'SQM45','45 sqm paving supply and installation','material','m2',2000,10000,true,0,1);
 insert into public.price_book_item_versions (
  business_id,item_id,version_number,item_code,item_name,item_type,unit_code,
  unit_cost_cents_ex_gst,unit_sell_cents_ex_gst,gst_applicable,default_waste_basis_points,is_active,changed_by_user_id
 ) values ('a1111111-1111-4111-8111-111111111111','ab111111-1111-4111-8111-111111111111',
- 1,'SQM45','45 sqm paving supply and installation','material','fixed',
- 100000,150000,true,0,true,'a1111111-aaaa-4aaa-8aaa-111111111111');
+ 1,'SQM45','45 sqm paving supply and installation','material','m2',
+ 2000,10000,true,0,true,'a1111111-aaaa-4aaa-8aaa-111111111111');
 insert into public.quote_version_lines (
  id,business_id,quote_version_id,line_number,price_book_item_id,price_book_version_number,
  item_code,item_name,item_type,unit_code,quantity,pricing_mode,unit_cost_cents_ex_gst,
@@ -62,8 +62,8 @@ insert into public.quote_version_lines (
  line_sell_cents_ex_gst,gst_cents,line_total_cents_inc_gst,gst_applicable
 ) values ('ac111111-1111-4111-8111-111111111111','a1111111-1111-4111-8111-111111111111',
  'a7777777-7777-4777-8777-777777777777',1,'ab111111-1111-4111-8111-111111111111',1,
- 'SQM45','45 sqm paving supply and installation','material','fixed',1,'fixed_sell',100000,
- 150000,0,null,100000,150000,15000,165000,true);
+ 'SQM45','45 sqm paving supply and installation','material','m2',45,'fixed_sell',2000,
+ 10000,0,null,90000,450000,45000,495000,true);
 
 insert into public.quote_documents (
  id,business_id,quote_version_id,object_path,sha256_checksum,byte_size,generated_by_user_id
@@ -138,11 +138,18 @@ reset role;
 select is((select count(*)::integer from public.quote_customer_response_tokens
  where quote_version_id='a7777777-7777-4777-8777-777777777777'),1,
  'Only the approved customer response token was stored');
+select is((select sum(line_total_cents_inc_gst)::bigint
+ from public.quote_version_lines where quote_version_id='a7777777-7777-4777-8777-777777777777'),
+ 495000::bigint,'45 square metres at $100/m² plus 10% GST totals $4,950');
 set local role service_role;
 select lives_ok(
  $q$select public.service_get_customer_quote_response_by_token(
  repeat('e',64),repeat('1',64),'Quote Desk QA')$q$,
  'Customer can open the contractor-approved quote with saved pricing');
+select is((
+ public.service_get_customer_quote_response_by_token(repeat('e',64),repeat('1',64),'Quote Desk QA')
+ #>> '{bundle,calculation,totalCentsIncGst}')::bigint,495000::bigint,
+ 'Customer views the exact GST-inclusive $4,950 quote rather than private rates');
 select lives_ok(
  $q$select public.service_respond_to_customer_quote_by_token(
  repeat('e',64),'ad111111-1111-4111-8111-111111111111','question',
