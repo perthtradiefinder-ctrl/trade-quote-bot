@@ -17,7 +17,7 @@ create policy quote_delivery_controls_member_read
   using (private.has_business_role(business_id, array['owner','admin','estimator']::text[]));
 
 create table public.quote_contractor_approvals (
-  id uuid primary key default extensions.gen_random_uuid(),
+  id uuid primary key default gen_random_uuid(),
   business_id uuid not null,
   quote_id uuid not null,
   quote_version_id uuid not null,
@@ -55,6 +55,12 @@ begin
     require_contractor_approval = true,
     enabled_by_user_id = excluded.enabled_by_user_id,
     enabled_at = now();
+
+  -- Invalidate previously generated unapproved customer links on activation.
+  update public.quote_customer_response_tokens
+  set revoked_at = now() where business_id = p_business_id and revoked_at is null and consumed_at is null;
+  update public.quote_acceptance_tokens
+  set revoked_at = now() where business_id = p_business_id and revoked_at is null and consumed_at is null;
 
   insert into public.business_audit_events (business_id,actor_user_id,action,entity_type,entity_id,event_data)
   values (p_business_id,caller_id,'quote.contractor_gate_enabled','business',p_business_id::text,'{}'::jsonb);
