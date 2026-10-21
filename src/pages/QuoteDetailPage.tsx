@@ -9,6 +9,8 @@ import { groupCustomerPricingLines } from "../features/quotes/customer-scope";
 import { downloadCustomerQuoteJpeg, downloadCustomerQuotePdf, shareCustomerQuoteFiles } from "../features/quotes/customer-quote-export";
 import {
   listQuoteCustomerResponses,
+  listQuoteManualHandoffs,
+  type QuoteManualHandoffEvidence,
   prepareCustomerResponseLink,
   recordManualQuoteHandoff,
   type ManualQuoteHandoff,
@@ -26,6 +28,7 @@ export function QuoteDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [responses, setResponses] = useState<QuoteCustomerResponseEvidence[]>([]);
+  const [manualHandoffs, setManualHandoffs] = useState<QuoteManualHandoffEvidence[]>([]);
   const [gate, setGate] = useState<ContractorQuoteGate | null>(null);
 
   async function refreshGate() {
@@ -40,11 +43,13 @@ export function QuoteDetailPage() {
     void Promise.all([
       loadQuoteDetail(business.businessId, quoteId),
       listQuoteCustomerResponses(business.businessId, quoteId),
+      listQuoteManualHandoffs(business.businessId, quoteId),
     ])
-      .then(async ([loadedDetail, loadedResponses]) => {
+      .then(async ([loadedDetail, loadedResponses, loadedHandoffs]) => {
         const quoteGate = await readContractorQuoteGate(business.businessId, loadedDetail.version.id);
         setDetail(loadedDetail);
         setResponses(loadedResponses);
+        setManualHandoffs(loadedHandoffs);
         setGate(quoteGate);
       })
       .catch((cause) => setError(cause instanceof Error ? cause.message : "Quote failed to load"))
@@ -101,6 +106,7 @@ export function QuoteDetailPage() {
             </div>
           </Card>
           <CustomerResponsesCard responses={responses} />
+          <ManualQuoteHandoffHistory handoffs={manualHandoffs} />
         </div>
       ) : (
         <CustomerPreview detail={detail} businessId={business.businessId} businessName={business.displayName} gate={gate} role={business.role} onChanged={refreshGate} />
@@ -354,4 +360,27 @@ function Metric({ label, value, strong = false }: { label: string; value: string
 
 function TotalRow({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
   return <div className={`flex justify-between gap-4 ${strong ? "border-t border-slate-200 pt-2 text-base font-bold" : ""}`}><span className="text-slate-500">{label}</span><span>{value}</span></div>;
+}
+
+
+function ManualQuoteHandoffHistory({ handoffs }: { handoffs: QuoteManualHandoffEvidence[] }) {
+  return (
+    <Card>
+      <h2 className="text-sm font-semibold">Customer delivery confirmations</h2>
+      <p className="mt-1 text-xs leading-5 text-slate-500">Operator-confirmed handoffs, not third-party email/SMS delivery receipts.</p>
+      {handoffs.length === 0 ? (
+        <p className="mt-3 text-xs text-amber-700">No manual customer handoff has been confirmed for this quote.</p>
+      ) : (
+        <div className="mt-3 divide-y divide-slate-100">
+          {handoffs.map((handoff) => (
+            <div key={handoff.id} className="flex items-center justify-between gap-3 py-3 text-sm">
+              <span className="font-medium capitalize">{handoff.channel.replace("_", " ")}</span>
+              <span className="text-xs text-slate-500">{new Date(handoff.recorded_at).toLocaleString("en-AU")}</span>
+              <span className="font-mono text-[10px] text-slate-400">v:{handoff.quote_version_id.slice(0, 8)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
 }
