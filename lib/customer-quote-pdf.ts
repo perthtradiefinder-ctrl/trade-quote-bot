@@ -114,13 +114,17 @@ export function groupCustomerQuoteLines(bundle: Pick<CustomerQuoteBundle, "lines
   let hasMaterials = false;
   let hasLabour = false;
   let hasEquipment = false;
+  let hasCombinedSupplyInstall = false;
   for (const line of bundle.lines) {
     const total = Number(line.lineTotalCentsIncGst);
     if (!Number.isSafeInteger(total)) throw new Error("Customer quote contains an invalid saved line total");
     if (line.itemType === "disposal") disposal += total;
     else if (["material", "labour", "equipment"].includes(line.itemType)) {
       works += total;
-      if (line.itemType === "material") hasMaterials = true;
+      if (line.itemType === "material") {
+        hasMaterials = true;
+        if (/\bsupply\s*(?:and|&)\s*install(?:ation)?\b/i.test(line.itemName)) hasCombinedSupplyInstall = true;
+      }
       if (line.itemType === "labour") hasLabour = true;
       if (line.itemType === "equipment") hasEquipment = true;
     } else additional += total;
@@ -129,8 +133,8 @@ export function groupCustomerQuoteLines(bundle: Pick<CustomerQuoteBundle, "lines
   if (groupedTotal !== Number(bundle.calculation.totalCentsIncGst)) throw new Error("Customer quote grouping does not match the immutable saved total");
   const groups: CustomerQuoteGroup[] = [];
   if (works > 0) {
-    const included = [hasMaterials ? "approved materials" : null, hasLabour ? "installation labour" : null, hasEquipment ? "approved equipment" : null].filter((item): item is string => Boolean(item));
-    const title = hasMaterials && hasLabour ? "Paving works - supply & installation" : hasMaterials ? "Paving materials" : hasLabour ? "Paving installation" : "Paving works";
+    const included = [hasMaterials ? "approved materials" : null, hasLabour || hasCombinedSupplyInstall ? "installation" : null, hasEquipment ? "approved equipment" : null].filter((item): item is string => Boolean(item));
+    const title = (hasMaterials && hasLabour) || hasCombinedSupplyInstall ? "Paving works - supply & installation" : hasMaterials ? "Paving materials" : hasLabour ? "Paving installation" : "Paving works";
     groups.push({ key: "works", title, description: `Includes ${joinCustomerList(included)} for the quoted scope.`, totalCentsIncGst: works });
   }
   if (disposal > 0) groups.push({ key: "disposal", title: "Removal & waste disposal", description: "Approved disposal allowance for material removed as part of the quoted works.", totalCentsIncGst: disposal });
