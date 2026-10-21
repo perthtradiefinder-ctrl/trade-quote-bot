@@ -1,6 +1,6 @@
 -- Quote Desk integration test: authorised contractor approval gates customer delivery.
 begin;
-select plan(18);
+select plan(20);
 
 insert into public.businesses (id,display_name) values
  ('a1111111-1111-4111-8111-111111111111','Quote Desk Contractor'),
@@ -152,5 +152,16 @@ reset role;
 select is((select count(*)::integer from public.quote_customer_responses
  where quote_version_id='a7777777-7777-4777-8777-777777777777' and response_type='question'),
  1,'Customer response is durably linked to the contractor-approved quote version');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','a1111111-aaaa-4aaa-8aaa-111111111111',true);
+select lives_ok(
+ $select public.api_record_manual_quote_handoff(
+ 'a1111111-1111-4111-8111-111111111111',
+ 'a9999999-9999-4999-8999-999999999994','email')$,
+ 'Owner records an explicit customer quote delivery confirmation');
+select is((select count(*)::integer from public.quote_manual_handoffs
+ where quote_version_id='a7777777-7777-4777-8777-777777777777' and channel='email'),
+ 1,'Manual quote handoff is durably linked to the approved quote version');
+reset role;
 select * from finish();
 rollback;
