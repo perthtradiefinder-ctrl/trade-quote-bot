@@ -45,6 +45,8 @@ The repository CI runs npm tests including Quote Desk intake and static contract
 
 Observed live configuration: the Netlify deploy-preview VITE_SUPABASE_URL points at the **production** Supabase project. Do **not** run contractor/customer browser UAT on that preview or provision contractor accounts there.
 
+**Read-only preview safeguard:** The branch build detects Netlify deploy-preview against the known production Supabase reference and mounts a staging-not-connected notice **instead of** the signed-in React application. This protects users from accidentally running the new workflow on production through the preview. It does not configure a substitute staging database or prove browser QA.
+
 A standalone non-destructive isolation check is included:
 - npm run staging:preflight
 - Requires TQG_PRODUCTION_SUPABASE_URL, TQG_STAGING_SUPABASE_URL, optionally TQG_PRODUCTION_SUPABASE_REF
