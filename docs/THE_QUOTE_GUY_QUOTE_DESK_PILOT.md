@@ -67,6 +67,18 @@ Once isolated staging is ready:
 
 **Gate 2 status:** automated tests on CI may pass, but external staging and real iPhone/browser UAT remain BLOCKED until an isolated environment is funded and configured.
 
+## Gate 2 staging branch provisioned — 21 October 2026
+
+- Owner approved the quoted recurring cost of US$0.01344 per hour.
+- Isolated Supabase branch: **the-quote-guy-uat-20261021**, project ref: **cvcnpsdzhzdtvyzhmwvs**. No production records were copied.
+- Both additive Quote Desk migrations applied successfully **only** to staging; the three new staging tables exist, use RLS and membership policies.
+- Existing Netlify deploy-preview VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY now use staging. Production URL and public key were verified unchanged.
+- Deploy-preview server credentials for Supabase, email and OpenAI were deliberately replaced with disabled placeholders, and TQG_STAGING_SERVER_DISABLED=true restricts the staging customer-response handler until a staging-only server key is available. Do not interpret a successful preview build as a working server-side response.
+- A synthetic 45 m² SQL integration test was executed against the real staging database, including signed-off version, customer response and manual handoff; it completed all 22 assertions and rolled back test fixtures. Staging remains at zero businesses, users, quotes, approvals or handoffs; production data counts are unchanged.
+- GitHub CI and deploy-preview builds passed for the guarded branch; staging Auth users and staging-only secret credentials are **not yet provisioned**.
+- Live sign-in, photo upload, browser-driven PDF generation, sending to a controlled inbox, and iPhone acceptance still require separate test-user setup and a browser UAT run. Keep this PR draft.
+- **Cost:** Supabase staging compute bills hourly until this branch is deleted; remove it once UAT is completed to avoid ongoing charges.
+
 ## Release sequence
 
 1. Confirm GitHub CI and fresh-database pgTAP replay green for the same commit SHA.
