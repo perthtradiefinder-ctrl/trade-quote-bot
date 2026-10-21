@@ -45,5 +45,5 @@ test("signoff is an explicit human action after storing the immutable PDF", () =
   assert.match(component, /termsConfirmed: terms/);
   assert.match(component, /await ensureCustomerQuotePdf\(businessId, versionId\)/);
   assert.match(component, /await approveContractorQuote/);
-  assert.match(component, /canApprove=\{role === "owner"/);
+  assert.match(read("src/pages/QuoteDetailPage.tsx"), /canApprove=\{role === "owner"/);
 });
