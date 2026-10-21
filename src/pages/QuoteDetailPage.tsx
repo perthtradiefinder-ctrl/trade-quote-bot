@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Button, Card, ErrorBanner, LoadingBlock, Page, PageHeader, Status } from "../components/ui";
 import { useBusiness } from "../features/business/BusinessProvider";
+import { QuoteApprovalCard } from "../features/quote-desk/QuoteApprovalCard";
+import { readContractorQuoteGate, type ContractorQuoteGate } from "../features/quote-desk/approval";
 import { groupCustomerPricingLines } from "../features/quotes/customer-scope";
 import { downloadCustomerQuoteJpeg, downloadCustomerQuotePdf, shareCustomerQuoteFiles } from "../features/quotes/customer-quote-export";
 import {
@@ -22,6 +24,12 @@ export function QuoteDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [responses, setResponses] = useState<QuoteCustomerResponseEvidence[]>([]);
+  const [gate, setGate] = useState<ContractorQuoteGate | null>(null);
+
+  async function refreshGate() {
+    if (!business || !detail) return;
+    setGate(await readContractorQuoteGate(business.businessId, detail.version.id));
+  }
 
   useEffect(() => {
     if (!business || !quoteId) return;
@@ -31,9 +39,11 @@ export function QuoteDetailPage() {
       loadQuoteDetail(business.businessId, quoteId),
       listQuoteCustomerResponses(business.businessId, quoteId),
     ])
-      .then(([loadedDetail, loadedResponses]) => {
+      .then(async ([loadedDetail, loadedResponses]) => {
+        const quoteGate = await readContractorQuoteGate(business.businessId, loadedDetail.version.id);
         setDetail(loadedDetail);
         setResponses(loadedResponses);
+        setGate(quoteGate);
       })
       .catch((cause) => setError(cause instanceof Error ? cause.message : "Quote failed to load"))
       .finally(() => setLoading(false));
@@ -91,16 +101,18 @@ export function QuoteDetailPage() {
           <CustomerResponsesCard responses={responses} />
         </div>
       ) : (
-        <CustomerPreview detail={detail} businessId={business.businessId} businessName={business.displayName} />
+        <CustomerPreview detail={detail} businessId={business.businessId} businessName={business.displayName} gate={gate} role={business.role} onChanged={refreshGate} />
       )}
     </Page>
   );
 }
 
-function CustomerPreview({ detail, businessId, businessName }: { detail: QuoteDetail; businessId: string; businessName: string }) {
+function CustomerPreview({ detail, businessId, businessName, gate, role, onChanged }: { detail: QuoteDetail; businessId: string; businessName: string; gate: ContractorQuoteGate | null; role: string; onChanged: () => Promise<void> }) {
   const customerGroups = useMemo(() => groupCustomerPricingLines(detail.lines), [detail.lines]);
   const groupedTotal = customerGroups.reduce((sum, group) => sum + group.totalCentsIncGst, 0);
-  const exportBlocked = groupedTotal !== detail.pricing.total_cents_inc_gst;
+  const totalsMatch = groupedTotal === detail.pricing.total_cents_inc_gst;
+  const approved = gate?.enabled === true && gate.approval?.quoteVersionId === detail.version.id;
+  const exportBlocked = !totalsMatch || !approved;
   const [exportBusy, setExportBusy] = useState<"pdf" | "jpeg" | "share" | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [shareNote, setShareNote] = useState<string | null>(null);
@@ -120,6 +132,7 @@ function CustomerPreview({ detail, businessId, businessName }: { detail: QuoteDe
 
   return (
     <div className="space-y-5 rounded-3xl bg-white p-5 shadow-sm sm:p-8">
+      {gate ? <QuoteApprovalCard businessId={businessId} versionId={detail.version.id} quoteStatus={detail.quote.status} gate={gate} canApprove={role === "owner" || role === "admin"} totalsMatch={totalsMatch} onChanged={onChanged} /> : <LoadingBlock label="Checking quote delivery approval…" />}
       <div className="border-b border-slate-200 pb-5">
         <div className="text-xl font-bold tracking-tight">{businessName}</div>
         <div className="mt-1 text-sm text-slate-500">Quote Q-{String(detail.quote.quote_number).padStart(4, "0")}</div>
@@ -149,7 +162,7 @@ function CustomerPreview({ detail, businessId, businessName }: { detail: QuoteDe
             </div>
           ))}
         </div>
-        {exportBlocked ? <div className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">Customer grouping total does not match the immutable quote total. Export is blocked until this is resolved.</div> : null}
+        {exportBlocked ? <div className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">Customer document total does not match the saved immutable quote total. Contact the estimator before approval.</div> : null}
       </div>
 
       <div className="ml-auto max-w-sm space-y-2 text-sm">
@@ -161,7 +174,7 @@ function CustomerPreview({ detail, businessId, businessName }: { detail: QuoteDe
 
       <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
         <h3 className="text-sm font-semibold text-slate-900">Download or share this quote</h3>
-        <p className="mt-1 text-xs leading-5 text-slate-500">Files are created from this exact saved quote version. MakQuote does not send customer email.</p>
+        <p className="mt-1 text-xs leading-5 text-slate-500">Customer export and sharing are disabled until the exact quote version is approved. MakQuote does not automatically send customer email.</p>
         <div className="mt-3 grid gap-2 sm:grid-cols-3">
           <Button variant="secondary" disabled={exportBlocked || exportBusy !== null} onClick={() => runExport("pdf", () => downloadCustomerQuotePdf(businessId, detail.version.id))}>
             <FileDown size={16} />{exportBusy === "pdf" ? "Preparing…" : "PDF"}
@@ -180,7 +193,7 @@ function CustomerPreview({ detail, businessId, businessName }: { detail: QuoteDe
         {shareNote ? <p className="mt-3 text-xs leading-5 text-slate-500">{shareNote}</p> : null}
       </div>
 
-      {detail.quote.status !== "accepted" && detail.quote.status !== "declined" ? (
+      {approved && detail.quote.status !== "accepted" && detail.quote.status !== "declined" ? (
         <CustomerResponseLinkPanel detail={detail} businessId={businessId} />
       ) : null}
 
