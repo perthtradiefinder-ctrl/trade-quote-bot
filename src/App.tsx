@@ -18,6 +18,7 @@ import { NewQuotePage } from "./pages/NewQuotePage";
 import { PriceBookItemFormPage } from "./pages/PriceBookItemFormPage";
 import { PriceBookPage } from "./pages/PriceBookPage";
 import { QuoteBuilderPage } from "./pages/QuoteBuilderPage";
+import { QuoteDeskPage } from "./pages/QuoteDeskPage";
 import { QuoteDetailPage } from "./pages/QuoteDetailPage";
 import { QuotesPage } from "./pages/QuotesPage";
 import { SettingsPage } from "./pages/SettingsPage";
@@ -49,6 +50,7 @@ export function App() {
           <Route path="quotes/new" element={<NewQuotePage />} />
           <Route path="quotes/:quoteId" element={<QuoteDetailPage />} />
           <Route path="quote-builder" element={<QuoteBuilderPage />} />
+          <Route path="quote-desk" element={<QuoteDeskPage />} />
           <Route path="makeover" element={<MakeoverPage />} />
           <Route path="more" element={<MorePage />} />
           <Route path="price-book" element={<PriceBookPage />} />
