@@ -112,6 +112,7 @@ select lives_ok(
  'Approved exact quote version is now available for customer response');
 select is((select status from public.quotes where id='a6666666-6666-4666-8666-666666666666'),
  'sent','Existing quote-status lifecycle continues after approval');
+reset role;
 select is((select count(*)::integer from public.quote_customer_response_tokens
  where quote_version_id='a7777777-7777-4777-8777-777777777777'),1,
  'Only the approved customer response token was stored');
