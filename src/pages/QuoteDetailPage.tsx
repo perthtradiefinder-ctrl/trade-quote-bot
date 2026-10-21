@@ -10,6 +10,8 @@ import { downloadCustomerQuoteJpeg, downloadCustomerQuotePdf, shareCustomerQuote
 import {
   listQuoteCustomerResponses,
   prepareCustomerResponseLink,
+  recordManualQuoteHandoff,
+  type ManualQuoteHandoff,
   type PreparedCustomerResponseLink,
   type QuoteCustomerResponseEvidence,
 } from "../features/quotes/customer-response";
@@ -212,11 +214,14 @@ function CustomerResponseLinkPanel({ detail, businessId }: { detail: QuoteDetail
   const [name, setName] = useState(detail.customer.display_name);
   const [email, setEmail] = useState(detail.customer.email ?? "");
   const [prepared, setPrepared] = useState<PreparedCustomerResponseLink | null>(null);
+  const [handoff, setHandoff] = useState<ManualQuoteHandoff | null>(null);
+  const [channel, setChannel] = useState<ManualQuoteHandoff["channel"]>("email");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
   const createLink = async () => {
+    setHandoff(null);
     setBusy(true);
     setError(null);
     setNote(null);
@@ -232,6 +237,20 @@ function CustomerResponseLinkPanel({ detail, businessId }: { detail: QuoteDetail
     } finally {
       setBusy(false);
     }
+  };
+
+  const recordSent = async () => {
+    if (!prepared || handoff) return;
+    setBusy(true); setError(null);
+    try {
+      setHandoff(await recordManualQuoteHandoff({
+        businessId, responseTokenId: prepared.tokenId,
+        quoteVersionId: detail.version.id, channel,
+      }));
+      setNote("Manual customer handoff has been recorded for this quote version.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to record customer handoff");
+    } finally { setBusy(false); }
   };
 
   const copyLink = async () => {
@@ -276,7 +295,28 @@ function CustomerResponseLinkPanel({ detail, businessId }: { detail: QuoteDetail
             <Button variant="secondary" onClick={() => void copyLink()}><Copy size={16} /> Copy</Button>
             <Button onClick={() => void shareLink()}><Share2 size={16} /> Share link</Button>
           </div>
-          <p className="text-[11px] leading-4 text-slate-500">Share this link now. MakQuote stores only its secure hash, not the link token.</p>
+          <p className="text-[11px] leading-4 text-slate-500">Creating or copying the link does not send it. After you share it with the intended customer, record the handoff below. MakQuote stores only the token hash.</p>
+          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <p className="text-sm font-bold text-slate-900">Delivery confirmation</p>
+            {handoff ? (
+              <p className="text-xs text-emerald-800">Recorded as {handoff.channel} at {new Date(handoff.recordedAt).toLocaleString("en-AU")}. This is operator-confirmed delivery, not proof the customer read it.</p>
+            ) : (
+              <>
+                <label className="block text-xs font-bold text-slate-700">How did you send the customer link?
+                  <select className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm" value={channel}
+                    onChange={(event) => setChannel(event.target.value as ManualQuoteHandoff["channel"])}>
+                    <option value="email">Email</option>
+                    <option value="sms">SMS</option>
+                    <option value="messaging">Messaging app</option>
+                    <option value="in_person">In person</option>
+                  </select>
+                </label>
+                <Button variant="secondary" className="w-full" disabled={busy} onClick={() => void recordSent()}>
+                  {busy ? "Recording…" : "I have sent this customer quote link"}
+                </Button>
+              </>
+            )}
+          </div>
         </div>
       ) : null}
       {error ? <div className="mt-3"><ErrorBanner message={error} /></div> : null}
