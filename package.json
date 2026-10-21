@@ -31,7 +31,7 @@
     "test:gate5": "node scripts/verify-gate5-customer-response.mjs && node --test test/customer-response.test.ts",
     "test:gate6": "node --test test/xero.test.ts",
     "test:frontend": "node scripts/verify-frontend-v1.mjs",
-    "test:quote-desk": "node --test test/quote-desk-intake.test.ts test/quote-desk-approval-source.test.mjs test/quote-desk-staging-preflight.test.mjs",
+    "test:quote-desk": "node --test test/quote-desk-intake.test.ts test/quote-desk-approval-source.test.mjs test/quote-desk-staging-preflight.test.mjs test/quote-desk-mismatch-warning.test.ts",
     "staging:preflight": "node scripts/quote-desk-staging-preflight.mjs"
   },
   "dependencies": {
