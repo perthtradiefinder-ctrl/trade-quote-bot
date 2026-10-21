@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button, Card, ErrorBanner, Input } from "../../components/ui";
+import { ensureCustomerQuotePdf } from "../quotes/customer-quote-export";
 import {
   approveContractorQuote, enableContractorQuoteGate, type ContractorQuoteGate,
 } from "./approval";
@@ -61,10 +62,13 @@ export function QuoteApprovalCard({
           <label className="flex gap-3 text-sm leading-5"><input type="checkbox" checked={price} onChange={(e) => setPrice(e.target.checked)} className="h-5 w-5" /> I approve this exact price, GST and any deposit.</label>
           <label className="flex gap-3 text-sm leading-5"><input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} className="h-5 w-5" /> I accept the validity, payment terms and customer delivery.</label>
           <Button disabled={busy || !scope || !price || !terms || name.trim().length < 2}
-            onClick={() => void run(() => approveContractorQuote({
-              businessId, quoteVersionId: versionId, approvedName: name, scopeConfirmed: scope,
-              pricingConfirmed: price, termsConfirmed: terms,
-            }))}>
+            onClick={() => void run(async () => {
+              await ensureCustomerQuotePdf(businessId, versionId);
+              await approveContractorQuote({
+                businessId, quoteVersionId: versionId, approvedName: name, scopeConfirmed: scope,
+                pricingConfirmed: price, termsConfirmed: terms,
+              });
+            })}>
             {busy ? "Recording approval…" : "Approve this exact quote version"}
           </Button>
         </div>
