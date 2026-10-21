@@ -7,6 +7,7 @@ import {
 } from "../../../lib/customer-response.ts";
 import { supabase } from "../../lib/supabase";
 import { ensureCustomerQuotePdf } from "./customer-quote-export";
+import { assertApprovedForCustomerDelivery } from "../quote-desk/approval";
 
 export type PreparedCustomerResponseLink = {
   url: string;
@@ -32,6 +33,7 @@ export type QuoteCustomerResponseEvidence = {
 function fail(error: { message: string } | null): void { if (error) throw new Error(error.message); }
 
 export async function prepareCustomerResponseLink(args: { businessId: string; quoteVersionId: string; recipientName: string; recipientEmail: string }): Promise<PreparedCustomerResponseLink> {
+  await assertApprovedForCustomerDelivery(args.businessId, args.quoteVersionId);
   await ensureCustomerQuotePdf(args.businessId, args.quoteVersionId);
   const token = generateCustomerResponseToken();
   const tokenHash = await hashCustomerResponseToken(token);
