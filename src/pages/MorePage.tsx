@@ -1,8 +1,14 @@
-import { BookOpen, ChevronRight, Palette, Settings } from "lucide-react";
+import { BookOpen, ChevronRight, ClipboardList, Palette, Settings } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Page, PageHeader } from "../components/ui";
 
 const items = [
+  {
+    to: "/quote-desk",
+    label: "Quote Desk · Pilot",
+    description: "Assisted paving intake under the active contractor account",
+    icon: ClipboardList,
+  },
   {
     to: "/price-book",
     label: "Price Book",
