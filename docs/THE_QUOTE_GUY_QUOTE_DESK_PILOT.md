@@ -19,7 +19,7 @@
 
 ## Limitations / release gates
 
-- The Supabase changes exist only as source-controlled migrations. Do not turn on the new preview against the current live database until these migrations have been safely applied and verified.
+- The new schema exists in the isolated staging branch and in source-controlled migrations. Production has not been migrated; do not merge or publish until controlled release acceptance is complete.
 - This is an assisted contractor-brought-lead quote service, not a completed three-contractor marketplace.
 - Existing businesses are not automatically enrolled: they remain on their legacy behaviour until an owner/admin explicitly enables the gate. Every pilot contractor must enable it before use.
 - The current legacy response-link RPC marks a quote "sent" when a link is prepared. For manual pilot delivery proof, use the manual-handoff audit record; do not interpret quote status "sent" as independent evidence an email or SMS was delivered.
@@ -43,9 +43,9 @@ The repository CI runs npm tests including Quote Desk intake and static contract
 
 ## Gate 2: staging isolation preflight — 21 October 2026
 
-Observed live configuration: the Netlify deploy-preview VITE_SUPABASE_URL points at the **production** Supabase project. Do **not** run contractor/customer browser UAT on that preview or provision contractor accounts there.
+Previously the Netlify deploy preview pointed at the production database. It has now been changed to use the isolated staging database and publishable key. Customer-response server integration remains disabled pending staging-only service credentials.
 
-**Read-only preview safeguard:** The branch build detects Netlify deploy-preview against the known production Supabase reference and mounts a staging-not-connected notice **instead of** the signed-in React application. This protects users from accidentally running the new workflow on production through the preview. It does not configure a substitute staging database or prove browser QA.
+**Read-only preview safeguard:** The branch build still detects any preview that is accidentally reconnected to production and mounts a staging-not-connected notice **instead of** the signed-in React application. With the isolated staging URL, the app can mount; this is not proof of successful login or browser acceptance.
 
 A standalone non-destructive isolation check is included:
 - npm run staging:preflight
@@ -54,7 +54,7 @@ A standalone non-destructive isolation check is included:
 - Does not read credentials, create databases or contact customers
 - npm test exercises safe and unsafe URL pairs.
 
-Supabase has no existing development branch for this project. The provider's quoted branch charge is $0.01344 hourly, and **no paid branch has been created**. Creation and hosting context reconfiguration require a separately confirmed cost decision. A staged build should override the Netlify *deploy-preview* VITE_SUPABASE_URL and publishable key to point **only** to the new branch; never change production-context secrets or use a service-role key in a browser.
+The approved Supabase staging branch is running at US$0.01344/hour. The Netlify deploy-preview URL and publishable key have been redirected to staging, with production context unchanged. Do not copy production keys into a browser or use production server credentials for staging. The owner must separately provision a staging-only server credential before enabling customer-response testing.
 
 Once isolated staging is ready:
 1. Apply/replay the source-controlled migrations to the staging branch only.
@@ -65,7 +65,7 @@ Once isolated staging is ready:
 6. View the response on iPhone Safari, submit Question, Accept and Decline against separate immutable test versions, and audit token expiry/revocation.
 7. Recheck deployment git SHA, same origin, and no writes to production. Production release stays separate.
 
-**Gate 2 status:** automated tests on CI may pass, but external staging and real iPhone/browser UAT remain BLOCKED until an isolated environment is funded and configured.
+**Gate 2 status:** isolated staging and SQL integration checks are operational. Real authenticated staging-browser and iPhone/customer-message UAT remain outstanding because no staging Auth users or staging-only server secret have been provisioned.
 
 ## Gate 2 staging branch provisioned — 21 October 2026
 
