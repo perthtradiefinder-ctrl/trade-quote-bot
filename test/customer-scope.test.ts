@@ -127,3 +127,12 @@ test("exact UAT intake preserves confirmed Herringbone laying pattern in custome
   assert.match(draft.message, /1 course inset/i);
   assert.match(draft.message, /Confirmed laying pattern: Herringbone\./i);
 });
+
+
+test("combined supply-and-install material line is described as installed paving works", () => {
+  const groups = groupCustomerPricingLines([{ item_name: "TEST ONLY - Paving supply and install", item_type: "material", line_total_cents_inc_gst: 495000 }]);
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].totalCentsIncGst, 495000);
+  assert.match(groups[0].title, /supply & installation/i);
+  assert.doesNotMatch(groups[0].title, /^Paving materials$/);
+});
