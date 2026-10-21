@@ -1,5 +1,4 @@
 import { supabase } from "../../lib/supabase";
-import { ensureCustomerQuotePdf } from "../quotes/customer-quote-export";
 
 export type ContractorQuoteApproval = {
   approvalId: string;
@@ -64,8 +63,6 @@ export async function approveContractorQuote(args: {
   if (!args.scopeConfirmed || !args.pricingConfirmed || !args.termsConfirmed) {
     throw new Error("Scope, price and terms must be confirmed before approval");
   }
-  // Store the customer-safe immutable PDF first; server RPC insists it exists.
-  await ensureCustomerQuotePdf(args.businessId, args.quoteVersionId);
   const { data, error } = await supabase.rpc("api_approve_contractor_quote", {
     p_business_id: args.businessId,
     p_quote_version_id: args.quoteVersionId,
