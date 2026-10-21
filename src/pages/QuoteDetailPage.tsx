@@ -170,7 +170,7 @@ function CustomerPreview({ detail, businessId, businessName, gate, role, onChang
             </div>
           ))}
         </div>
-        {exportBlocked ? <div className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">Customer document total does not match the saved immutable quote total. Contact the estimator before approval.</div> : null}
+        {!totalsMatch ? <div className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">Customer document total does not match the saved immutable quote total. Contact the estimator before approval.</div> : null}
       </div>
 
       <div className="ml-auto max-w-sm space-y-2 text-sm">
