@@ -58,9 +58,9 @@ function exampleBundle(): CustomerQuoteBundle {
 test("45 m² customer PDF preserves $4,500 + $450 = $4,950 and hides internal profitability", () => {
   const bytes = renderCustomerQuotePdf(exampleBundle());
   const pdf = new TextDecoder().decode(bytes);
-  assert.match(pdf, /\\$4,500\\.00/);
-  assert.match(pdf, /\\$450\\.00/);
-  assert.match(pdf, /\\$4,950\\.00/);
+  assert.match(pdf, /\$4,500\.00/);
+  assert.match(pdf, /\$450\.00/);
+  assert.match(pdf, /\$4,950\.00/);
   assert.doesNotMatch(pdf, /Gross profit|Gross margin|Cost ex GST|Unit cost|Markup/i);
   assert.doesNotMatch(pdf, /DEMO-PAVE-100/);
 });
