@@ -140,13 +140,13 @@ select is((select count(*)::integer from public.quote_customer_response_tokens
  'Only the approved customer response token was stored');
 set local role service_role;
 select lives_ok(
- $select public.service_get_customer_quote_response_by_token(
- repeat('e',64),repeat('1',64),'Quote Desk QA')$,
+ $q$select public.service_get_customer_quote_response_by_token(
+ repeat('e',64),repeat('1',64),'Quote Desk QA')$q$,
  'Customer can open the contractor-approved quote with saved pricing');
 select lives_ok(
- $select public.service_respond_to_customer_quote_by_token(
+ $q$select public.service_respond_to_customer_quote_by_token(
  repeat('e',64),'ad111111-1111-4111-8111-111111111111','question',
- 'Test Customer','customer@example.com','Can we confirm a start date?',repeat('1',64),'Quote Desk QA')$,
+ 'Test Customer','customer@example.com','Can we confirm a start date?',repeat('1',64),'Quote Desk QA')$q$,
  'Customer can submit a question against the approved exact version');
 reset role;
 select is((select count(*)::integer from public.quote_customer_responses
@@ -155,9 +155,9 @@ select is((select count(*)::integer from public.quote_customer_responses
 set local role authenticated;
 select set_config('request.jwt.claim.sub','a1111111-aaaa-4aaa-8aaa-111111111111',true);
 select lives_ok(
- $select public.api_record_manual_quote_handoff(
+ $q$select public.api_record_manual_quote_handoff(
  'a1111111-1111-4111-8111-111111111111',
- 'a9999999-9999-4999-8999-999999999994','email')$,
+ 'a9999999-9999-4999-8999-999999999994','email')$q$,
  'Owner records an explicit customer quote delivery confirmation');
 select is((select count(*)::integer from public.quote_manual_handoffs
  where quote_version_id='a7777777-7777-4777-8777-777777777777' and channel='email'),
