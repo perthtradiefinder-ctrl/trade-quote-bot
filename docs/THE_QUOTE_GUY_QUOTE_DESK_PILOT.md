@@ -40,6 +40,31 @@ The repository CI runs npm tests including Quote Desk intake and static contract
 
 **This is not a physical iPhone or production end-to-end acceptance test.** The final release gate requires synthetic UAT after a nonproduction/staging schema is ready: create a 45 m² job in browser, confirm price-book arithmetic, PDF checksum and business privacy; have an owner approve; share a test link to a controlled test inbox/phone; record actual handoff; open and respond as test customer; inspect audit records. Test accepted, declined, asked-question, expired and revoked links. Run iPhone Safari and desktop viewport checks.
 
+
+## Gate 2: staging isolation preflight — 21 October 2026
+
+Observed live configuration: the Netlify deploy-preview VITE_SUPABASE_URL points at the **production** Supabase project. Do **not** run contractor/customer browser UAT on that preview or provision contractor accounts there.
+
+A standalone non-destructive isolation check is included:
+- npm run staging:preflight
+- Requires TQG_PRODUCTION_SUPABASE_URL, TQG_STAGING_SUPABASE_URL, optionally TQG_PRODUCTION_SUPABASE_REF
+- Refuses identical origins, production-context execution and recognisable production references
+- Does not read credentials, create databases or contact customers
+- npm test exercises safe and unsafe URL pairs.
+
+Supabase has no existing development branch for this project. The provider's quoted branch charge is $0.01344 hourly, and **no paid branch has been created**. Creation and hosting context reconfiguration require a separately confirmed cost decision. A staged build should override the Netlify *deploy-preview* VITE_SUPABASE_URL and publishable key to point **only** to the new branch; never change production-context secrets or use a service-role key in a browser.
+
+Once isolated staging is ready:
+1. Apply/replay the source-controlled migrations to the staging branch only.
+2. Seed two synthetic contractors and at least one synthetic owner/admin and estimator; create staging-only users in Auth.
+3. Verify contractor A/B negative access checks with real authenticated browser sessions.
+4. Complete the 45 m² job, exact quantity and $/m² pricing test, approval, PDF and manual delivery.
+5. Share the link only to an explicitly controlled test inbox/number. A Netlify "sent" status is not independently verified email/SMS delivery.
+6. View the response on iPhone Safari, submit Question, Accept and Decline against separate immutable test versions, and audit token expiry/revocation.
+7. Recheck deployment git SHA, same origin, and no writes to production. Production release stays separate.
+
+**Gate 2 status:** automated tests on CI may pass, but external staging and real iPhone/browser UAT remain BLOCKED until an isolated environment is funded and configured.
+
 ## Release sequence
 
 1. Confirm GitHub CI and fresh-database pgTAP replay green for the same commit SHA.
