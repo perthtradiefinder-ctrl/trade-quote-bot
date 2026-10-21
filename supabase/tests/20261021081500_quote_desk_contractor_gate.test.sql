@@ -1,6 +1,6 @@
 -- Quote Desk integration test: authorised contractor approval gates customer delivery.
 begin;
-select plan(15);
+select plan(18);
 
 insert into public.businesses (id,display_name) values
  ('a1111111-1111-4111-8111-111111111111','Quote Desk Contractor'),
@@ -42,6 +42,28 @@ insert into public.quote_versions (
  'a6666666-6666-4666-8666-666666666666',1,'a5555555-5555-4555-8555-555555555555',
  'Supply and install paving to the confirmed 45 sqm driveway.','[]'::jsonb,'[]'::jsonb,'[]'::jsonb,
  'Payment 7 days',current_date+30,'a1111111-aaaa-4aaa-8aaa-111111111111');
+
+-- A priced, immutable line is necessary to prove that the customer sees saved totals.
+insert into public.price_book_items (
+ id,business_id,item_code,item_name,item_type,unit_code,unit_cost_cents_ex_gst,
+ unit_sell_cents_ex_gst,gst_applicable,default_waste_basis_points,current_version
+) values ('ab111111-1111-4111-8111-111111111111','a1111111-1111-4111-8111-111111111111',
+ 'SQM45','45 sqm paving supply and installation','material','fixed',100000,150000,true,0,1);
+insert into public.price_book_item_versions (
+ business_id,item_id,version_number,item_code,item_name,item_type,unit_code,
+ unit_cost_cents_ex_gst,unit_sell_cents_ex_gst,gst_applicable,default_waste_basis_points,is_active,changed_by_user_id
+) values ('a1111111-1111-4111-8111-111111111111','ab111111-1111-4111-8111-111111111111',
+ 1,'SQM45','45 sqm paving supply and installation','material','fixed',
+ 100000,150000,true,0,true,'a1111111-aaaa-4aaa-8aaa-111111111111');
+insert into public.quote_version_lines (
+ id,business_id,quote_version_id,line_number,price_book_item_id,price_book_version_number,
+ item_code,item_name,item_type,unit_code,quantity,pricing_mode,unit_cost_cents_ex_gst,
+ unit_sell_cents_ex_gst,waste_basis_points,markup_basis_points,line_cost_cents_ex_gst,
+ line_sell_cents_ex_gst,gst_cents,line_total_cents_inc_gst,gst_applicable
+) values ('ac111111-1111-4111-8111-111111111111','a1111111-1111-4111-8111-111111111111',
+ 'a7777777-7777-4777-8777-777777777777',1,'ab111111-1111-4111-8111-111111111111',1,
+ 'SQM45','45 sqm paving supply and installation','material','fixed',1,'fixed_sell',100000,
+ 150000,0,null,100000,150000,15000,165000,true);
 
 insert into public.quote_documents (
  id,business_id,quote_version_id,object_path,sha256_checksum,byte_size,generated_by_user_id
@@ -116,6 +138,19 @@ reset role;
 select is((select count(*)::integer from public.quote_customer_response_tokens
  where quote_version_id='a7777777-7777-4777-8777-777777777777'),1,
  'Only the approved customer response token was stored');
+set local role service_role;
+select lives_ok(
+ $select public.service_get_customer_quote_response_by_token(
+ repeat('e',64),repeat('1',64),'Quote Desk QA')$,
+ 'Customer can open the contractor-approved quote with saved pricing');
+select lives_ok(
+ $select public.service_respond_to_customer_quote_by_token(
+ repeat('e',64),'ad111111-1111-4111-8111-111111111111','question',
+ 'Test Customer','customer@example.com','Can we confirm a start date?',repeat('1',64),'Quote Desk QA')$,
+ 'Customer can submit a question against the approved exact version');
 reset role;
+select is((select count(*)::integer from public.quote_customer_responses
+ where quote_version_id='a7777777-7777-4777-8777-777777777777' and response_type='question'),
+ 1,'Customer response is durably linked to the contractor-approved quote version');
 select * from finish();
 rollback;
