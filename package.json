@@ -27,7 +27,7 @@
     "test:quote-domain": "node --test test/quote-repository.test.ts",
     "test:presentation": "node --test test/quote-presentation.test.ts",
     "test:visual": "node --test test/paver-visual-spec.test.ts",
-    "test:export": "node --test test/customer-quote-pdf.test.ts test/customer-quote-image.test.ts",
+    "test:export": "node --test test/customer-quote-pdf.test.ts test/customer-quote-image.test.ts test/quote-4950-reconciliation.test.ts",
     "test:gate5": "node scripts/verify-gate5-customer-response.mjs && node --test test/customer-response.test.ts",
     "test:gate6": "node --test test/xero.test.ts",
     "test:frontend": "node scripts/verify-frontend-v1.mjs"
