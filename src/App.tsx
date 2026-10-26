@@ -1,3 +1,4 @@
+import { PasswordRecoveryPage } from "./pages/PasswordRecoveryPage";
 import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { LoadingBlock } from "./components/ui";
 import { useAuth } from "./features/auth/AuthProvider";
@@ -24,7 +25,8 @@ import { QuotesPage } from "./pages/QuotesPage";
 import { SettingsPage } from "./pages/SettingsPage";
 
 function ProtectedRoute() {
-  const { user, loading } = useAuth();
+  const { user, loading, recovering } = useAuth();
+  if (recovering) return <Navigate to="/reset-password" replace />;
   if (loading) return <LoadingBlock label="Restoring session…" />;
   if (!user) return <Navigate to="/login" replace />;
   return <Outlet />;
@@ -33,6 +35,8 @@ function ProtectedRoute() {
 export function App() {
   return (
     <Routes>
+      <Route path="/forgot-password" element={<PasswordRecoveryPage />} />
+      <Route path="/reset-password" element={<PasswordRecoveryPage reset />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/customer-quote" element={<CustomerResponsePage />} />
       <Route element={<ProtectedRoute />}>

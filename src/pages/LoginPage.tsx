@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Button, ErrorBanner, Field, Input, QuickQuoteMark } from "../components/ui";
 import { useAuth } from "../features/auth/AuthProvider";
 
 export function LoginPage() {
-  const { user, signIn } = useAuth();
+  const { user, signIn, recovering } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -12,8 +12,8 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (user) navigate("/", { replace: true });
-  }, [user, navigate]);
+    if (user) navigate(recovering ? "/reset-password" : "/", { replace: true });
+  }, [user, recovering, navigate]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -50,6 +50,7 @@ export function LoginPage() {
           <Field label="Password"><Input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></Field>
           <Button type="submit" className="w-full" disabled={submitting || !email || !password}>{submitting ? "Signing in…" : "Sign in"}</Button>
         </form>
+        <Link to="/forgot-password" className="mt-5 block text-center text-sm font-semibold text-[#E85B00]">Forgot password?</Link>
       </div>
     </main>
   );
