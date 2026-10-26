@@ -1,3 +1,5 @@
+import { groupCustomerQuoteLines } from "../../../lib/customer-quote-pdf.ts";
+
 export type CustomerScopeInput = {
   serviceType: string;
   areaM2: string;
@@ -139,39 +141,9 @@ export function buildCustomerScopeDraft(input: CustomerScopeInput): CustomerScop
 export type CustomerPricingLine = { item_name: string; item_type: string; line_total_cents_inc_gst: number };
 export type CustomerPricingGroup = { key: string; title: string; description: string; totalCentsIncGst: number };
 
-function joinCustomerList(items: string[]): string {
-  if (items.length <= 1) return items[0] ?? "quoted work";
-  if (items.length === 2) return `${items[0]} and ${items[1]}`;
-  return `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`;
-}
-
 export function groupCustomerPricingLines(lines: CustomerPricingLine[]): CustomerPricingGroup[] {
-  let works = 0;
-  let disposal = 0;
-  let additional = 0;
-  let hasMaterials = false;
-  let hasLabour = false;
-  let hasEquipment = false;
-  let hasCombinedSupplyInstall = false;
-  for (const line of lines) {
-    if (line.item_type === "disposal") disposal += line.line_total_cents_inc_gst;
-    else if (["material", "labour", "equipment"].includes(line.item_type)) {
-      works += line.line_total_cents_inc_gst;
-      if (line.item_type === "material") {
-        hasMaterials = true;
-        if (/\bsupply\s*(?:and|&)\s*install(?:ation)?\b/i.test(line.item_name)) hasCombinedSupplyInstall = true;
-      }
-      if (line.item_type === "labour") hasLabour = true;
-      if (line.item_type === "equipment") hasEquipment = true;
-    } else additional += line.line_total_cents_inc_gst;
-  }
-  const groups: CustomerPricingGroup[] = [];
-  if (works > 0) {
-    const included = [hasMaterials ? "approved materials" : null, hasLabour || hasCombinedSupplyInstall ? "installation labour" : null, hasEquipment ? "approved equipment" : null].filter((item): item is string => Boolean(item));
-    const title = (hasMaterials && hasLabour) || hasCombinedSupplyInstall ? "Paving works – supply & installation" : hasMaterials ? "Paving materials" : hasLabour ? "Paving installation" : "Paving works";
-    groups.push({ key: "paving-works", title, description: `Includes ${joinCustomerList(included)} for the quoted scope.`, totalCentsIncGst: works });
-  }
-  if (disposal > 0) groups.push({ key: "disposal", title: "Removal & waste disposal", description: "Approved disposal allowance for material removed as part of the quoted works.", totalCentsIncGst: disposal });
-  if (additional > 0) groups.push({ key: "additional", title: "Additional quoted works", description: "Other approved charges included in this quote.", totalCentsIncGst: additional });
-  return groups;
+  return groupCustomerQuoteLines({
+    lines: lines.map((line) => ({ itemName: line.item_name, itemType: line.item_type, lineTotalCentsIncGst: line.line_total_cents_inc_gst })),
+    calculation: { totalCentsIncGst: lines.reduce((total, line) => total + line.line_total_cents_inc_gst, 0) },
+  }).map((group) => ({ ...group, key: group.key === "works" ? "paving-works" : group.key, title: group.title.replace(" - ", " – ") }));
 }

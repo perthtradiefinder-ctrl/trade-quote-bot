@@ -1,4 +1,4 @@
-import { customerQuotePresentation, groupCustomerQuoteLines, type CustomerQuoteBundle, type CustomerQuoteVisual } from "./customer-quote-pdf.ts";
+import { customerQuoteTaxLabel, customerQuotePresentation, groupCustomerQuoteLines, type CustomerQuoteBundle, type CustomerQuoteVisual } from "./customer-quote-pdf.ts";
 
 export type CustomerQuoteImage = { svg: string; width: number; height: number };
 
@@ -59,7 +59,7 @@ export function renderCustomerQuoteSvg(bundle: CustomerQuoteBundle): CustomerQuo
   if (p.includeSelectedProducts && bundle.visual) { spacer(26); text("Selected paving", { size: 28, weight: 700, lineHeight: 38 }); for (const line of visualLines(bundle.visual)) text(line, { size: 22, fill: "#475569", lineHeight: 31, maxChars: 80 }); }
   if (p.includeHeroImage && bundle.visual) { spacer(18); text("Approved Paver Makeover concept included with this immutable quote version.", { size: 22, weight: 700, fill: accent, lineHeight: 31 }); if (bundle.visual.disclaimer) text(bundle.visual.disclaimer, { size: 18, fill: "#64748b", lineHeight: 27, maxChars: 95 }); }
   if (p.includeScope) { spacer(30); text("Scope of works", { size: 28, weight: 700, lineHeight: 38 }); text(bundle.document.customerMessage, { size: 24, fill: "#334155", lineHeight: 34, maxChars: 78 }); }
-  if (p.includeInclusions) { spacer(30); text("Quoted works", { size: 28, weight: 700, lineHeight: 38 }); for (const group of groups) { spacer(12); parts.push(`<text x="${padding}" y="${y}" font-family="Arial, Helvetica, sans-serif" font-size="25" font-weight="700" fill="${primary}">${escapeXml(group.title)}</text>`); parts.push(`<text x="${right}" y="${y}" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="25" font-weight="700" fill="${primary}">${escapeXml(formatCents(group.totalCentsIncGst))}</text>`); y += 36; text(group.description, { size: 21, fill: "#64748b", lineHeight: 30, maxChars: 84 }); } }
+  if (p.includeInclusions) { spacer(30); text("Quoted works", { size: 28, weight: 700, lineHeight: 38 }); for (const group of groups) { spacer(12); parts.push(`<text x="${padding}" y="${y}" font-family="Arial, Helvetica, sans-serif" font-size="25" font-weight="700" fill="${primary}">${escapeXml(group.title)}</text>`); parts.push(`<text x="${right}" y="${y}" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="25" font-weight="700" fill="${primary}">${escapeXml(`${formatCents(group.totalCentsIncGst)} ${customerQuoteTaxLabel(bundle)}`)}</text>`); y += 36; text(group.description, { size: 21, fill: "#64748b", lineHeight: 30, maxChars: 84 }); } }
 
   spacer(28); rule();
   if (p.includeQuoteSummary && p.showSubtotalExGst) row("Subtotal ex GST", formatCents(Number(bundle.calculation.subtotalCentsExGst)));

@@ -107,7 +107,7 @@ function joinCustomerList(items: string[]): string {
   return `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`;
 }
 
-export function groupCustomerQuoteLines(bundle: Pick<CustomerQuoteBundle, "lines" | "calculation">): CustomerQuoteGroup[] {
+export function groupCustomerQuoteLines(bundle: { lines: Array<Pick<CustomerQuoteBundle["lines"][number], "itemName" | "itemType" | "lineTotalCentsIncGst">>; calculation: Pick<CustomerQuoteBundle["calculation"], "totalCentsIncGst"> }): CustomerQuoteGroup[] {
   let works = 0;
   let disposal = 0;
   let additional = 0;
@@ -140,6 +140,10 @@ export function groupCustomerQuoteLines(bundle: Pick<CustomerQuoteBundle, "lines
   if (disposal > 0) groups.push({ key: "disposal", title: "Removal & waste disposal", description: "Approved disposal allowance for material removed as part of the quoted works.", totalCentsIncGst: disposal });
   if (additional > 0) groups.push({ key: "additional", title: "Additional quoted works", description: "Other approved charges included in this quote.", totalCentsIncGst: additional });
   return groups;
+}
+
+export function customerQuoteTaxLabel(bundle: { calculation: { gstCents: number } }): string {
+  return bundle.calculation.gstCents > 0 ? "inc GST" : "GST not charged";
 }
 
 function formatCents(value: number): string {
@@ -211,7 +215,7 @@ export function renderCustomerQuotePdf(bundle: CustomerQuoteBundle): Uint8Array 
   if (p.includeSelectedProducts && bundle.visual) { layout.spacer(10); layout.text("Selected paving", { size: 11, bold: true }); for (const line of visualDescription(bundle.visual)) layout.text(line, { size: 9, leading: 13 }); }
   if (p.includeHeroImage && bundle.visual) { layout.spacer(8); layout.text("Approved Paver Makeover concept is attached to this immutable quote version.", { size: 9, bold: true }); if (bundle.visual.disclaimer) layout.text(bundle.visual.disclaimer, { size: 8, leading: 12 }); }
   if (p.includeScope) { layout.spacer(12); layout.text("Scope of works", { size: 12, bold: true }); layout.text(bundle.document.customerMessage, { size: 10, leading: 15 }); }
-  if (p.includeInclusions) { layout.spacer(12); layout.text("Quoted works", { size: 12, bold: true }); for (const group of groups) { layout.spacer(4); layout.text(`${group.title}  ${formatCents(group.totalCentsIncGst)}`, { size: 10, bold: true, leading: 15 }); layout.text(group.description, { size: 9, leading: 13 }); } }
+  if (p.includeInclusions) { layout.spacer(12); layout.text("Quoted works", { size: 12, bold: true }); for (const group of groups) { layout.spacer(4); layout.text(`${group.title}  ${formatCents(group.totalCentsIncGst)} ${customerQuoteTaxLabel(bundle)}`, { size: 10, bold: true, leading: 15 }); layout.text(group.description, { size: 9, leading: 13 }); } }
 
   layout.spacer(12); layout.rule();
   if (p.includeQuoteSummary && p.showSubtotalExGst) layout.row("Subtotal ex GST", formatCents(Number(bundle.calculation.subtotalCentsExGst)));

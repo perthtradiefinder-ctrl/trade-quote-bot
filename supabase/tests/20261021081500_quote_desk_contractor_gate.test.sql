@@ -1,6 +1,6 @@
 -- Quote Desk integration test: authorised contractor approval gates customer delivery.
 begin;
-select plan(22);
+select plan(31);
 
 insert into public.businesses (id,display_name) values
  ('a1111111-1111-4111-8111-111111111111','Quote Desk Contractor'),
@@ -170,5 +170,61 @@ select is((select count(*)::integer from public.quote_manual_handoffs
  where quote_version_id='a7777777-7777-4777-8777-777777777777' and channel='email'),
  1,'Manual quote handoff is durably linked to the approved quote version');
 reset role;
+-- Replacement versions must obtain their own approval; all fixtures roll back.
+insert into public.pricing_calculation_snapshots
+select (jsonb_populate_record(null::public.pricing_calculation_snapshots,
+ to_jsonb(s) || jsonb_build_object('id','a5555555-5555-4555-8555-555555555556'))).*
+from public.pricing_calculation_snapshots s where id='a5555555-5555-4555-8555-555555555555';
+insert into public.quote_versions
+select (jsonb_populate_record(null::public.quote_versions,
+ to_jsonb(v) || jsonb_build_object('id','a7777777-7777-4777-8777-777777777778','version_number',2,'pricing_calculation_snapshot_id','a5555555-5555-4555-8555-555555555556'))).*
+from public.quote_versions v where id='a7777777-7777-4777-8777-777777777777';
+insert into public.quote_version_lines
+select (jsonb_populate_record(null::public.quote_version_lines,
+ to_jsonb(l) || jsonb_build_object('id','ac111111-1111-4111-8111-111111111112','quote_version_id','a7777777-7777-4777-8777-777777777778'))).*
+from public.quote_version_lines l where id='ac111111-1111-4111-8111-111111111111';
+update public.quotes set current_version_number=2,status='draft'
+where id='a6666666-6666-4666-8666-666666666666';
+select is((select count(*)::integer from public.quote_contractor_approvals where quote_version_id='a7777777-7777-4777-8777-777777777778'),0,
+ 'Replacement version never inherits approval from version 1');
+select is((select count(*)::integer from public.quote_contractor_approvals where quote_version_id='a7777777-7777-4777-8777-777777777777'),1,
+ 'Original version approval remains bound to the original immutable version');
+select throws_ok(
+ $$update public.quote_versions set customer_message='MUTATION' where id='a7777777-7777-4777-8777-777777777777'$$,
+ '55000','Quote versions, lines and acceptances are immutable','Approved quote version cannot be mutated');
+select throws_ok(
+ $$update public.quote_version_lines set line_total_cents_inc_gst=1 where id='ac111111-1111-4111-8111-111111111111'$$,
+ '55000','Quote versions, lines and acceptances are immutable','Approved pricing line cannot be mutated');
+set local role authenticated;
+select throws_ok(
+ $$select public.api_approve_contractor_quote('a1111111-1111-4111-8111-111111111111','a7777777-7777-4777-8777-777777777778','Contractor Owner',true,true,true)$$,
+ '55000','Save the customer quote PDF before approval','Replacement version needs its own saved PDF');
+reset role;
+insert into public.quote_documents
+select (jsonb_populate_record(null::public.quote_documents,
+ to_jsonb(d) || jsonb_build_object('id','a8888888-8888-4888-8888-888888888889','quote_version_id','a7777777-7777-4777-8777-777777777778',
+ 'object_path','a1111111-1111-4111-8111-111111111111/a7777777-7777-4777-8777-777777777778/'||repeat('b',64)||'.pdf','sha256_checksum',repeat('b',64)))).*
+from public.quote_documents d where id='a8888888-8888-4888-8888-888888888888';
+set local role authenticated;
+select throws_ok(
+ $$select public.api_prepare_customer_response_link(
+ 'a1111111-1111-4111-8111-111111111111','a7777777-7777-4777-8777-777777777778',
+ 'a9999999-9999-4999-8999-999999999995','a9999999-9999-4999-8999-999999999996',repeat('f',64),now()+interval '14 days',
+ 'Test Customer','customer@example.com')$$,
+ '42501','Contractor approval of the current quote version is required before customer delivery',
+ 'Replacement version customer sharing is denied before reapproval');
+select lives_ok(
+ $$select public.api_approve_contractor_quote('a1111111-1111-4111-8111-111111111111','a7777777-7777-4777-8777-777777777778','Contractor Owner v2',true,true,true)$$,
+ 'Owner separately approves replacement version after its own PDF exists');
+select is((select count(*)::integer from public.quote_contractor_approvals where quote_id='a6666666-6666-4666-8666-666666666666'),2,
+ 'Two approvals persist for two distinct immutable versions');
+select lives_ok(
+ $$select public.api_prepare_customer_response_link(
+ 'a1111111-1111-4111-8111-111111111111','a7777777-7777-4777-8777-777777777778',
+ 'a9999999-9999-4999-8999-999999999995','a9999999-9999-4999-8999-999999999996',repeat('f',64),now()+interval '14 days',
+ 'Test Customer','customer@example.com')$$,
+ 'Replacement version sharing succeeds only after separate owner approval');
+reset role;
+
 select * from finish();
 rollback;

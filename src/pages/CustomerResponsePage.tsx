@@ -1,3 +1,4 @@
+import { customerQuoteTaxLabel, groupCustomerQuoteLines } from "../../lib/customer-quote-pdf.ts";
 import { CheckCircle2, HelpCircle, XCircle } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -79,20 +80,7 @@ export function CustomerResponsePage() {
   }, [view?.bundle.quote.versionId, token]);
 
   const terminal = view?.responses.find((response) => response.responseType === "accept" || response.responseType === "decline");
-  const groups = useMemo(() => {
-    if (!view) return [];
-    let works = 0, disposal = 0, additional = 0;
-    for (const line of view.bundle.lines) {
-      if (line.itemType === "disposal") disposal += line.lineTotalCentsIncGst;
-      else if (["material", "labour", "equipment"].includes(line.itemType)) works += line.lineTotalCentsIncGst;
-      else additional += line.lineTotalCentsIncGst;
-    }
-    return [
-      works > 0 ? { title: "Paving works - supply, preparation & installation", total: works } : null,
-      disposal > 0 ? { title: "Removal & waste disposal", total: disposal } : null,
-      additional > 0 ? { title: "Additional quoted works", total: additional } : null,
-    ].filter((group): group is { title: string; total: number } => group !== null);
-  }, [view]);
+  const groups = useMemo(() => view ? groupCustomerQuoteLines(view.bundle) : [], [view]);
 
   const submit = async () => {
     if (!action) return;
@@ -147,7 +135,7 @@ export function CustomerResponsePage() {
         {showProject ? <div className="grid gap-4 text-sm sm:grid-cols-2"><div><div className="text-xs font-semibold uppercase tracking-wide text-slate-400">Prepared for</div><div className="mt-1 font-semibold">{bundle.customer.displayName}</div><div className="text-slate-500">{bundle.customer.email ?? bundle.customer.phone ?? ""}</div></div><div><div className="text-xs font-semibold uppercase tracking-wide text-slate-400">Job</div><div className="mt-1 font-semibold">{bundle.job.label}</div><div className="text-slate-500">{[bundle.job.addressLine1, bundle.job.suburb, bundle.job.state, bundle.job.postcode].filter(Boolean).join(", ")}</div></div></div> : null}
         {showProducts && bundle.visual?.visualSpec ? <div><div className="text-xs font-semibold uppercase tracking-wide text-slate-400">Selected paving</div><ul className="mt-2 space-y-1 text-sm leading-6 text-slate-700">{visualSpecLines(bundle.visual.visualSpec).map((line) => <li key={line}>{line}</li>)}</ul></div> : null}
         {showScope ? <div><div className="text-xs font-semibold uppercase tracking-wide text-slate-400">Scope of works</div><p className="mt-2 text-sm leading-6 text-slate-700">{bundle.document.customerMessage}</p></div> : null}
-        {showInclusions ? <div className="divide-y divide-slate-100 border-y border-slate-200">{groups.map((group) => <div key={group.title} className="flex items-start justify-between gap-4 py-4 text-sm"><span className="font-semibold">{group.title}</span><span className="shrink-0 font-semibold">{money(group.total)}</span></div>)}</div> : null}
+        {showInclusions ? <div className="divide-y divide-slate-100 border-y border-slate-200">{groups.map((group) => <div key={group.title} className="flex items-start justify-between gap-4 py-4 text-sm"><span className="font-semibold">{group.title}</span><span className="shrink-0 font-semibold">{money(group.totalCentsIncGst)} {customerQuoteTaxLabel(bundle)}</span></div>)}</div> : null}
         <div className="ml-auto max-w-sm space-y-2 text-sm">
           {showSummary && bool(p.showSubtotalExGst) ? <div className="flex justify-between gap-4"><span className="text-slate-500">Subtotal ex GST</span><span>{money(bundle.calculation.subtotalCentsExGst)}</span></div> : null}
           {showSummary && bool(p.showGst) ? <div className="flex justify-between gap-4"><span className="text-slate-500">GST</span><span>{money(bundle.calculation.gstCents)}</span></div> : null}

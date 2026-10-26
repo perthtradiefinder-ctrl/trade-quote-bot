@@ -1,3 +1,4 @@
+import { customerQuoteTaxLabel } from "../../lib/customer-quote-pdf.ts";
 import { CheckCircle2, Copy, FileDown, HelpCircle, ImageDown, Link2, LockKeyhole, Share2, XCircle } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
@@ -165,7 +166,7 @@ function CustomerPreview({ detail, businessId, businessName, gate, role, onChang
                   <div className="font-semibold text-slate-900">{group.title}</div>
                   <div className="mt-1 text-xs leading-5 text-slate-500">{group.description}</div>
                 </div>
-                <div className="shrink-0 font-semibold">{formatCents(group.totalCentsIncGst)}</div>
+                <div className="shrink-0 font-semibold">{formatCents(group.totalCentsIncGst)}<div className="text-xs font-normal text-slate-500">{customerQuoteTaxLabel({ calculation: { gstCents: detail.pricing.gst_cents } })}</div></div>
               </div>
             </div>
           ))}

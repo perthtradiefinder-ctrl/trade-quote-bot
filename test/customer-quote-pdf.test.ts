@@ -61,7 +61,7 @@ test("customer PDF quoted works only describes saved line categories", () => {
   ];
   const text = new TextDecoder().decode(renderCustomerQuotePdf(input));
   assert.match(text, /Paving works - supply & installation/);
-  assert.match(text, /Includes approved materials and installation labour for the quoted scope/);
+  assert.match(text, /Includes approved materials and installation for the quoted scope/);
   assert.doesNotMatch(text, /base and bedding preparation|compaction equipment|edge haunching/);
   assert.match(text, /\$1,683\.91/);
 });
