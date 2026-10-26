@@ -167,7 +167,7 @@ export function groupCustomerPricingLines(lines: CustomerPricingLine[]): Custome
   }
   const groups: CustomerPricingGroup[] = [];
   if (works > 0) {
-    const included = [hasMaterials ? "approved materials" : null, hasLabour || hasCombinedSupplyInstall ? "installation" : null, hasEquipment ? "approved equipment" : null].filter((item): item is string => Boolean(item));
+    const included = [hasMaterials ? "approved materials" : null, hasLabour || hasCombinedSupplyInstall ? "installation labour" : null, hasEquipment ? "approved equipment" : null].filter((item): item is string => Boolean(item));
     const title = (hasMaterials && hasLabour) || hasCombinedSupplyInstall ? "Paving works – supply & installation" : hasMaterials ? "Paving materials" : hasLabour ? "Paving installation" : "Paving works";
     groups.push({ key: "paving-works", title, description: `Includes ${joinCustomerList(included)} for the quoted scope.`, totalCentsIncGst: works });
   }
