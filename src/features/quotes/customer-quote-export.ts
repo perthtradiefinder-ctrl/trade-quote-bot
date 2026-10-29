@@ -1,6 +1,7 @@
 import { renderCustomerQuoteSvg } from "../../../lib/customer-quote-image.ts";
 import { renderCustomerQuotePdf, type CustomerQuoteBundle } from "../../../lib/customer-quote-pdf.ts";
 import { supabase } from "../../lib/supabase";
+import { assertApprovedForCustomerDelivery } from "../quote-desk/approval";
 
 const quotePdfBucket = "quickquote-quote-pdfs";
 
@@ -139,18 +140,21 @@ async function svgToJpegFile(bundle: CustomerQuoteBundle): Promise<File> {
 }
 
 export async function downloadCustomerQuotePdf(businessId: string, quoteVersionId: string): Promise<void> {
+  await assertApprovedForCustomerDelivery(businessId, quoteVersionId);
   const bundle = await loadBundle(businessId, quoteVersionId);
   const file = await createImmutablePdfFile(bundle);
   saveFile(file);
 }
 
 export async function downloadCustomerQuoteJpeg(businessId: string, quoteVersionId: string): Promise<void> {
+  await assertApprovedForCustomerDelivery(businessId, quoteVersionId);
   const bundle = await loadBundle(businessId, quoteVersionId);
   const file = await svgToJpegFile(bundle);
   saveFile(file);
 }
 
 export async function shareCustomerQuoteFiles(businessId: string, quoteVersionId: string): Promise<"shared" | "downloaded"> {
+  await assertApprovedForCustomerDelivery(businessId, quoteVersionId);
   const bundle = await loadBundle(businessId, quoteVersionId);
   const [pdf, jpeg] = await Promise.all([
     createImmutablePdfFile(bundle),

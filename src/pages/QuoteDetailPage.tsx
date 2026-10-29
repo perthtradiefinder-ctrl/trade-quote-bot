@@ -1,13 +1,20 @@
+import { customerQuoteTaxLabel } from "../../lib/customer-quote-pdf.ts";
 import { CheckCircle2, Copy, FileDown, HelpCircle, ImageDown, Link2, LockKeyhole, Share2, XCircle } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Button, Card, ErrorBanner, LoadingBlock, Page, PageHeader, Status } from "../components/ui";
 import { useBusiness } from "../features/business/BusinessProvider";
+import { QuoteApprovalCard } from "../features/quote-desk/QuoteApprovalCard";
+import { readContractorQuoteGate, type ContractorQuoteGate } from "../features/quote-desk/approval";
 import { groupCustomerPricingLines } from "../features/quotes/customer-scope";
 import { downloadCustomerQuoteJpeg, downloadCustomerQuotePdf, shareCustomerQuoteFiles } from "../features/quotes/customer-quote-export";
 import {
   listQuoteCustomerResponses,
+  listQuoteManualHandoffs,
+  type QuoteManualHandoffEvidence,
   prepareCustomerResponseLink,
+  recordManualQuoteHandoff,
+  type ManualQuoteHandoff,
   type PreparedCustomerResponseLink,
   type QuoteCustomerResponseEvidence,
 } from "../features/quotes/customer-response";
@@ -22,6 +29,13 @@ export function QuoteDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [responses, setResponses] = useState<QuoteCustomerResponseEvidence[]>([]);
+  const [manualHandoffs, setManualHandoffs] = useState<QuoteManualHandoffEvidence[]>([]);
+  const [gate, setGate] = useState<ContractorQuoteGate | null>(null);
+
+  async function refreshGate() {
+    if (!business || !detail) return;
+    setGate(await readContractorQuoteGate(business.businessId, detail.version.id));
+  }
 
   useEffect(() => {
     if (!business || !quoteId) return;
@@ -30,10 +44,14 @@ export function QuoteDetailPage() {
     void Promise.all([
       loadQuoteDetail(business.businessId, quoteId),
       listQuoteCustomerResponses(business.businessId, quoteId),
+      listQuoteManualHandoffs(business.businessId, quoteId),
     ])
-      .then(([loadedDetail, loadedResponses]) => {
+      .then(async ([loadedDetail, loadedResponses, loadedHandoffs]) => {
+        const quoteGate = await readContractorQuoteGate(business.businessId, loadedDetail.version.id);
         setDetail(loadedDetail);
         setResponses(loadedResponses);
+        setManualHandoffs(loadedHandoffs);
+        setGate(quoteGate);
       })
       .catch((cause) => setError(cause instanceof Error ? cause.message : "Quote failed to load"))
       .finally(() => setLoading(false));
@@ -89,18 +107,21 @@ export function QuoteDetailPage() {
             </div>
           </Card>
           <CustomerResponsesCard responses={responses} />
+          <ManualQuoteHandoffHistory handoffs={manualHandoffs} />
         </div>
       ) : (
-        <CustomerPreview detail={detail} businessId={business.businessId} businessName={business.displayName} />
+        <CustomerPreview detail={detail} businessId={business.businessId} businessName={business.displayName} gate={gate} role={business.role} onChanged={refreshGate} />
       )}
     </Page>
   );
 }
 
-function CustomerPreview({ detail, businessId, businessName }: { detail: QuoteDetail; businessId: string; businessName: string }) {
+function CustomerPreview({ detail, businessId, businessName, gate, role, onChanged }: { detail: QuoteDetail; businessId: string; businessName: string; gate: ContractorQuoteGate | null; role: string; onChanged: () => Promise<void> }) {
   const customerGroups = useMemo(() => groupCustomerPricingLines(detail.lines), [detail.lines]);
   const groupedTotal = customerGroups.reduce((sum, group) => sum + group.totalCentsIncGst, 0);
-  const exportBlocked = groupedTotal !== detail.pricing.total_cents_inc_gst;
+  const totalsMatch = groupedTotal === detail.pricing.total_cents_inc_gst;
+  const approved = gate?.enabled === true && gate.approval?.quoteVersionId === detail.version.id;
+  const exportBlocked = !totalsMatch || !approved;
   const [exportBusy, setExportBusy] = useState<"pdf" | "jpeg" | "share" | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [shareNote, setShareNote] = useState<string | null>(null);
@@ -120,6 +141,7 @@ function CustomerPreview({ detail, businessId, businessName }: { detail: QuoteDe
 
   return (
     <div className="space-y-5 rounded-3xl bg-white p-5 shadow-sm sm:p-8">
+      {gate ? <QuoteApprovalCard businessId={businessId} versionId={detail.version.id} quoteStatus={detail.quote.status} gate={gate} canApprove={role === "owner" || role === "admin"} totalsMatch={totalsMatch} onChanged={onChanged} /> : <LoadingBlock label="Checking quote delivery approval…" />}
       <div className="border-b border-slate-200 pb-5">
         <div className="text-xl font-bold tracking-tight">{businessName}</div>
         <div className="mt-1 text-sm text-slate-500">Quote Q-{String(detail.quote.quote_number).padStart(4, "0")}</div>
@@ -144,12 +166,12 @@ function CustomerPreview({ detail, businessId, businessName }: { detail: QuoteDe
                   <div className="font-semibold text-slate-900">{group.title}</div>
                   <div className="mt-1 text-xs leading-5 text-slate-500">{group.description}</div>
                 </div>
-                <div className="shrink-0 font-semibold">{formatCents(group.totalCentsIncGst)}</div>
+                <div className="shrink-0 font-semibold">{formatCents(group.totalCentsIncGst)}<div className="text-xs font-normal text-slate-500">{customerQuoteTaxLabel({ calculation: { gstCents: detail.pricing.gst_cents } })}</div></div>
               </div>
             </div>
           ))}
         </div>
-        {exportBlocked ? <div className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">Customer grouping total does not match the immutable quote total. Export is blocked until this is resolved.</div> : null}
+        {!totalsMatch ? <div className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">Customer document total does not match the saved immutable quote total. Contact the estimator before approval.</div> : null}
       </div>
 
       <div className="ml-auto max-w-sm space-y-2 text-sm">
@@ -161,7 +183,7 @@ function CustomerPreview({ detail, businessId, businessName }: { detail: QuoteDe
 
       <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
         <h3 className="text-sm font-semibold text-slate-900">Download or share this quote</h3>
-        <p className="mt-1 text-xs leading-5 text-slate-500">Files are created from this exact saved quote version. MakQuote does not send customer email.</p>
+        <p className="mt-1 text-xs leading-5 text-slate-500">Customer export and sharing are disabled until the exact quote version is approved. MakQuote does not automatically send customer email.</p>
         <div className="mt-3 grid gap-2 sm:grid-cols-3">
           <Button variant="secondary" disabled={exportBlocked || exportBusy !== null} onClick={() => runExport("pdf", () => downloadCustomerQuotePdf(businessId, detail.version.id))}>
             <FileDown size={16} />{exportBusy === "pdf" ? "Preparing…" : "PDF"}
@@ -180,7 +202,7 @@ function CustomerPreview({ detail, businessId, businessName }: { detail: QuoteDe
         {shareNote ? <p className="mt-3 text-xs leading-5 text-slate-500">{shareNote}</p> : null}
       </div>
 
-      {detail.quote.status !== "accepted" && detail.quote.status !== "declined" ? (
+      {approved && detail.quote.status !== "accepted" && detail.quote.status !== "declined" ? (
         <CustomerResponseLinkPanel detail={detail} businessId={businessId} />
       ) : null}
 
@@ -199,11 +221,14 @@ function CustomerResponseLinkPanel({ detail, businessId }: { detail: QuoteDetail
   const [name, setName] = useState(detail.customer.display_name);
   const [email, setEmail] = useState(detail.customer.email ?? "");
   const [prepared, setPrepared] = useState<PreparedCustomerResponseLink | null>(null);
+  const [handoff, setHandoff] = useState<ManualQuoteHandoff | null>(null);
+  const [channel, setChannel] = useState<ManualQuoteHandoff["channel"]>("email");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
   const createLink = async () => {
+    setHandoff(null);
     setBusy(true);
     setError(null);
     setNote(null);
@@ -219,6 +244,20 @@ function CustomerResponseLinkPanel({ detail, businessId }: { detail: QuoteDetail
     } finally {
       setBusy(false);
     }
+  };
+
+  const recordSent = async () => {
+    if (!prepared || handoff) return;
+    setBusy(true); setError(null);
+    try {
+      setHandoff(await recordManualQuoteHandoff({
+        businessId, responseTokenId: prepared.tokenId,
+        quoteVersionId: detail.version.id, channel,
+      }));
+      setNote("Manual customer handoff has been recorded for this quote version.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to record customer handoff");
+    } finally { setBusy(false); }
   };
 
   const copyLink = async () => {
@@ -263,7 +302,28 @@ function CustomerResponseLinkPanel({ detail, businessId }: { detail: QuoteDetail
             <Button variant="secondary" onClick={() => void copyLink()}><Copy size={16} /> Copy</Button>
             <Button onClick={() => void shareLink()}><Share2 size={16} /> Share link</Button>
           </div>
-          <p className="text-[11px] leading-4 text-slate-500">Share this link now. MakQuote stores only its secure hash, not the link token.</p>
+          <p className="text-[11px] leading-4 text-slate-500">Creating or copying the link does not send it. After you share it with the intended customer, record the handoff below. MakQuote stores only the token hash.</p>
+          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <p className="text-sm font-bold text-slate-900">Delivery confirmation</p>
+            {handoff ? (
+              <p className="text-xs text-emerald-800">Recorded as {handoff.channel} at {new Date(handoff.recordedAt).toLocaleString("en-AU")}. This is operator-confirmed delivery, not proof the customer read it.</p>
+            ) : (
+              <>
+                <label className="block text-xs font-bold text-slate-700">How did you send the customer link?
+                  <select className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm" value={channel}
+                    onChange={(event) => setChannel(event.target.value as ManualQuoteHandoff["channel"])}>
+                    <option value="email">Email</option>
+                    <option value="sms">SMS</option>
+                    <option value="messaging">Messaging app</option>
+                    <option value="in_person">In person</option>
+                  </select>
+                </label>
+                <Button variant="secondary" className="w-full" disabled={busy} onClick={() => void recordSent()}>
+                  {busy ? "Recording…" : "I have sent this customer quote link"}
+                </Button>
+              </>
+            )}
+          </div>
         </div>
       ) : null}
       {error ? <div className="mt-3"><ErrorBanner message={error} /></div> : null}
@@ -301,4 +361,27 @@ function Metric({ label, value, strong = false }: { label: string; value: string
 
 function TotalRow({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
   return <div className={`flex justify-between gap-4 ${strong ? "border-t border-slate-200 pt-2 text-base font-bold" : ""}`}><span className="text-slate-500">{label}</span><span>{value}</span></div>;
+}
+
+
+function ManualQuoteHandoffHistory({ handoffs }: { handoffs: QuoteManualHandoffEvidence[] }) {
+  return (
+    <Card>
+      <h2 className="text-sm font-semibold">Customer delivery confirmations</h2>
+      <p className="mt-1 text-xs leading-5 text-slate-500">Operator-confirmed handoffs, not third-party email/SMS delivery receipts.</p>
+      {handoffs.length === 0 ? (
+        <p className="mt-3 text-xs text-amber-700">No manual customer handoff has been confirmed for this quote.</p>
+      ) : (
+        <div className="mt-3 divide-y divide-slate-100">
+          {handoffs.map((handoff) => (
+            <div key={handoff.id} className="flex items-center justify-between gap-3 py-3 text-sm">
+              <span className="font-medium capitalize">{handoff.channel.replace("_", " ")}</span>
+              <span className="text-xs text-slate-500">{new Date(handoff.recorded_at).toLocaleString("en-AU")}</span>
+              <span className="font-mono text-[10px] text-slate-400">v:{handoff.quote_version_id.slice(0, 8)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
 }

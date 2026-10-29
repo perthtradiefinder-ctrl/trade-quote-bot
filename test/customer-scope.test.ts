@@ -25,7 +25,7 @@ test("customer pricing groups hide labour and equipment detail while preserving 
   assert.equal(groups.reduce((sum, group) => sum + group.totalCentsIncGst, 0), 470000);
   assert.equal(groups.some((group) => /casual|compactor/i.test(group.title)), false);
   assert.match(groups[0].description, /approved materials/i);
-  assert.match(groups[0].description, /installation labour/i);
+  assert.match(groups[0].description, /installation/i);
   assert.match(groups[0].description, /approved equipment/i);
 });
 
@@ -39,7 +39,7 @@ test("quoted works only describes categories actually present in the saved quote
   assert.equal(groups.length, 1);
   assert.equal(groups[0].title, "Paving works – supply & installation");
   assert.equal(groups[0].totalCentsIncGst, 168391);
-  assert.match(groups[0].description, /approved materials and installation labour/i);
+  assert.match(groups[0].description, /approved materials and installation/i);
   assert.doesNotMatch(groups[0].description, /base|compaction|equipment|haunch/i);
 });
 
@@ -126,4 +126,13 @@ test("exact UAT intake preserves confirmed Herringbone laying pattern in custome
   assert.match(draft.message, /1-course/i);
   assert.match(draft.message, /1 course inset/i);
   assert.match(draft.message, /Confirmed laying pattern: Herringbone\./i);
+});
+
+
+test("combined supply-and-install material line is described as installed paving works", () => {
+  const groups = groupCustomerPricingLines([{ item_name: "TEST ONLY - Paving supply and install", item_type: "material", line_total_cents_inc_gst: 495000 }]);
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].totalCentsIncGst, 495000);
+  assert.match(groups[0].title, /supply & installation/i);
+  assert.doesNotMatch(groups[0].title, /^Paving materials$/);
 });

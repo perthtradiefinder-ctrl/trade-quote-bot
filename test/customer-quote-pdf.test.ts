@@ -61,7 +61,7 @@ test("customer PDF quoted works only describes saved line categories", () => {
   ];
   const text = new TextDecoder().decode(renderCustomerQuotePdf(input));
   assert.match(text, /Paving works - supply & installation/);
-  assert.match(text, /Includes approved materials and installation labour for the quoted scope/);
+  assert.match(text, /Includes approved materials and installation for the quoted scope/);
   assert.doesNotMatch(text, /base and bedding preparation|compaction equipment|edge haunching/);
   assert.match(text, /\$1,683\.91/);
 });
@@ -118,4 +118,18 @@ test("customer PDF uses immutable branding and presentation controls without cha
   assert.doesNotMatch(text, /Subtotal ex GST/);
   assert.doesNotMatch(text, /GST\)/);
   assert.doesNotMatch(text, /Scope of works/);
+});
+
+test("PDF preserves square and cubic metres with ASCII-safe WinAnsi escapes", () => {
+  const input = bundle();
+  input.document.customerMessage = "Supply 45 m² of paving with 1.8 m³ of bedding.";
+  input.document.assumptions = ["Measured area: 45 m². Volume: 1.8 m³."];
+  const bytes = renderCustomerQuotePdf(input);
+  const text = new TextDecoder().decode(bytes);
+  assert.ok(text.includes(String.raw`45 m\262`));
+  assert.ok(text.includes(String.raw`1.8 m\263`));
+  assert.match(text, /\/Encoding \/WinAnsiEncoding/);
+  assert.doesNotMatch(text, /45 m\?|1\.8 m\?/);
+  assert.ok(bytes.every(byte => byte < 128), "PDF offsets and stream lengths remain byte-accurate ASCII");
+  assert.deepEqual(bytes, renderCustomerQuotePdf(input));
 });

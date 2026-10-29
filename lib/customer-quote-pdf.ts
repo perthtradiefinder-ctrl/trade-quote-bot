@@ -107,20 +107,24 @@ function joinCustomerList(items: string[]): string {
   return `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`;
 }
 
-export function groupCustomerQuoteLines(bundle: Pick<CustomerQuoteBundle, "lines" | "calculation">): CustomerQuoteGroup[] {
+export function groupCustomerQuoteLines(bundle: { lines: Array<Pick<CustomerQuoteBundle["lines"][number], "itemName" | "itemType" | "lineTotalCentsIncGst">>; calculation: Pick<CustomerQuoteBundle["calculation"], "totalCentsIncGst"> }): CustomerQuoteGroup[] {
   let works = 0;
   let disposal = 0;
   let additional = 0;
   let hasMaterials = false;
   let hasLabour = false;
   let hasEquipment = false;
+  let hasCombinedSupplyInstall = false;
   for (const line of bundle.lines) {
     const total = Number(line.lineTotalCentsIncGst);
     if (!Number.isSafeInteger(total)) throw new Error("Customer quote contains an invalid saved line total");
     if (line.itemType === "disposal") disposal += total;
     else if (["material", "labour", "equipment"].includes(line.itemType)) {
       works += total;
-      if (line.itemType === "material") hasMaterials = true;
+      if (line.itemType === "material") {
+        hasMaterials = true;
+        if (/\bsupply\s*(?:and|&)\s*install(?:ation)?\b/i.test(line.itemName)) hasCombinedSupplyInstall = true;
+      }
       if (line.itemType === "labour") hasLabour = true;
       if (line.itemType === "equipment") hasEquipment = true;
     } else additional += total;
@@ -129,8 +133,8 @@ export function groupCustomerQuoteLines(bundle: Pick<CustomerQuoteBundle, "lines
   if (groupedTotal !== Number(bundle.calculation.totalCentsIncGst)) throw new Error("Customer quote grouping does not match the immutable saved total");
   const groups: CustomerQuoteGroup[] = [];
   if (works > 0) {
-    const included = [hasMaterials ? "approved materials" : null, hasLabour ? "installation labour" : null, hasEquipment ? "approved equipment" : null].filter((item): item is string => Boolean(item));
-    const title = hasMaterials && hasLabour ? "Paving works - supply & installation" : hasMaterials ? "Paving materials" : hasLabour ? "Paving installation" : "Paving works";
+    const included = [hasMaterials ? "approved materials" : null, hasLabour || hasCombinedSupplyInstall ? "installation" : null, hasEquipment ? "approved equipment" : null].filter((item): item is string => Boolean(item));
+    const title = (hasMaterials && hasLabour) || hasCombinedSupplyInstall ? "Paving works - supply & installation" : hasMaterials ? "Paving materials" : hasLabour ? "Paving installation" : "Paving works";
     groups.push({ key: "works", title, description: `Includes ${joinCustomerList(included)} for the quoted scope.`, totalCentsIncGst: works });
   }
   if (disposal > 0) groups.push({ key: "disposal", title: "Removal & waste disposal", description: "Approved disposal allowance for material removed as part of the quoted works.", totalCentsIncGst: disposal });
@@ -138,12 +142,16 @@ export function groupCustomerQuoteLines(bundle: Pick<CustomerQuoteBundle, "lines
   return groups;
 }
 
+export function customerQuoteTaxLabel(bundle: { calculation: { gstCents: number } }): string {
+  return bundle.calculation.gstCents > 0 ? "inc GST" : "GST not charged";
+}
+
 function formatCents(value: number): string {
   if (!Number.isSafeInteger(value)) throw new Error("Customer quote contains an invalid saved money value");
   return new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" }).format(value / 100);
 }
-function cleanPdfText(value: unknown): string { return String(value ?? "").replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, "-").replace(/\u2022/g, "-").replace(/[^\x20-\x7e]/g, "?").replace(/\s+/g, " ").trim(); }
-function escapePdfText(value: string): string { return cleanPdfText(value).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)"); }
+function cleanPdfText(value: unknown): string { return String(value ?? "").replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, "-").replace(/\u2022/g, "-").replace(/[^\x20-\x7e\u00b2\u00b3]/g, "?").replace(/\s+/g, " ").trim(); }
+function escapePdfText(value: string): string { return cleanPdfText(value).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)").replace(/\u00b2/g, "\\262").replace(/\u00b3/g, "\\263"); }
 function wrapText(value: string, maxChars: number): string[] { const text = cleanPdfText(value); if (!text) return []; const words = text.split(" "); const lines: string[] = []; let current = ""; for (const word of words) { if (!current) current = word; else if (`${current} ${word}`.length <= maxChars) current += ` ${word}`; else { lines.push(current); current = word; } } if (current) lines.push(current); return lines; }
 
 class PdfLayout {
@@ -158,7 +166,7 @@ class PdfLayout {
 }
 function address(parts: Array<string | null | undefined>): string { return parts.map((part) => cleanPdfText(part)).filter(Boolean).join(", "); }
 function quoteLabel(value: number | string): string { const numeric = Number(value); return Number.isFinite(numeric) ? `Q-${String(Math.trunc(numeric)).padStart(4, "0")}` : `Q-${cleanPdfText(value)}`; }
-function buildPdfObjects(pageStreams: string[]): string[] { const objects: string[] = []; const pageIds = pageStreams.map((_, index) => 5 + index * 2); objects.push("<< /Type /Catalog /Pages 2 0 R >>"); objects.push(`<< /Type /Pages /Count ${pageStreams.length} /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] >>`); objects.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"); objects.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>"); pageStreams.forEach((stream, index) => { const pageId = 5 + index * 2; const contentId = pageId + 1; objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R >>`); objects.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`); }); return objects; }
+function buildPdfObjects(pageStreams: string[]): string[] { const objects: string[] = []; const pageIds = pageStreams.map((_, index) => 5 + index * 2); objects.push("<< /Type /Catalog /Pages 2 0 R >>"); objects.push(`<< /Type /Pages /Count ${pageStreams.length} /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] >>`); objects.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"); objects.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"); pageStreams.forEach((stream, index) => { const pageId = 5 + index * 2; const contentId = pageId + 1; objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R >>`); objects.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`); }); return objects; }
 function serializePdf(objects: string[]): Uint8Array { let output = "%PDF-1.4\n"; const offsets: number[] = [0]; for (let index = 0; index < objects.length; index += 1) { offsets.push(output.length); output += `${index + 1} 0 obj\n${objects[index]}\nendobj\n`; } const xrefOffset = output.length; output += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`; for (let index = 1; index <= objects.length; index += 1) output += `${String(offsets[index]).padStart(10, "0")} 00000 n \n`; output += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`; return new TextEncoder().encode(output); }
 
 function visualDescription(visual: CustomerQuoteVisual): string[] {
@@ -207,7 +215,7 @@ export function renderCustomerQuotePdf(bundle: CustomerQuoteBundle): Uint8Array 
   if (p.includeSelectedProducts && bundle.visual) { layout.spacer(10); layout.text("Selected paving", { size: 11, bold: true }); for (const line of visualDescription(bundle.visual)) layout.text(line, { size: 9, leading: 13 }); }
   if (p.includeHeroImage && bundle.visual) { layout.spacer(8); layout.text("Approved Paver Makeover concept is attached to this immutable quote version.", { size: 9, bold: true }); if (bundle.visual.disclaimer) layout.text(bundle.visual.disclaimer, { size: 8, leading: 12 }); }
   if (p.includeScope) { layout.spacer(12); layout.text("Scope of works", { size: 12, bold: true }); layout.text(bundle.document.customerMessage, { size: 10, leading: 15 }); }
-  if (p.includeInclusions) { layout.spacer(12); layout.text("Quoted works", { size: 12, bold: true }); for (const group of groups) { layout.spacer(4); layout.text(`${group.title}  ${formatCents(group.totalCentsIncGst)}`, { size: 10, bold: true, leading: 15 }); layout.text(group.description, { size: 9, leading: 13 }); } }
+  if (p.includeInclusions) { layout.spacer(12); layout.text("Quoted works", { size: 12, bold: true }); for (const group of groups) { layout.spacer(4); layout.text(`${group.title}  ${formatCents(group.totalCentsIncGst)} ${customerQuoteTaxLabel(bundle)}`, { size: 10, bold: true, leading: 15 }); layout.text(group.description, { size: 9, leading: 13 }); } }
 
   layout.spacer(12); layout.rule();
   if (p.includeQuoteSummary && p.showSubtotalExGst) layout.row("Subtotal ex GST", formatCents(Number(bundle.calculation.subtotalCentsExGst)));

@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "npm run test:foundation && npm run test:database && npm run test:pricing && npm run test:quantities && npm run test:edging && npm run test:intake && npm run test:materials && npm run test:purchasing && npm run test:customer-scope && npm run test:work && npm run test:quote-domain && npm run test:presentation && npm run test:visual && npm run test:export && npm run test:gate5 && npm run test:gate6 && npm run test:frontend",
+    "test": "npm run test:foundation && npm run test:database && npm run test:pricing && npm run test:quantities && npm run test:edging && npm run test:intake && npm run test:materials && npm run test:purchasing && npm run test:customer-scope && npm run test:work && npm run test:quote-domain && npm run test:presentation && npm run test:visual && npm run test:export && npm run test:gate5 && npm run test:gate6 && npm run test:frontend && npm run test:quote-desk",
     "test:foundation": "node scripts/verify-foundation.mjs",
     "test:database": "npm run test:database:stage2 && npm run test:database:stage3 && npm run test:database:stage4 && npm run test:database:stage5 && npm run test:database:stage6 && npm run test:database:stage7",
     "test:database:stage2": "node scripts/verify-stage2-database.mjs",
@@ -27,10 +27,12 @@
     "test:quote-domain": "node --test test/quote-repository.test.ts",
     "test:presentation": "node --test test/quote-presentation.test.ts",
     "test:visual": "node --test test/paver-visual-spec.test.ts",
-    "test:export": "node --test test/customer-quote-pdf.test.ts test/customer-quote-image.test.ts",
+    "test:export": "node --test test/customer-quote-pdf.test.ts test/customer-quote-image.test.ts test/customer-quote-export-contract.test.ts test/quote-4950-reconciliation.test.ts test/password-recovery.test.ts",
     "test:gate5": "node scripts/verify-gate5-customer-response.mjs && node --test test/customer-response.test.ts",
     "test:gate6": "node --test test/xero.test.ts",
-    "test:frontend": "node scripts/verify-frontend-v1.mjs"
+    "test:frontend": "node scripts/verify-frontend-v1.mjs",
+    "test:quote-desk": "node --test test/quote-desk-intake.test.ts test/quote-desk-approval-source.test.mjs test/quote-desk-staging-preflight.test.mjs test/quote-desk-mismatch-warning.test.ts",
+    "staging:preflight": "node scripts/quote-desk-staging-preflight.mjs"
   },
   "dependencies": {
     "@netlify/blobs": "^8",

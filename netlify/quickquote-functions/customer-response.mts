@@ -92,6 +92,13 @@ async function checkRateLimit(
 
 export default async (request: Request, context: Context): Promise<Response> => {
   if (request.method !== "POST") return json(405, { error: "Method not allowed" }, { allow: "POST" });
+  // Staging preview remains closed until a staging-only server credential is
+  // deliberately provisioned and the end-to-end response gate is opened.
+  // Production handling is not affected.
+  if (context.deploy?.context === "deploy-preview"
+    && env("TQG_STAGING_SERVER_DISABLED") !== "false") {
+    return json(503, { error: "Staging customer-response service is not enabled" });
+  }
   const contentLength = Number(request.headers.get("content-length") ?? "0");
   if (Number.isFinite(contentLength) && contentLength > 16_384) return json(413, { error: "Request is too large" });
 
